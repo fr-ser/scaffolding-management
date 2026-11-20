@@ -2,6 +2,17 @@ import QRCode from "qrcode";
 
 import { COMPANY_BIC, COMPANY_IBAN, COMPANY_NAME } from "@/config";
 
+export const regularFont =
+  require.resolve("@fontsource/open-sans/files/open-sans-latin-400-normal.woff");
+const boldFont = require.resolve("@fontsource/open-sans/files/open-sans-latin-700-normal.woff");
+const italicFont = require.resolve("@fontsource/open-sans/files/open-sans-latin-400-italic.woff");
+
+export function registerPdfFonts(doc: PDFKit.PDFDocument) {
+  doc.registerFont("OpenSans", regularFont);
+  doc.registerFont("OpenSans-Bold", boldFont);
+  doc.registerFont("OpenSans-Italic", italicFont);
+}
+
 export const mmToPx = function (num: number) {
   // default dpi is 72
   return (72 / 25.4) * num;
@@ -33,6 +44,40 @@ export const pageOptions: PDFKit.PDFDocumentOptions = {
   layout: "portrait", // can be 'landscape',
   bufferPages: true,
 };
+
+export function drawInformationTable(doc: PDFKit.PDFDocument, rows: [string, string][]) {
+  const left = mmToPx(135);
+  const valueLeft = mmToPx(170);
+  const right = appPageOptions.pageWidth - appPageOptions.horizontalMargin;
+  const top = mmToPx(38);
+  const padding = mmToPx(2);
+  doc.font("OpenSans").fontSize(9);
+  const heights = rows.map(([label, value]) =>
+    Math.max(
+      doc.heightOfString(label, { width: valueLeft - left }),
+      doc.heightOfString(value, { width: right - valueLeft }),
+    ),
+  );
+  const contentHeight = heights.reduce((sum, height) => sum + height, 0);
+  const bottom = Math.max(mmToPx(56), top + contentHeight + 2 * padding);
+  let y = top + (bottom - top - contentHeight) / 2;
+
+  rows.forEach(([label, value], index) => {
+    doc.text(label, left, y, { width: valueLeft - left });
+    doc.text(value, valueLeft, y, { width: right - valueLeft, align: "center" });
+    y += heights[index];
+  });
+
+  doc
+    .lineWidth(1)
+    .strokeColor("black")
+    .strokeOpacity(1)
+    .moveTo(left, top)
+    .lineTo(right, top)
+    .moveTo(left, bottom)
+    .lineTo(right, bottom)
+    .stroke();
+}
 
 export function newPageCheck(
   doc: PDFKit.PDFDocument,
@@ -91,7 +136,7 @@ export async function drawEpcQrCode(
   y: number,
 ) {
   const savedY = doc.y;
-  const savedFont = (doc as unknown as { _font?: { name: string } })._font?.name || "Helvetica";
+  const savedFont = (doc as unknown as { _font?: { name: string } })._font?.name || "OpenSans";
   const savedSize = (doc as unknown as { _fontSize?: number })._fontSize || 9;
 
   const epcString = generateEpcQrCodeString(amount, reference);
@@ -103,7 +148,7 @@ export async function drawEpcQrCode(
 
   const qrWidth = mmToPx(25);
   doc
-    .font("Helvetica")
+    .font("OpenSans")
     .fontSize(7)
     .text("Überweisung per QR-Code", x - mmToPx(5), y - 10, {
       width: qrWidth + mmToPx(10),

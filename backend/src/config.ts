@@ -54,7 +54,9 @@ export const APP_MAIL_PAGE_URL = getRequired("APP_MAIL_PAGE_URL");
 // this is the PDF/document content
 export const COMPANY_NAME = getRequired("VITE_COMPANY_NAME");
 export const COMPANY_STREET_AND_NUMBER = getRequired("VITE_COMPANY_STREET_AND_NUMBER");
-export const COMPANY_POSTAL_CODE_AND_CITY = getRequired("VITE_COMPANY_POSTAL_CODE_AND_CITY");
+export const COMPANY_POSTAL_CODE = getRequired("VITE_COMPANY_POSTAL_CODE");
+export const COMPANY_CITY = getRequired("VITE_COMPANY_CITY");
+export const COMPANY_POSTAL_CODE_AND_CITY = `${COMPANY_POSTAL_CODE} ${COMPANY_CITY}`;
 export const COMPANY_VAT_CODE = getRequired("VITE_COMPANY_VAT_CODE");
 export const COMPANY_TAX_CODE = getRequired("VITE_COMPANY_TAX_CODE");
 export const COMPANY_PHONE = getRequired("VITE_COMPANY_PHONE");

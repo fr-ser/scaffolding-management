@@ -10,6 +10,7 @@ import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { CreditNoteCreate, CreditNoteUpdate } from "@/global/types/dataEditTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import { findFirstUnusedNumber } from "@/helpers/findFirstUnusedNumber";
+import { validateDateFields } from "@/helpers/validateDates";
 
 export const creditNotesRouter = express.Router();
 
@@ -35,6 +36,7 @@ creditNotesRouter.post(
     const dataSource = getAppDataSource();
     const payload = req.body as CreditNoteCreate;
 
+    validateDateFields(payload, { credit_date: "Credit note date" }, true);
     const creditNote = dataSource.manager.create(CreditNote, { ...payload });
 
     try {
@@ -101,6 +103,7 @@ creditNotesRouter.patch(
     const payload = req.body as CreditNoteUpdate;
     const dataSource = getAppDataSource();
 
+    validateDateFields(payload, { credit_date: "Credit note date" }, false);
     const creditNoteWithoutItems = { ...payload, items: undefined, id: creditNoteId };
 
     try {

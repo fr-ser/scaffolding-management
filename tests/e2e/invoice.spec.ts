@@ -5,11 +5,11 @@ import { getDocumentListPath, getOrderListPath } from "../../frontend/src/helper
 test("create, issue document for, and delete an invoice", async ({ page }) => {
   await page.goto(getOrderListPath());
 
-  const timestamp = String(Date.now());
+  const timestamp = `Invoice Test ${Date.now()}`;
 
   // Create an order to work with
   await page.getByTestId("order-create-button").click();
-  await page.getByLabel("Bauvorhaben").fill("Invoice Test " + timestamp);
+  await page.getByLabel("Bauvorhaben").fill(timestamp);
   await page.getByTestId("order-client-select").locator("input").fill("Company 1");
   await expect(page.getByRole("option").first()).toBeVisible();
   await page.getByRole("option").first().click();
@@ -62,7 +62,7 @@ test("create, issue document for, and delete an invoice", async ({ page }) => {
 
   // Go to document list and delete the invoice document
   await page.goto(getDocumentListPath());
-  await page.getByPlaceholder("Suche").fill("Invoice Test " + timestamp);
+  await page.getByPlaceholder("Suche").fill(timestamp);
   await expect(page.getByText(/Rechnung -/)).toHaveCount(1);
   const docCard = page.getByText(/Rechnung -/).first();
   await expect(docCard).toBeVisible();

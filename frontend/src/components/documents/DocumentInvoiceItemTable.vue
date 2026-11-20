@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
-import { formatIsoDateString, formatNumber, getItemSum, getVatRate } from "@/global/helpers";
+import { formatIsoDateString, formatNumber, getVatRate } from "@/global/helpers";
+import {
+  getInvoiceNetSum,
+  getInvoiceTotals,
+  getReminderTotals,
+} from "@/global/invoiceCalculations";
 import type { OverdueNoticeDocument } from "@/global/types/entities";
 
 const props = defineProps<{
@@ -12,16 +17,24 @@ const invoiceTotals = computed(() => {
   const result = {} as Record<string, { net: number; vat: number; gross: number }>;
 
   for (const invoice of props.document.invoice_documents) {
-    const net = getItemSum(invoice.items);
+    const net = getInvoiceNetSum(invoice.items);
     const vatRate = invoice.client_reverse_vat
       ? 0
       : getVatRate({ isoDate: invoice.service_dates[0] });
 
-    result[invoice.id] = { net, vat: net * vatRate, gross: net * (1 + vatRate) };
+    result[invoice.id] = getInvoiceTotals(net, vatRate);
   }
 
   return result;
 });
+
+const totals = computed(() =>
+  getReminderTotals(
+    Object.values(invoiceTotals.value),
+    props.document.notice_costs,
+    props.document.default_interest,
+  ),
+);
 </script>
 
 <template>
@@ -77,31 +90,13 @@ const invoiceTotals = computed(() => {
       </tr>
       <tr>
         <td>
-          {{
-            formatNumber(
-              Object.values(invoiceTotals).reduce((acc, curr) => acc + curr.net, 0),
-              { currency: true },
-            )
-          }}
+          {{ formatNumber(totals.net, { currency: true }) }}
         </td>
         <td>
-          {{
-            formatNumber(
-              Object.values(invoiceTotals).reduce((acc, curr) => acc + curr.vat, 0),
-              { currency: true },
-            )
-          }}
+          {{ formatNumber(totals.vat, { currency: true }) }}
         </td>
         <td>
-          {{
-            formatNumber(
-              Object.values(invoiceTotals).reduce(
-                (acc, curr) => acc + curr.gross,
-                (document.default_interest || 0) + (document.notice_costs || 0),
-              ),
-              { currency: true },
-            )
-          }}
+          {{ formatNumber(totals.amountDue, { currency: true }) }}
         </td>
       </tr>
     </tbody>

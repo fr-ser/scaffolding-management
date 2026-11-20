@@ -4,7 +4,7 @@ import { expect, test, vi } from "vitest";
 
 import { ArticleKind, DocumentKind } from "@/global/types/appTypes";
 import { setInvoiceSubSumTableText } from "@/pdf/invoice";
-import { appPageOptions } from "@/pdf/renderHelpers";
+import { appPageOptions, registerPdfFonts } from "@/pdf/renderHelpers";
 import { renderMultiplePDF } from "@/pdf/renderPDF";
 import { getInvoiceDocument } from "@/tests/factories";
 
@@ -17,6 +17,7 @@ test.each([
     service_dates: ["2026-01-01"],
   });
   const pdf = new PDFDocument();
+  registerPdfFonts(pdf);
   const qr = vi.spyOn(QRCode, "toBuffer");
 
   try {

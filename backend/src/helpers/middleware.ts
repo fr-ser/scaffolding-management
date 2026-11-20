@@ -4,6 +4,7 @@ import express from "express";
 import morgan from "morgan";
 
 import { ErrorCode } from "@/global/types/backendTypes";
+import { ApiError } from "@/helpers/apiErrors";
 import { log } from "@/helpers/logging";
 
 export function timeoutCheck(
@@ -34,15 +35,20 @@ export const requestLogger = morgan(
 );
 
 export function apiErrorHandler(
-  err: any, // eslint-disable-line @typescript-eslint/no-explicit-any
+  err: unknown,
   _: express.Request,
   res: express.Response,
   _2: express.NextFunction, // eslint-disable-line @typescript-eslint/no-unused-vars
 ) {
-  if (err.errorCode) {
-    const status = err.errorStatus || 400;
+  if (err instanceof ApiError) {
+    const status = err.errorStatus;
     log(`Error: ${err.errorCode} - ${err}`);
-    res.status(status).send({ error: { code: err.errorCode } });
+    res.status(status).send({
+      error: {
+        code: err.errorCode,
+        ...(err.detail !== undefined && { detail: err.detail }),
+      },
+    });
   } else {
     log(`Error: Unknown - ${err}`);
     res.status(500).send({ error: { code: ErrorCode.INTERNAL } });

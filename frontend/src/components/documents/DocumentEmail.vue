@@ -12,6 +12,7 @@ import { ref } from "vue";
 import { sendDocumentAsEmail } from "@/backendClient";
 import useConfirmations from "@/composables/useConfirmations";
 import useNotifications from "@/composables/useNotifications";
+import { getDocumentPdfFilename } from "@/global/documentFilename";
 import { neverFunction } from "@/global/helpers";
 import { DocumentKind } from "@/global/types/appTypes";
 import type {
@@ -20,10 +21,12 @@ import type {
   OfferDocument,
   OverdueNoticeDocument,
 } from "@/global/types/entities";
+import { getInvoiceValidationMessage } from "@/helpers/invoiceValidation";
 
 const VITE_COMPANY_NAME = import.meta.env.VITE_COMPANY_NAME;
 const VITE_COMPANY_STREET_AND_NUMBER = import.meta.env.VITE_COMPANY_STREET_AND_NUMBER;
-const VITE_COMPANY_POSTAL_CODE_AND_CITY = import.meta.env.VITE_COMPANY_POSTAL_CODE_AND_CITY;
+const VITE_COMPANY_POSTAL_CODE = import.meta.env.VITE_COMPANY_POSTAL_CODE;
+const VITE_COMPANY_CITY = import.meta.env.VITE_COMPANY_CITY;
 const VITE_COMPANY_PHONE = import.meta.env.VITE_COMPANY_PHONE;
 const VITE_COMPANY_MOBILE_PHONE = import.meta.env.VITE_COMPANY_MOBILE_PHONE;
 const VITE_COMPANY_EMAIL = import.meta.env.VITE_COMPANY_EMAIL;
@@ -65,7 +68,9 @@ if (props.kind === DocumentKind.invoice) {
 
 const emailRecipient = ref(props.document.client_email || "");
 const emailSubject = ref(`${VITE_COMPANY_NAME} - ${props.kind} - ${props.document.id}`);
-const emailAttachmentName = ref(`${props.kind}_${props.document.id}.pdf`);
+const emailAttachmentName = ref(
+  `${props.kind}_${getDocumentPdfFilename(props.document.id, props.kind)}`,
+);
 const now = Date.now();
 const showYearEndNotice =
   props.kind === DocumentKind.invoice &&
@@ -87,7 +92,7 @@ Mit freundlichen Grüßen
 ${showYearEndNotice ? `${yearEndNotice}\n\n` : ""}${VITE_COMPANY_NAME}
 
 ${VITE_COMPANY_STREET_AND_NUMBER}
-${VITE_COMPANY_POSTAL_CODE_AND_CITY}
+${VITE_COMPANY_POSTAL_CODE} ${VITE_COMPANY_CITY}
 
 ${VITE_COMPANY_EMAIL}
 ${VITE_COMPANY_HOMEPAGE}
@@ -113,9 +118,10 @@ async function sendClick() {
       },
       files.value,
     );
-  } catch {
+  } catch (error) {
     notification.showNotification(
-      "Die E-Mail wurde nicht versandt. Es gab ein technisches Problem.",
+      getInvoiceValidationMessage(error) ||
+        "Die E-Mail wurde nicht versandt. Es gab ein technisches Problem.",
       "error",
     );
     return;

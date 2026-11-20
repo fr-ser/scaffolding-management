@@ -5,10 +5,11 @@ import { computed, nextTick, ref } from "vue";
 import SubOrderItem from "@/components/orders/SubOrderItem.vue";
 import useNotifications from "@/composables/useNotifications";
 import { getAutomaticRentalNote } from "@/composables/useOrderLogic";
-import { formatNumber, getItemSum, getVatRate } from "@/global/helpers";
+import { formatNumber, getVatRate } from "@/global/helpers";
+import { getInvoiceNetSum, getInvoiceTotals } from "@/global/invoiceCalculations";
 import { ArticleKind } from "@/global/types/appTypes";
 import type { InvoiceItemCreate, OfferItemCreate } from "@/global/types/dataEditTypes";
-import { getScrollableParent } from "@/helpers/utils";
+import { formatDateToIsoString, getScrollableParent } from "@/helpers/utils";
 
 interface ExtendedItem extends OfferItemCreate {
   managedPosition?: boolean;
@@ -27,16 +28,17 @@ const emit = defineEmits<{
   removeAutomaticRentalNote: [];
 }>();
 
-const vatRate = computed(() => {
-  return getVatRate({ isoDate: props.vatDate.toISOString() });
-});
+const vatDateString = computed(() => formatDateToIsoString(props.vatDate));
+const vatRate = computed(() => getVatRate({ isoDate: vatDateString.value }));
 
 const notifications = useNotifications();
 
 const itemsNetSum = computed(() => {
-  const sum = getItemSum(props.subOrderPositions);
+  const sum = getInvoiceNetSum(props.subOrderPositions);
   return props.negate ? -sum : sum;
 });
+
+const totals = computed(() => getInvoiceTotals(itemsNetSum.value, vatRate.value));
 
 const automaticRentalNoteItem = computed(() => {
   return getAutomaticRentalNote(itemsNetSum.value);
@@ -86,13 +88,10 @@ async function onItemCreate(kind: ArticleKind) {
     <div class="grow flex flex-row flex-wrap gap-x-10 gap-y-2 items-center">
       <div class="font-bold">Summe:</div>
       <span>Netto: {{ formatNumber(itemsNetSum, { currency: true }) }} </span>
-      <span
-        >USt:
-        {{ isReverseVat ? "-" : formatNumber(itemsNetSum * vatRate, { currency: true }) }}</span
-      >
+      <span>USt: {{ isReverseVat ? "-" : formatNumber(totals.vat, { currency: true }) }}</span>
       <span
         >Brutto:
-        {{ isReverseVat ? "-" : formatNumber(itemsNetSum * (1 + vatRate), { currency: true }) }}
+        {{ isReverseVat ? "-" : formatNumber(totals.gross, { currency: true }) }}
       </span>
     </div>
     <div class="flex flex-wrap items-center gap-2">
@@ -120,7 +119,7 @@ async function onItemCreate(kind: ArticleKind) {
     :index="idx + 1"
     :item="item"
     :key="idx"
-    :vat-date="vatDate.toISOString()"
+    :vat-date="vatDateString"
     :negate="negate"
     :is-reverse-vat="isReverseVat"
     @deleted="onItemDelete(idx)"
@@ -133,7 +132,7 @@ async function onItemCreate(kind: ArticleKind) {
     :index="subOrderPositions.length + 1"
     :item="automaticRentalNoteItem"
     :key="automaticRentalNoteItem.description"
-    :vat-date="vatDate.toISOString()"
+    :vat-date="vatDateString"
     :is-reverse-vat="isReverseVat"
     @deleted="emit('removeAutomaticRentalNote')"
   />

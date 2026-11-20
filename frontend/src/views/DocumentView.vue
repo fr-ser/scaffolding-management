@@ -18,6 +18,7 @@ import DocumentInvoiceItemTable from "@/components/documents/DocumentInvoiceItem
 import DocumentText from "@/components/documents/DocumentText.vue";
 import DocumentTitle from "@/components/documents/DocumentTitle.vue";
 import useNotifications from "@/composables/useNotifications";
+import { getDocumentPdfFilename } from "@/global/documentFilename";
 import { neverFunction } from "@/global/helpers";
 import { DocumentKind } from "@/global/types/appTypes";
 import type {
@@ -26,6 +27,7 @@ import type {
   OfferDocument,
   OverdueNoticeDocument,
 } from "@/global/types/entities";
+import { getInvoiceValidationMessage } from "@/helpers/invoiceValidation";
 import { getDocumentListPath, getOrderEditPath } from "@/helpers/routes";
 
 const notification = useNotifications();
@@ -56,9 +58,15 @@ async function getDocument() {
 async function onClickSavePdf() {
   const documentId = route.params.id as string;
   notification.showNotification("Ein PDF-Dokument wird erstellt...");
-  const response = await getDocumentPdf([{ kind, id: documentId }]);
-
-  saveAs(response, documentId + ".pdf");
+  try {
+    const response = await getDocumentPdf([{ kind, id: documentId }]);
+    saveAs(response, getDocumentPdfFilename(documentId, kind));
+  } catch (error) {
+    notification.showNotification(
+      getInvoiceValidationMessage(error) || "Das PDF konnte nicht erstellt werden.",
+      "error",
+    );
+  }
 }
 
 onMounted(async () => {

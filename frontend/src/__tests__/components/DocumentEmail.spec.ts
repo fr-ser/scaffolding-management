@@ -106,7 +106,11 @@ describe("DocumentEmail", () => {
     await flushPromises();
 
     expect(sendDocumentAsEmail).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: DocumentKind.invoice, message: "Edited message" }),
+      expect.objectContaining({
+        kind: DocumentKind.invoice,
+        message: "Edited message",
+        attachmentName: "Rechnung_invoice-1_ZUGFeRD.pdf",
+      }),
       [],
     );
   });

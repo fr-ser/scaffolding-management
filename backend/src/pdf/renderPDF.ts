@@ -16,13 +16,12 @@ import {
   COMPANY_VAT_CODE,
   STATIC_FILE_ROOT,
 } from "@/config";
+import { formatNumber, getCountryName, getVatRate, neverFunction } from "@/global/helpers";
 import {
-  formatNumber,
-  getCountryName,
-  getItemSum,
-  getVatRate,
-  neverFunction,
-} from "@/global/helpers";
+  getInvoiceLineNet,
+  getInvoiceNetSum,
+  getInvoiceTotals,
+} from "@/global/invoiceCalculations";
 import { ArticleKind, DocumentKind, OverdueNoticeLevel } from "@/global/types/appTypes";
 import { AnyDocument } from "@/global/types/backendTypes";
 import {
@@ -53,6 +52,8 @@ import {
   mmToPx,
   newPageCheck,
   pageOptions,
+  registerPdfFonts,
+  regularFont,
 } from "@/pdf/renderHelpers";
 
 const createDocument = async function createDocument(
@@ -97,10 +98,10 @@ const createDocument = async function createDocument(
         width: mmToPx(35),
       });
 
-      pdfFile.font("Helvetica-Bold").fontSize(8).text(COMPANY_NAME, mmToPx(15), mmToPx(10));
+      pdfFile.font("OpenSans-Bold").fontSize(8).text(COMPANY_NAME, mmToPx(15), mmToPx(10));
 
       pdfFile
-        .font("Helvetica-Oblique")
+        .font("OpenSans-Italic")
         .fontSize(8)
         .text(`${COMPANY_STREET_AND_NUMBER}, ${COMPANY_POSTAL_CODE_AND_CITY}`);
 
@@ -116,10 +117,10 @@ const createDocument = async function createDocument(
         titelText = documentData.kind;
       }
       pdfFile
-        .font("Helvetica-Bold")
+        .font("OpenSans-Bold")
         .fontSize(14)
         .text(titelText, mmToPx(15), mmToPx(20))
-        .font("Helvetica")
+        .font("OpenSans")
         .fontSize(8)
         .text(`Seite: ${ii - range.start + 1}/${pdfFileData.totalPages}`);
 
@@ -135,35 +136,35 @@ const createDocument = async function createDocument(
         .stroke();
 
       pdfFile
-        .font("Helvetica-Bold")
+        .font("OpenSans-Bold")
         .fontSize(8)
         .text(COMPANY_NAME, mmToPx(15), appPageOptions.footerStart + mmToPx(2))
-        .font("Helvetica")
+        .font("OpenSans")
         .text(COMPANY_STREET_AND_NUMBER)
         .text(COMPANY_POSTAL_CODE_AND_CITY)
         .text(`St-Nr: ${COMPANY_TAX_CODE}`)
         .text(`USt-Id: ${COMPANY_VAT_CODE}`);
 
       pdfFile
-        .font("Helvetica-Bold")
+        .font("OpenSans-Bold")
         .fontSize(8)
         .text("Kontaktinformation", mmToPx(85), appPageOptions.footerStart + mmToPx(2))
-        .font("Helvetica")
+        .font("OpenSans")
         .text(`Phone: ${COMPANY_PHONE}`)
         .text(`Mobil: ${COMPANY_MOBILE_PHONE}`)
         .text(`E-Mail: ${COMPANY_EMAIL}`)
         .text(`Web: ${COMPANY_HOMEPAGE}`);
 
       pdfFile
-        .font("Helvetica-Bold")
+        .font("OpenSans-Bold")
         .fontSize(8)
         .text("Bankverbindung", mmToPx(145), appPageOptions.footerStart + mmToPx(2));
 
       pdfFile
-        .font("Helvetica-Bold")
+        .font("OpenSans-Bold")
         .fontSize(7.5)
         .text(" ", mmToPx(145), appPageOptions.footerStart + mmToPx(2))
-        .font("Helvetica")
+        .font("OpenSans")
         .text(COMPANY_BANK_NAME)
         .text(`IBAN: ${COMPANY_IBAN}`)
         .text(`BIC: ${COMPANY_BIC}`);
@@ -172,14 +173,14 @@ const createDocument = async function createDocument(
 
   function createSubHeader() {
     pdfFile
-      .font("Helvetica-Bold")
+      .font("OpenSans-Bold")
       .fontSize(10)
       .text("Empfänger", mmToPx(15), mmToPx(35))
       .text(
         documentData.document.client_company_name ||
           documentData.document.client_first_name + " " + documentData.document.client_last_name,
       )
-      .font("Helvetica")
+      .font("OpenSans")
       .text(documentData.document.client_street_and_number || "")
       .text(documentData.document.client_postal_code + " " + documentData.document.client_city);
 
@@ -189,15 +190,6 @@ const createDocument = async function createDocument(
     if (documentData.document.client_vat_id) {
       pdfFile.text(`USt-IdNr.: ${documentData.document.client_vat_id}`);
     }
-
-    pdfFile
-      .lineWidth(1)
-      .moveTo(mmToPx(135), mmToPx(38))
-      .lineTo(appPageOptions.pageWidth - appPageOptions.horizontalMargin, mmToPx(38))
-      .stroke()
-      .moveTo(mmToPx(135), mmToPx(56))
-      .lineTo(appPageOptions.pageWidth - appPageOptions.horizontalMargin, mmToPx(56))
-      .stroke();
 
     if (documentData.kind === DocumentKind.offer)
       setOfferInformationTable(pdfFile, documentData.document);
@@ -212,11 +204,11 @@ const createDocument = async function createDocument(
 
   function createTableTopText() {
     pdfFile
-      .font("Helvetica-Bold")
+      .font("OpenSans-Bold")
       .fontSize(9)
       .text("BV: " + documentData.document.order_title, mmToPx(15), mmToPx(70));
     pdfFile
-      .font("Helvetica")
+      .font("OpenSans")
       .fontSize(9)
       .text("Sehr geehrte Damen und Herren,", mmToPx(15), mmToPx(77));
 
@@ -230,7 +222,7 @@ const createDocument = async function createDocument(
 
   function createOfferOrInvoiceTable() {
     pdfFile
-      .font("Helvetica-Bold")
+      .font("OpenSans-Bold")
       .fontSize(9)
       .text("Bezeichnung", tParams.c1x, mmToPx(90), {
         width: tParams.c2x - tParams.c1x,
@@ -265,13 +257,14 @@ const createDocument = async function createDocument(
         align: "center",
       });
 
+    const headerLineY = Math.max(mmToPx(94), pdfFile.y + 2);
     pdfFile
       .lineWidth(1)
-      .moveTo(tParams.c1x, mmToPx(94))
-      .lineTo(appPageOptions.pageWidth - appPageOptions.horizontalMargin, mmToPx(94))
+      .moveTo(tParams.c1x, headerLineY)
+      .lineTo(appPageOptions.pageWidth - appPageOptions.horizontalMargin, headerLineY)
       .stroke();
 
-    pdfFileData.currY = pdfFile.y + 5;
+    pdfFileData.currY = headerLineY + 5;
 
     if (
       documentData.kind !== DocumentKind.offer &&
@@ -301,12 +294,12 @@ const createDocument = async function createDocument(
       }
 
       pdfFile
-        .font("Helvetica-Bold")
+        .font("OpenSans-Bold")
         .fontSize(9)
         .text(item.title, tParams.c1x + 2, pdfFileData.currY, {
           width: tParams.c2x - tParams.c1x - 2,
         })
-        .font("Helvetica");
+        .font("OpenSans");
 
       // could be two lines, therefore save height
       const postHeadY = pdfFile.y + 1;
@@ -318,7 +311,8 @@ const createDocument = async function createDocument(
         item.unit != null
       ) {
         const isReverseVat = documentData.document.client_reverse_vat === true;
-
+        const lineNet = getInvoiceLineNet(item.price, item.amount);
+        const lineTotals = getInvoiceTotals(lineNet, vatRate);
         pdfFile
           .text(formatNumber(item.amount), tParams.c2x, pdfFileData.currY, {
             width: tParams.c3x - tParams.c2x,
@@ -332,23 +326,16 @@ const createDocument = async function createDocument(
             width: tParams.c5x - tParams.c4x,
             align: "center",
           })
-          .text(
-            formatNumber(item.price * item.amount, { maxDecimals: 2 }),
-            tParams.c5x,
-            pdfFileData.currY,
-            {
-              width: tParams.c6x - tParams.c5x,
-              align: "center",
-            },
-          )
+          .text(formatNumber(lineNet, { maxDecimals: 2 }), tParams.c5x, pdfFileData.currY, {
+            width: tParams.c6x - tParams.c5x,
+            align: "center",
+          })
           .text(isReverseVat ? "-" : `${vatRate * 100}%`, tParams.c6x, pdfFileData.currY, {
             width: tParams.c7x - tParams.c6x,
             align: "center",
           })
           .text(
-            isReverseVat
-              ? "-"
-              : formatNumber(item.price * item.amount * vatRate, { maxDecimals: 2 }),
+            isReverseVat ? "-" : formatNumber(lineTotals.vat, { maxDecimals: 2 }),
             tParams.c7x,
             pdfFileData.currY,
             {
@@ -357,9 +344,7 @@ const createDocument = async function createDocument(
             },
           )
           .text(
-            isReverseVat
-              ? "-"
-              : formatNumber(item.price * item.amount * (1 + vatRate), { maxDecimals: 2 }),
+            isReverseVat ? "-" : formatNumber(lineTotals.gross, { maxDecimals: 2 }),
             tParams.c8x,
             pdfFileData.currY,
             {
@@ -408,12 +393,12 @@ const createDocument = async function createDocument(
       documentData.kind === DocumentKind.invoice && documentData.document.client_reverse_vat;
     const noticeWidth = appPageOptions.pageWidth - 2 * appPageOptions.horizontalMargin;
 
-    pdfFile.fontSize(10).font("Helvetica");
+    pdfFile.fontSize(10).font("OpenSans");
     const noticeHeight = showReverseChargeNotice
       ? pdfFile.heightOfString(reverseChargeHeading, { width: noticeWidth }) +
         pdfFile.heightOfString(reverseChargeExplanation, { width: noticeWidth })
       : 0;
-    pdfFile.fontSize(10).font("Helvetica-Bold");
+    pdfFile.fontSize(10).font("OpenSans-Bold");
 
     newPageCheck(
       pdfFile,
@@ -444,21 +429,22 @@ const createDocument = async function createDocument(
       .text("Brutto", appPageOptions.horizontalMargin + mmToPx(120), pdfFileData.currY + 5, {
         width: mmToPx(60),
         align: "center",
-      })
-      .moveDown();
+      });
     pdfFileData.prevY = pdfFileData.currY;
-    pdfFileData.currY = pdfFile.y;
+    const dividerY = pdfFile.y + 4;
+    pdfFileData.currY = dividerY + 4;
 
     if (
       documentData.kind === DocumentKind.offer ||
       documentData.kind === DocumentKind.invoice ||
       documentData.kind === DocumentKind.creditNote
     ) {
-      const netSum = getItemSum(documentData.document.items);
       const isReverseVat = documentData.document.client_reverse_vat === true;
+      const netSum = getInvoiceNetSum(documentData.document.items);
+      const totals = getInvoiceTotals(netSum, vatRate);
 
       pdfFile
-        .font("Helvetica")
+        .font("OpenSans")
         .text(
           formatNumber(netSum, { currency: true }),
           appPageOptions.horizontalMargin,
@@ -469,7 +455,7 @@ const createDocument = async function createDocument(
           },
         )
         .text(
-          isReverseVat ? "-" : formatNumber(netSum * vatRate, { currency: true }),
+          isReverseVat ? "-" : formatNumber(totals.vat, { currency: true }),
           appPageOptions.horizontalMargin + mmToPx(60),
           pdfFileData.currY,
           {
@@ -478,7 +464,7 @@ const createDocument = async function createDocument(
           },
         )
         .text(
-          isReverseVat ? "-" : formatNumber(netSum * (1 + vatRate), { currency: true }),
+          isReverseVat ? "-" : formatNumber(totals.gross, { currency: true }),
           appPageOptions.horizontalMargin + mmToPx(120),
           pdfFileData.currY,
           { width: mmToPx(60), align: "center" },
@@ -497,14 +483,8 @@ const createDocument = async function createDocument(
 
     pdfFile
       .lineWidth(1)
-      .moveTo(
-        appPageOptions.horizontalMargin,
-        pdfFileData.prevY + (pdfFile.y - pdfFileData.prevY) / 2,
-      )
-      .lineTo(
-        appPageOptions.pageWidth - appPageOptions.horizontalMargin,
-        pdfFileData.prevY + (pdfFile.y - pdfFileData.prevY) / 2,
-      )
+      .moveTo(appPageOptions.horizontalMargin, dividerY)
+      .lineTo(appPageOptions.pageWidth - appPageOptions.horizontalMargin, dividerY)
       .stroke();
 
     pdfFile
@@ -533,7 +513,7 @@ const createDocument = async function createDocument(
 
     if (showReverseChargeNotice) {
       pdfFile
-        .font("Helvetica")
+        .font("OpenSans")
         .text(reverseChargeHeading, appPageOptions.horizontalMargin, pdfFileData.currY + 10, {
           width: noticeWidth,
         })
@@ -582,7 +562,12 @@ export function renderMultiplePDF(
     (async () => {
       try {
         // Create a document
-        const pdfFile = new PDFDocument(pageOptions);
+        const pdfFile = new PDFDocument({
+          ...pageOptions,
+          pdfVersion: "1.7",
+          font: regularFont,
+        });
+        registerPdfFonts(pdfFile);
 
         const bufferArr: Array<Buffer> = [];
         pdfFile.on("data", (chunk: Buffer) => {

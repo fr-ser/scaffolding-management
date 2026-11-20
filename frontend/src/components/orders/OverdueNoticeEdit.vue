@@ -21,7 +21,12 @@ import CreateDocumentButton from "@/components/orders/CreateDocumentButton.vue";
 import useConfirmations from "@/composables/useConfirmations";
 import useNotifications from "@/composables/useNotifications";
 import { useOverdueNoticeValidation } from "@/composables/useOrderLogic";
-import { formatIsoDateString, formatNumber, getItemSum, getVatRate } from "@/global/helpers";
+import { formatIsoDateString, formatNumber, getVatRate } from "@/global/helpers";
+import {
+  getInvoiceNetSum,
+  getInvoiceTotals,
+  getReminderTotals,
+} from "@/global/invoiceCalculations";
 import {
   DocumentKind,
   OverdueNoticeLevel,
@@ -72,29 +77,17 @@ const enrichedItems = computed(() => {
   return itemsArray.value.map((item) => ({
     invoiceDocument: item,
     vatRate: item.client_reverse_vat ? 0 : getVatRate({ isoDate: item.service_dates[0] }),
-    netSum: getItemSum(item.items),
+    netSum: getInvoiceNetSum(item.items),
   }));
 });
 
-const itemsSum = computed(() => {
-  return {
-    net: itemsArray.value.reduce((sum, item) => sum + getItemSum(item.items), 0),
-    vat: itemsArray.value.reduce(
-      (sum, item) =>
-        sum +
-        getItemSum(item.items) *
-          (item.client_reverse_vat ? 0 : getVatRate({ isoDate: item.service_dates[0] })),
-      0,
-    ),
-    gross: itemsArray.value.reduce(
-      (sum, item) =>
-        sum +
-        getItemSum(item.items) *
-          (1 + (item.client_reverse_vat ? 0 : getVatRate({ isoDate: item.service_dates[0] }))),
-      0,
-    ),
-  };
-});
+const itemsSum = computed(() =>
+  getReminderTotals(
+    enrichedItems.value.map((item) => getInvoiceTotals(item.netSum, item.vatRate)),
+    noticeCosts.value,
+    defaultInterest.value,
+  ),
+);
 
 function onClickRemoveInvoice(deletedInvoiceId: string) {
   itemsArray.value = itemsArray.value.filter((item) => item.id !== deletedInvoiceId);
@@ -290,7 +283,7 @@ async function onClickSave() {
       <span>USt: {{ formatNumber(itemsSum.vat, { currency: true }) }}</span>
       <span
         >Brutto:
-        {{ formatNumber(itemsSum.gross + noticeCosts + defaultInterest, { currency: true }) }}
+        {{ formatNumber(itemsSum.amountDue, { currency: true }) }}
       </span>
     </div>
     <div class="flex gap-2">
@@ -313,7 +306,7 @@ async function onClickSave() {
         </div>
         <div>
           <span class="underline">Betrag (Brutto):</span>
-          {{ formatNumber(item.netSum * (1 + item.vatRate), { currency: true }) }}
+          {{ formatNumber(getInvoiceTotals(item.netSum, item.vatRate).gross, { currency: true }) }}
         </div>
       </div>
       <Button

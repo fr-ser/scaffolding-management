@@ -1,7 +1,8 @@
 <script setup>
 const VITE_COMPANY_NAME = import.meta.env.VITE_COMPANY_NAME;
 const VITE_COMPANY_STREET_AND_NUMBER = import.meta.env.VITE_COMPANY_STREET_AND_NUMBER;
-const VITE_COMPANY_POSTAL_CODE_AND_CITY = import.meta.env.VITE_COMPANY_POSTAL_CODE_AND_CITY;
+const VITE_COMPANY_POSTAL_CODE = import.meta.env.VITE_COMPANY_POSTAL_CODE;
+const VITE_COMPANY_CITY = import.meta.env.VITE_COMPANY_CITY;
 const VITE_COMPANY_VAT_CODE = import.meta.env.VITE_COMPANY_VAT_CODE;
 const VITE_COMPANY_TAX_CODE = import.meta.env.VITE_COMPANY_TAX_CODE;
 const VITE_COMPANY_PHONE = import.meta.env.VITE_COMPANY_PHONE;
@@ -20,7 +21,7 @@ const VITE_COMPANY_HOMEPAGE = import.meta.env.VITE_COMPANY_HOMEPAGE;
       <div>
         <p class="font-bold">{{ VITE_COMPANY_NAME }}</p>
         <p>{{ VITE_COMPANY_STREET_AND_NUMBER }}</p>
-        <p>{{ VITE_COMPANY_POSTAL_CODE_AND_CITY }}</p>
+        <p>{{ VITE_COMPANY_POSTAL_CODE }} {{ VITE_COMPANY_CITY }}</p>
         <p>St-Nr: {{ VITE_COMPANY_TAX_CODE }}</p>
         <p>USt-Id: {{ VITE_COMPANY_VAT_CODE }}</p>
       </div>

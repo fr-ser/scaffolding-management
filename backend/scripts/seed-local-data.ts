@@ -239,10 +239,10 @@ async function insertData(dataSource: DataSource) {
     .insert()
     .into(InvoiceItem)
     .values(
-      Array.from(Array(9)).map((_: unknown, index: number) => {
+      Array.from(Array(9)).flatMap((_: unknown, index: number) => {
         const isEven = index % 2 === 0;
 
-        return {
+        const item = {
           invoice_id: () => `(SELECT id from invoice where order_id='A${index + 1}')`,
           kind: isEven ? ArticleKind.item : ArticleKind.heading,
           title: `Title ${index + 1}`,
@@ -251,6 +251,19 @@ async function insertData(dataSource: DataSource) {
           price: isEven ? 101 + index : undefined,
           amount: isEven ? index + 1 : undefined,
         };
+        return isEven
+          ? [item]
+          : [
+              item,
+              {
+                ...item,
+                kind: ArticleKind.item,
+                title: `Service ${index + 1}`,
+                unit: `Unit ${index + 1}`,
+                price: 101 + index,
+                amount: index + 1,
+              },
+            ];
       }),
     )
     .execute();
@@ -289,10 +302,10 @@ async function insertData(dataSource: DataSource) {
     .insert()
     .into(InvoiceDocumentItem)
     .values(
-      Array.from(Array(9)).map((_: unknown, index: number) => {
+      Array.from(Array(9)).flatMap((_: unknown, index: number) => {
         const isEven = index % 2 === 0;
 
-        return {
+        const item = {
           invoice_document_id: () =>
             `(SELECT id from invoice_document where id='R2020-01-${index + 1}')`,
           kind: isEven ? ArticleKind.item : ArticleKind.heading,
@@ -302,6 +315,19 @@ async function insertData(dataSource: DataSource) {
           price: isEven ? 101 + index : undefined,
           amount: isEven ? index + 1 : undefined,
         };
+        return isEven
+          ? [item]
+          : [
+              item,
+              {
+                ...item,
+                kind: ArticleKind.item,
+                title: `Service ${index + 1}`,
+                unit: `Unit ${index + 1}`,
+                price: 101 + index,
+                amount: index + 1,
+              },
+            ];
       }),
     )
     .execute();

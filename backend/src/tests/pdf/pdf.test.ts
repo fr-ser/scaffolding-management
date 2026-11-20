@@ -3,9 +3,14 @@ import path from "path";
 import PDFDocument from "pdfkit";
 import { expect, test, vi } from "vitest";
 
-import { DocumentKind } from "@/global/types/appTypes";
+import { ArticleKind, DocumentKind } from "@/global/types/appTypes";
 import { renderMultiplePDF } from "@/pdf/renderPDF";
-import { getInvoiceDocument, getOfferDocument, getOverdueNoticeDocument } from "@/tests/factories";
+import {
+  getCreditNoteDocument,
+  getInvoiceDocument,
+  getOfferDocument,
+  getOverdueNoticeDocument,
+} from "@/tests/factories";
 
 const SNAPSHOT_DIR = path.resolve("src/tests/pdf");
 
@@ -18,6 +23,12 @@ function compareToSnapshot(buffer: Buffer, snapshotFile: string) {
       const expectedLine = expectedLines[index];
       if (expectedLine?.startsWith("(D:") && expectedLine.endsWith("Z)")) return; // creation date differs between runs
       if (expectedLine?.startsWith("/ID [<")) return; // content hash differs between runs
+      const xmpCreationDate =
+        /^\s*<xmp:CreateDate>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z<\/xmp:CreateDate>$/;
+      if (expectedLine && xmpCreationDate.test(expectedLine)) {
+        expect(resultLine).toMatch(xmpCreationDate);
+        return;
+      }
       expect(resultLine).toBe(expectedLine);
     });
 }
@@ -70,6 +81,48 @@ test("offer PDF generation", async () => {
   ]);
   compareToSnapshot(buffer, "offer_snapshot.pdf");
 });
+
+test.each([DocumentKind.offer, DocumentKind.creditNote])(
+  "rounds fractional lines and totals in %s PDFs",
+  async (kind) => {
+    const text = vi.spyOn(PDFDocument.prototype, "text");
+    const price = kind === DocumentKind.offer ? 0.045 : -0.045;
+    const item = {
+      id: 1,
+      kind: ArticleKind.item,
+      title: "Work",
+      description: "",
+      amount: 1,
+      unit: "m",
+      price,
+    };
+    try {
+      if (kind === DocumentKind.offer) {
+        const document = await getOfferDocument({
+          offered_at: "2026-01-01",
+          items: [{ ...item, offer_document_id: "document_id" }],
+        });
+        await renderMultiplePDF([{ kind: DocumentKind.offer, document }]);
+      } else {
+        const document = await getCreditNoteDocument({
+          credit_date: "2026-01-01",
+          items: [{ ...item, credit_note_document_id: "document_id" }],
+        });
+        await renderMultiplePDF([{ kind: DocumentKind.creditNote, document }]);
+      }
+      const strings = text.mock.calls.map((call) => call[0]);
+      const sign = price < 0 ? "-" : "";
+      expect(strings).toContain(`${sign}0,05`);
+      expect(strings).toContain(`${sign}0,01`);
+      expect(strings).toContain(`${sign}0,06`);
+      expect(strings).toContain(`${sign}0,05 €`);
+      expect(strings).toContain(`${sign}0,01 €`);
+      expect(strings).toContain(`${sign}0,06 €`);
+    } finally {
+      text.mockRestore();
+    }
+  },
+);
 
 test("overdue notice PDF generation", async () => {
   const buffer = await renderMultiplePDF([

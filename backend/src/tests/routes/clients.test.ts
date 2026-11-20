@@ -73,4 +73,87 @@ describe("Clients routes", () => {
     expect(response.status).toBe(400);
     expect((await response.json()).error.code).toBe(ErrorCode.FK_CONSTRAINT_ORDER);
   });
+
+  test("validates reverse-charge VAT ID on creation", async () => {
+    for (const body of [{ reverse_vat: true }, { reverse_vat: true, vat_id: "  " }]) {
+      const response = await fetch(getRequest(server, "api/clients", { method: "POST", body }));
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({
+        error: { code: ErrorCode.REVERSE_CHARGE_VAT_ID_REQUIRED },
+      });
+    }
+
+    const response = await fetch(
+      getRequest(server, "api/clients", {
+        method: "POST",
+        body: { first_name: "Test", country: "AT", reverse_vat: true, vat_id: "ATU12345678" },
+      }),
+    );
+    expect(response.status).toBe(200);
+  });
+
+  test("accepts a country code for later e-invoice validation", async () => {
+    const response = await fetch(
+      getRequest(server, "api/clients", {
+        method: "POST",
+        body: { first_name: "Test", country: "ZZ" },
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect((await response.json()).country).toBe("ZZ");
+  });
+
+  test("validates the combined client state on partial updates", async () => {
+    const client = getClient({ country: "AT", reverse_vat: true, vat_id: "ATU12345678" });
+    await appDataSource.manager.save(Client, client);
+    for (const body of [
+      { vat_id: null, first_name: "Changed" },
+      { vat_id: "   ", first_name: "Changed" },
+    ]) {
+      const response = await fetch(
+        getRequest(server, `api/clients/${client.id}`, { method: "PATCH", body }),
+      );
+      expect(response.status).toBe(400);
+      expect((await response.json()).error.code).toBe(ErrorCode.REVERSE_CHARGE_VAT_ID_REQUIRED);
+    }
+    expect(await appDataSource.manager.findOneByOrFail(Client, { id: client.id })).toMatchObject({
+      country: "AT",
+      reverse_vat: true,
+      vat_id: "ATU12345678",
+      first_name: client.first_name,
+    });
+
+    const response = await fetch(
+      getRequest(server, `api/clients/${client.id}`, {
+        method: "PATCH",
+        body: { reverse_vat: false, vat_id: null },
+      }),
+    );
+    expect(response.status).toBe(200);
+    const invalidReactivation = await fetch(
+      getRequest(server, `api/clients/${client.id}`, {
+        method: "PATCH",
+        body: { reverse_vat: true },
+      }),
+    );
+    expect(invalidReactivation.status).toBe(400);
+    const validReactivation = await fetch(
+      getRequest(server, `api/clients/${client.id}`, {
+        method: "PATCH",
+        body: { reverse_vat: true, vat_id: "ATU12345678" },
+      }),
+    );
+    expect(validReactivation.status).toBe(200);
+  });
+
+  test("cannot update a nonexistent client", async () => {
+    const response = await fetch(
+      getRequest(server, "api/clients/nonexistent", {
+        method: "PATCH",
+        body: { first_name: "Test" },
+      }),
+    );
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.code).toBe(ErrorCode.ENTITY_NOT_FOUND);
+  });
 });

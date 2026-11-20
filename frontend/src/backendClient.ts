@@ -262,7 +262,13 @@ export async function deleteDocument(id: string, kind: DocumentKind): Promise<vo
 
 export async function getDocumentPdf(payload: SaveDocumentsAsPdfPayload): Promise<Blob> {
   const response = await axiosInstance.post(`/api/documents/pdf-download`, payload, {
-    responseType: "blob",
+    responseType: "arraybuffer",
+    transformResponse: [
+      (data: ArrayBuffer, headers) =>
+        String(headers["content-type"] ?? "").includes("application/json")
+          ? JSON.parse(new TextDecoder().decode(data))
+          : new Blob([data], { type: String(headers["content-type"] ?? "application/pdf") }),
+    ],
   });
   return response.data;
 }
@@ -300,10 +306,8 @@ export async function getUserData() {
 
 export function isAppErrorCode(error: unknown, code: ErrorCode): boolean {
   if (axios.isAxiosError(error)) {
-    console.log("isAxiosError", error);
     const response = error.response?.data as { error: { code: ErrorCode } };
     return response != null && response?.error?.code === code;
   }
-  console.log("not isAxiosError", error);
   return false;
 }

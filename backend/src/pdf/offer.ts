@@ -1,36 +1,32 @@
 import { COMPANY_NAME } from "@/config";
 import { formatIsoDateString } from "@/global/helpers";
 import { OfferDocument } from "@/global/types/entities";
-import { PdfFileData, appPageOptions, mmToPx, newPageCheck } from "@/pdf/renderHelpers";
+import {
+  PdfFileData,
+  appPageOptions,
+  drawInformationTable,
+  mmToPx,
+  newPageCheck,
+} from "@/pdf/renderHelpers";
 
 export function setOfferInformationTable(pdfFile: PDFKit.PDFDocument, document: OfferDocument) {
-  pdfFile
-    .font("Helvetica")
-    .fontSize(9)
-    .text("Angebotsdatum:", mmToPx(135), mmToPx(40))
-    .text("Kundennummer:")
-    .text("Angebotsnummer:")
-    .text("Angebot gültig bis:");
-
-  pdfFile
-    .text(formatIsoDateString(document.offered_at), mmToPx(170), mmToPx(40), {
-      width: mmToPx(25),
-      align: "center",
-    })
-    .text(document.client_id, { width: mmToPx(25), align: "center" })
-    .text(document.id, { width: mmToPx(25), align: "center" })
-    .text(formatIsoDateString(document.offer_valid_until), { width: mmToPx(25), align: "center" });
+  drawInformationTable(pdfFile, [
+    ["Angebotsdatum:", formatIsoDateString(document.offered_at)],
+    ["Kundennummer:", document.client_id],
+    ["Angebotsnummer:", document.id],
+    ["Angebot gültig bis:", formatIsoDateString(document.offer_valid_until)],
+  ]);
 }
 
 export function setInitialOfferText(pdfFile: PDFKit.PDFDocument) {
   pdfFile
-    .font("Helvetica")
+    .font("OpenSans")
     .fontSize(9)
     .text("vielen Dank für Ihr Interesse. Hiermit unterbreiten wir Ihnen folgendes Angebot.");
 }
 
 export function setOfferSubSumTableText(pdfFile: PDFKit.PDFDocument, pdfFileData: PdfFileData) {
-  pdfFile.font("Helvetica");
+  pdfFile.font("OpenSans");
 
   newPageCheck(pdfFile, pdfFile.y, pdfFile.currentLineHeight() * 5, pdfFileData);
 
@@ -66,9 +62,9 @@ export function setOfferSubSumTableText(pdfFile: PDFKit.PDFDocument, pdfFileData
   newPageCheck(pdfFile, pdfFile.y, pdfFile.currentLineHeight() * 10, pdfFileData);
 
   pdfFile
-    .font("Helvetica-Bold")
+    .font("OpenSans-Bold")
     .text("Stundenverrechnungssätze:")
-    .font("Helvetica")
+    .font("OpenSans")
     .text("• Kolonnenführer 65,00 €/Stunde", appPageOptions.horizontalMargin + mmToPx(4))
     .text("• Gerüstbauer 60,00 €/Stunde")
     .text("• Gerüstwerker 55,00 €/Stunde")

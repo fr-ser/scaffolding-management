@@ -34,10 +34,10 @@ For the credentials see the backend README.
 
 The backend and frontend have independent tests.
 
-In the overall repo you can also run e2e and unit tests, though.
+The root workspace contains the e2e tests.
 
 Run `make test-all` to run all available tests across all levels.
-Run `npm run test` from the root to run root-level tests only.
+Run `npm run lint` from the root to lint the e2e tests.
 
 #### E2E Tests
 

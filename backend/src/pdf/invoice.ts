@@ -1,34 +1,27 @@
 import { COMPANY_NAME } from "@/config";
-import { formatIsoDateString, formatNumber, getItemSum, getVatRate } from "@/global/helpers";
+import { formatIsoDateString, formatNumber, getVatRate } from "@/global/helpers";
+import { getInvoiceNetSum, getInvoiceTotals } from "@/global/invoiceCalculations";
 import { InvoiceDocument } from "@/global/types/entities";
 import {
   PdfFileData,
   appPageOptions,
   drawEpcQrCode,
+  drawInformationTable,
   mmToPx,
   newPageCheck,
 } from "@/pdf/renderHelpers";
 
 export function setInvoiceInformationTable(pdfFile: PDFKit.PDFDocument, document: InvoiceDocument) {
-  pdfFile
-    .font("Helvetica")
-    .fontSize(9)
-    .text("Rechnungsdatum:", mmToPx(135), mmToPx(42))
-    .text("Kundennummer:")
-    .text("Rechnungsnummer:");
-
-  pdfFile
-    .text(formatIsoDateString(document.invoice_date), mmToPx(170), mmToPx(42), {
-      width: mmToPx(25),
-      align: "center",
-    })
-    .text(document.client_id, { width: mmToPx(25), align: "center" })
-    .text(document.id, { width: mmToPx(25), align: "center" });
+  drawInformationTable(pdfFile, [
+    ["Rechnungsdatum:", formatIsoDateString(document.invoice_date)],
+    ["Kundennummer:", document.client_id],
+    ["Rechnungsnummer:", document.id],
+  ]);
 }
 
 export const setInitialInvoiceText = function setInitialInvoiceText(pdfFile: PDFKit.PDFDocument) {
   pdfFile
-    .font("Helvetica")
+    .font("OpenSans")
     .fontSize(9)
     .text("vielen Dank für Ihren Auftrag, den wir wie folgt in Rechnung stellen.");
 };
@@ -38,9 +31,9 @@ export const setInvoiceSubSumTableText = async function setInvoiceSubSumTableTex
   document: InvoiceDocument,
   pdfFileData: PdfFileData,
 ) {
-  if (pdfFileData.totalPages === 1 && pdfFileData.currY < mmToPx(225))
-    pdfFileData.currY = mmToPx(225);
-  pdfFile.font("Helvetica").fontSize(10);
+  if (pdfFileData.totalPages === 1 && pdfFileData.currY < mmToPx(209))
+    pdfFileData.currY = mmToPx(209);
+  pdfFile.font("OpenSans").fontSize(10);
 
   newPageCheck(pdfFile, pdfFileData.currY, pdfFile.currentLineHeight() * 3, pdfFileData);
 
@@ -76,9 +69,9 @@ export const setInvoiceSubSumTableText = async function setInvoiceSubSumTableTex
   }
 
   // EPC-QR Code
-  const netSum = getItemSum(document.items);
+  const netSum = getInvoiceNetSum(document.items);
   const vatRate = getVatRate({ isoDate: document.service_dates[0] });
-  const grossSum = document.client_reverse_vat ? netSum : netSum * (1 + vatRate);
+  const grossSum = getInvoiceTotals(netSum, document.client_reverse_vat ? 0 : vatRate).gross;
   await drawEpcQrCode(
     pdfFile,
     grossSum,

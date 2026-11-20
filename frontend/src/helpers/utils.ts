@@ -1,9 +1,5 @@
 import { format } from "date-fns";
 
-import { getVatRate } from "@/global/helpers";
-import type { OfferItemCreate } from "@/global/types/dataEditTypes";
-import type { OfferItem } from "@/global/types/entities";
-
 export function debounce<T extends unknown[]>(
   func: (...args: T) => void,
   wait: number,
@@ -33,14 +29,6 @@ export function validEMail(strEMail: string) {
  */
 export function formatDateToIsoString(dateToIsoString: Date) {
   return format(dateToIsoString, "yyyy-MM-dd");
-}
-
-export function getGrossAmount(item: OfferItem | OfferItemCreate, date: string) {
-  if (item.amount && item.price) {
-    return item.amount * item.price * (1 + getVatRate({ isoDate: date }));
-  } else {
-    return undefined;
-  }
 }
 
 export class ValidationError extends Error {

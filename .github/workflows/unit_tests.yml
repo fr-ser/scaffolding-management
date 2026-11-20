@@ -42,7 +42,7 @@ jobs:
       - name: test
         run: npm run test
 
-  test-global:
+  lint-root:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -53,5 +53,5 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: test
-        run: npm run test
+      - name: lint
+        run: npm run lint

@@ -12,8 +12,15 @@ import {
   UserPermissions,
 } from "@/global/types/backendTypes";
 import { ApiError, isSQLiteConstraintError } from "@/helpers/apiErrors";
+import { validateDate } from "@/helpers/validateDates";
 
 export const clientsRouter = express.Router();
+
+function validateClientTaxData(client: { reverse_vat?: unknown; vat_id?: unknown }) {
+  if (client.reverse_vat && (typeof client.vat_id !== "string" || !client.vat_id.trim())) {
+    throw new ApiError(ErrorCode.REVERSE_CHARGE_VAT_ID_REQUIRED);
+  }
+}
 
 clientsRouter.get("/", async (req: express.Request, res: express.Response) => {
   const { skip = 0, take = 100 } = req.query as PaginationQueryParameters;
@@ -51,7 +58,12 @@ clientsRouter.post(
   [checkPermissionMiddleware(UserPermissions.CLIENTS_EDIT)],
   async (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const dataSource = getAppDataSource();
+    if (req.body.birthday != null) validateDate(req.body.birthday, "Birthday");
     try {
+      validateClientTaxData({
+        reverse_vat: req.body.reverse_vat === undefined ? false : req.body.reverse_vat,
+        vat_id: req.body.vat_id,
+      });
       const maxId = await dataSource.manager.query(
         "SELECT max(cast(substr(id,2) as integer)) as max_id from client",
       );
@@ -99,17 +111,22 @@ clientsRouter.patch(
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
 
-    let client: Client | null;
+    if (req.body.birthday != null) validateDate(req.body.birthday, "Birthday");
+    let client: Client;
     try {
-      await dataSource.manager.update(Client, id, req.body);
-      client = await dataSource.manager.findOneBy(Client, { id });
+      client = await dataSource.transaction(async (manager) => {
+        await manager.update(Client, id, req.body);
+        const updatedClient = await manager.findOneBy(Client, { id });
+        if (!updatedClient) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+        validateClientTaxData(updatedClient);
+        return updatedClient;
+      });
     } catch (error) {
       next(error);
       return;
     }
 
-    if (client != null) res.json(client);
-    else next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
+    res.json(client);
   },
 );
 
