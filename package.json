@@ -6,6 +6,7 @@
   "scripts": {
     "format": "npm run lint -- --fix && prettier --write tests/",
     "lint": "eslint tests/",
+    "test": "npm run lint",
     "test:e2e": "playwright test"
   },
   "author": "",

@@ -36,7 +36,7 @@ format-all: ## format files across root, backend, and frontend
 test-all: ## run all tests across all levels
 	cd backend && npm run test
 	cd frontend && npm run test
-	npm run lint
+	npm run test
 	npm run test:e2e
 
 start-playwright-services: ## build, seed, and start the playwright backend with a fresh test database
