@@ -13,8 +13,13 @@ import { COMPANY_BIC, COMPANY_IBAN, COMPANY_VAT_CODE } from "@/config";
 import { DocumentKind } from "@/global/types/appTypes";
 import { renderSinglePDF } from "@/pdf/documentPDF";
 import { renderMultiplePDF } from "@/pdf/renderPDF";
-import { buildZugferdInvoiceData, embedZugferd, validateZugferdInvoiceData } from "@/pdf/zugferd";
-import { getInvoiceDocument } from "@/tests/factories";
+import {
+  buildZugferdCreditNoteData,
+  buildZugferdInvoiceData,
+  embedZugferd,
+  validateZugferdInvoiceData,
+} from "@/pdf/zugferd";
+import { getCreditNoteDocument, getInvoiceDocument } from "@/tests/factories";
 
 async function invoiceFixture() {
   const document = await getInvoiceDocument({
@@ -41,6 +46,71 @@ async function embeddedXml(buffer: Buffer): Promise<string> {
   if (!(stream instanceof PDFRawStream)) throw new Error("Missing embedded XML stream");
   return Buffer.from(decodePDFRawStream(stream).decode()).toString("utf8");
 }
+
+describe("ZUGFeRD credit notes", () => {
+  async function creditFixture() {
+    const invoice = await invoiceFixture();
+    return getCreditNoteDocument({
+      client_postal_code: "12345",
+      credit_date: "2024-02-20",
+      invoice_references: [
+        { invoice_document_id: "invoice-1", invoice_date: "2024-01-31" },
+        { invoice_document_id: "invoice-2", invoice_date: "2024-02-05" },
+      ],
+      items: invoice.items.map((item) => ({
+        ...item,
+        credit_note_document_id: "credit-1",
+        price: item.price == null ? item.price : -item.price,
+      })),
+    });
+  }
+
+  test("embeds positive credit amounts and each original invoice reference", async () => {
+    const document = await creditFixture();
+    const result = await renderSinglePDF({ kind: DocumentKind.creditNote, document });
+    const xml = await embeddedXml(result);
+    expect(xml).toContain("<ram:TypeCode>381</ram:TypeCode>");
+    expect(xml).toContain('<ram:BilledQuantity unitCode="C62">1</ram:BilledQuantity>');
+    expect(xml).toContain("<ram:LineTotalAmount>1.01</ram:LineTotalAmount>");
+    expect(xml).toContain("<ram:GrandTotalAmount>1.20</ram:GrandTotalAmount>");
+    expect(xml).toContain("<ram:IssuerAssignedID>invoice-1</ram:IssuerAssignedID>");
+    expect(xml).toContain("<ram:IssuerAssignedID>invoice-2</ram:IssuerAssignedID>");
+    expect(xml).toContain(">20240131</qdt:DateTimeString>");
+    expect(xml).toContain(">20240205</qdt:DateTimeString>");
+    expect(xml).not.toContain("Bitte zahlen Sie bis");
+  });
+
+  test("rejects missing references and inconsistent signs", async () => {
+    const document = await creditFixture();
+    document.invoice_references = [];
+    expect(() => buildZugferdCreditNoteData(document)).toThrow("references");
+    document.invoice_references = [
+      { invoice_document_id: "invoice-1", invoice_date: "2024-01-31" },
+    ];
+    document.items[1].amount = -1;
+    expect(() => buildZugferdCreditNoteData(document)).toThrow("positive quantities");
+  });
+
+  test("uses the credit note's own date for the VAT rate and reverse-charge category", async () => {
+    const document = await creditFixture();
+    document.credit_date = "2020-08-01";
+    const invoice = buildZugferdCreditNoteData(document)["ubl:Invoice"];
+    expect(invoice["cac:LegalMonetaryTotal"]["cbc:PayableAmount"]).toBe("1.17");
+    document.client_reverse_vat = true;
+    document.client_vat_id = "ATU12345678";
+    const pdf = await renderSinglePDF({ kind: DocumentKind.creditNote, document });
+    const xml = await embeddedXml(pdf);
+    expect(xml).toContain("<ram:CategoryCode>AE</ram:CategoryCode>");
+    expect(xml).toContain("<ram:GrandTotalAmount>1.01</ram:GrandTotalAmount>");
+  });
+
+  test("keeps historical credit notes without snapshots as visual-only PDFs", async () => {
+    const document = await creditFixture();
+    document.invoice_references = null;
+    const result = await renderSinglePDF({ kind: DocumentKind.creditNote, document });
+    expect(result.toString("latin1")).not.toContain("factur-x.xml");
+  });
+});
 
 describe("ZUGFeRD invoices", () => {
   test("maps invoice lines, dates, payment terms and rounded totals", async () => {

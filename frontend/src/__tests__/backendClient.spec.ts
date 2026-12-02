@@ -9,7 +9,7 @@ import { DocumentKind } from "@/global/types/appTypes";
 describe("invoice validation errors", () => {
   let server: Server;
   let getDocumentPdf: typeof import("@/backendClient").getDocumentPdf;
-  let getInvoiceValidationMessage: typeof import("@/helpers/invoiceValidation").getInvoiceValidationMessage;
+  let getEInvoiceValidationMessage: typeof import("@/helpers/eInvoiceValidation").getEInvoiceValidationMessage;
 
   beforeAll(async () => {
     server = createServer((request, response) => {
@@ -37,7 +37,7 @@ describe("invoice validation errors", () => {
     const client = axios.create({ baseURL: `http://127.0.0.1:${port}` });
     const create = vi.spyOn(axios, "create").mockReturnValueOnce(client);
     ({ getDocumentPdf } = await import("@/backendClient"));
-    ({ getInvoiceValidationMessage } = await import("@/helpers/invoiceValidation"));
+    ({ getEInvoiceValidationMessage } = await import("@/helpers/eInvoiceValidation"));
     create.mockRestore();
   });
 
@@ -50,34 +50,34 @@ describe("invoice validation errors", () => {
       await getDocumentPdf([{ kind: DocumentKind.invoice, id: "bad" }]);
       throw new Error("Expected an invoice validation error");
     } catch (error) {
-      expect(getInvoiceValidationMessage(error)).toContain("Rechnungsdaten sind unvollständig");
+      expect(getEInvoiceValidationMessage(error)).toContain("Rechnungsdaten sind unvollständig");
     }
   });
 
   it("handles JSON errors and ignores unrelated errors", () => {
     const axiosError = (data: unknown) => ({ isAxiosError: true, response: { data } });
     expect(
-      getInvoiceValidationMessage(
+      getEInvoiceValidationMessage(
         axiosError({ error: { code: "INVALID_INVOICE", detail: "An item is required." } }),
       ),
     ).toContain("Rechnungsdaten sind unvollständig");
     expect(
-      getInvoiceValidationMessage(
+      getEInvoiceValidationMessage(
         axiosError({ error: { code: "INVALID_DATE", detail: "Invoice date is invalid." } }),
       ),
     ).toContain("Datumsangaben der Rechnung sind unvollständig oder ungültig");
-    expect(getInvoiceValidationMessage(axiosError({ error: { code: "OTHER" } }))).toBeUndefined();
-    expect(getInvoiceValidationMessage(new Error("network error"))).toBeUndefined();
+    expect(getEInvoiceValidationMessage(axiosError({ error: { code: "OTHER" } }))).toBeUndefined();
+    expect(getEInvoiceValidationMessage(new Error("network error"))).toBeUndefined();
   });
 
   it("does not log errors while checking their codes", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     try {
-      getInvoiceValidationMessage({
+      getEInvoiceValidationMessage({
         isAxiosError: true,
         response: { data: { error: { code: "INVALID_INVOICE" } } },
       });
-      getInvoiceValidationMessage(new Error("network error"));
+      getEInvoiceValidationMessage(new Error("network error"));
       expect(log).not.toHaveBeenCalled();
     } finally {
       log.mockRestore();

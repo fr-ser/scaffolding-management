@@ -11,7 +11,7 @@ import { onMounted, ref, watch } from "vue";
 import { deleteDocument, getDocumentPdf, getDocuments, isAppErrorCode } from "@/backendClient";
 import useConfirmations from "@/composables/useConfirmations";
 import useNotifications from "@/composables/useNotifications";
-import { getDocumentPdfFilename } from "@/global/documentFilename";
+import { getDocumentPdfFilename, isZugferdCreditNote } from "@/global/documentFilename";
 import { neverFunction } from "@/global/helpers";
 import { DocumentKind } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
@@ -21,7 +21,7 @@ import type {
   OfferDocument,
   OverdueNoticeDocument,
 } from "@/global/types/entities";
-import { getInvoiceValidationMessage } from "@/helpers/invoiceValidation";
+import { getEInvoiceValidationMessage } from "@/helpers/eInvoiceValidation";
 import { getDocumentViewPath } from "@/helpers/routes";
 import { debounce } from "@/helpers/utils";
 
@@ -122,11 +122,17 @@ async function onClickCreatePdf() {
     const fileName =
       selectedValuesArray.length > 1
         ? "Dokumente.pdf"
-        : getDocumentPdfFilename(selectedValuesArray[0].id, selectedValuesArray[0].kind);
+        : getDocumentPdfFilename(
+            selectedValuesArray[0].id,
+            selectedValuesArray[0].kind,
+            documentsList.value.some(
+              (doc) => doc.id === selectedValuesArray[0].id && isZugferdCreditNote(doc),
+            ),
+          );
     saveAs(response, fileName);
   } catch (error) {
     notifications.showNotification(
-      getInvoiceValidationMessage(error) || "Das PDF konnte nicht erstellt werden.",
+      getEInvoiceValidationMessage(error) || "Das PDF konnte nicht erstellt werden.",
       "error",
     );
   }

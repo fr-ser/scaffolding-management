@@ -119,11 +119,17 @@ function lineAmounts(price?: number, amount?: number) {
       </tr>
     </tbody>
   </table>
-  <div v-if="kind === DocumentKind.invoice && document.client_reverse_vat" class="mt-3">
+  <div
+    v-if="
+      (kind === DocumentKind.invoice || kind === DocumentKind.creditNote) &&
+      document.client_reverse_vat
+    "
+    class="mt-3"
+  >
     <p>Steuerschuldnerschaft des Leistungsempfängers (Reverse Charge)</p>
     <p>
-      Die Rechnung enthält keine Umsatzsteuer, da die Steuerschuldnerschaft auf den
-      Leistungsempfänger übergeht.
+      {{ kind === DocumentKind.creditNote ? "Die Gutschrift" : "Die Rechnung" }} enthält keine
+      Umsatzsteuer, da die Steuerschuldnerschaft auf den Leistungsempfänger übergeht.
     </p>
   </div>
 </template>

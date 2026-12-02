@@ -189,6 +189,12 @@ In tests, UI selector strings (e.g. `getByRole("button", { name: "Speichern" })`
 - Keep try-catch blocks as small as possible — only the operations that can actually throw should be inside.
   This makes error attribution clear and avoids the anti-pattern of thoughtless global try-catch sections with generic handling.
 
+### Data Validation
+
+- Data already in the database should be considered correct.
+  SQLite's column types are loose, so where that is not enough we rely on backend validation at write time instead.
+- If we find a case where stored data needs to be correct but the write path lacks validation for it, add the missing validation there rather than re-checking or type-guarding the value every time it is read.
+
 ### Markdown / Documentation
 
 - Use one sentence per line in prose paragraphs (applies to this file and any other markdown docs in this repo).

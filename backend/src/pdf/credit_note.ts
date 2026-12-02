@@ -29,7 +29,19 @@ export const setInitialCreditNoteText = function setInitialCreditNoteText(
 export const setCreditNoteSubSumTableText = function setCreditNoteSubSumTableText(
   pdfFile: PDFKit.PDFDocument,
   pdfFileData: PdfFileData,
+  document: CreditNoteDocument,
 ) {
+  for (const reference of document.invoice_references ?? []) {
+    const text = `Rechnung ${reference.invoice_document_id} vom ${formatIsoDateString(reference.invoice_date)}`;
+    const height = pdfFile.heightOfString(text, {
+      width: appPageOptions.pageWidth - 2 * appPageOptions.horizontalMargin,
+    });
+    newPageCheck(pdfFile, pdfFileData.currY + 10, height, pdfFileData);
+    pdfFile.text(text, appPageOptions.horizontalMargin, pdfFileData.currY + 10, {
+      width: appPageOptions.pageWidth - 2 * appPageOptions.horizontalMargin,
+    });
+    pdfFileData.currY = pdfFile.y;
+  }
   if (pdfFileData.totalPages === 1 && pdfFileData.currY < mmToPx(225))
     pdfFileData.currY = mmToPx(225);
   pdfFile.font("OpenSans");

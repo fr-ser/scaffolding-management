@@ -18,13 +18,19 @@ import {
 } from "@/global/invoiceCalculations";
 import { ArticleKind } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
-import { InvoiceDocument, OrderItem } from "@/global/types/entities";
+import { CreditNoteDocument, InvoiceDocument, OrderItem } from "@/global/types/entities";
 import { ApiError } from "@/helpers/apiErrors";
 import { log } from "@/helpers/logging";
 
 class InvoiceValidationError extends ApiError {
   constructor(detail: string) {
     super(ErrorCode.INVALID_INVOICE, 400, detail);
+  }
+}
+
+export class CreditNoteValidationError extends ApiError {
+  constructor(detail: string) {
+    super(ErrorCode.INVALID_CREDIT_NOTE, 400, detail);
   }
 }
 
@@ -270,6 +276,59 @@ export function buildZugferdInvoiceData(
       "cac:InvoiceLine": [firstLine, ...remainingLines],
     },
   };
+}
+
+export function buildZugferdCreditNoteData(
+  document: Omit<CreditNoteDocument, "items"> & { items: OrderItem[] },
+): Invoice {
+  if (!document.invoice_references?.length) {
+    throw new CreditNoteValidationError("Invoice references are required.");
+  }
+  const items = document.items.map((item) => {
+    if (
+      item.kind === ArticleKind.item &&
+      (item.price == null || item.price > 0 || item.amount == null || item.amount <= 0)
+    ) {
+      throw new CreditNoteValidationError(
+        "Credit note items require non-positive prices and positive quantities.",
+      );
+    }
+    return { ...item, price: item.price == null ? item.price : -item.price };
+  });
+  let invoice: Invoice;
+  try {
+    invoice = buildZugferdInvoiceData({
+      ...document,
+      invoice_id: document.credit_note_id,
+      invoice_date: document.credit_date,
+      payment_target: document.credit_date,
+      service_dates: [document.credit_date],
+      can_have_cash_discount: false,
+      discount_duration: 0,
+      discount_percentage: 0,
+      items,
+    });
+    const data = invoice["ubl:Invoice"];
+    data["cbc:InvoiceTypeCode"] = "381";
+    data["cac:BillingReference"] = document.invoice_references.map((reference) => ({
+      "cac:InvoiceDocumentReference": {
+        "cbc:ID": reference.invoice_document_id,
+        "cbc:IssueDate": toCalendarDate(reference.invoice_date),
+      },
+    }));
+    delete data["cbc:DueDate"];
+    delete data["cac:PaymentMeans"];
+    data["cac:PaymentTerms"] = {
+      "cbc:Note":
+        "Der gutgeschriebene Betrag wird mit Ihrer nächsten Rechnung verrechnet oder auf Wunsch erstattet.",
+    };
+    validateZugferdInvoiceData(invoice);
+  } catch (error) {
+    if (error instanceof ApiError)
+      throw new CreditNoteValidationError(error.detail ?? "Credit note data is invalid.");
+    throw error;
+  }
+  return invoice;
 }
 
 export async function embedZugferd(

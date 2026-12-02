@@ -149,6 +149,9 @@ export class CreditNoteDocument extends BaseDocument {
 
   @Column({ type: "text" })
   declare credit_date: string;
+
+  @Column("simple-json", { nullable: true })
+  declare invoice_references: { invoice_document_id: string; invoice_date: string }[] | null;
 }
 
 @Entity()

@@ -1,18 +1,40 @@
 import express from "express";
+import { In } from "typeorm";
 
 import { checkPermissionMiddleware } from "@/authorization";
 import { getAppDataSource } from "@/db";
 import { CreditNote } from "@/db/entities/credit_note";
 import { CreditNoteDocumentItem } from "@/db/entities/document_items";
-import { CreditNoteDocument } from "@/db/entities/documents";
+import { CreditNoteDocument, InvoiceDocument } from "@/db/entities/documents";
 import { CreditNoteItem } from "@/db/entities/order_items";
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { CreditNoteCreate, CreditNoteUpdate } from "@/global/types/dataEditTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import { findFirstUnusedNumber } from "@/helpers/findFirstUnusedNumber";
 import { validateDateFields } from "@/helpers/validateDates";
+import { CreditNoteValidationError, buildZugferdCreditNoteData } from "@/pdf/zugferd";
 
 export const creditNotesRouter = express.Router();
+
+/**
+ * Requires at least one distinct, non-empty invoice document ID.
+ * @param isUpdate For partial updates, an omitted field keeps the stored value and is not validated.
+ * Credit notes created before this check may still have no references until their references are updated.
+ */
+function validateReferencedInvoiceDocumentIds(payload: CreditNoteUpdate, isUpdate: boolean) {
+  if (isUpdate && payload.referenced_invoice_document_ids === undefined) return;
+  const ids: unknown = payload.referenced_invoice_document_ids;
+  if (
+    !Array.isArray(ids) ||
+    !ids.length ||
+    new Set(ids).size !== ids.length ||
+    ids.some((id) => typeof id !== "string" || !id)
+  ) {
+    throw new CreditNoteValidationError(
+      "At least one referenced invoice document ID is required, and all IDs must be distinct and non-empty.",
+    );
+  }
+}
 
 creditNotesRouter.get(
   "/:id",
@@ -37,6 +59,7 @@ creditNotesRouter.post(
     const payload = req.body as CreditNoteCreate;
 
     validateDateFields(payload, { credit_date: "Credit note date" }, true);
+    validateReferencedInvoiceDocumentIds(payload, false);
     const creditNote = dataSource.manager.create(CreditNote, { ...payload });
 
     try {
@@ -104,6 +127,7 @@ creditNotesRouter.patch(
     const dataSource = getAppDataSource();
 
     validateDateFields(payload, { credit_date: "Credit note date" }, false);
+    validateReferencedInvoiceDocumentIds(payload, true);
     const creditNoteWithoutItems = { ...payload, items: undefined, id: creditNoteId };
 
     try {
@@ -206,6 +230,30 @@ creditNotesRouter.post(
 
     try {
       await dataSource.transaction(async (transactionalEntityManager) => {
+        const ids = creditNote.referenced_invoice_document_ids;
+        if (!ids?.length) {
+          throw new CreditNoteValidationError(
+            "At least one distinct invoice reference is required.",
+          );
+        }
+        const invoices = await transactionalEntityManager.find(InvoiceDocument, {
+          where: { id: In(ids), order_id: creditNote.order_id },
+        });
+        if (invoices.length !== ids.length) {
+          throw new CreditNoteValidationError("Referenced invoices must exist on the same order.");
+        }
+        for (const invoice of invoices) {
+          if (invoice.client_reverse_vat !== document.client_reverse_vat) {
+            throw new CreditNoteValidationError(
+              "The invoice and credit note VAT categories differ.",
+            );
+          }
+        }
+        const orderedInvoices = ids.map((id) => invoices.find((item) => item.id === id)!);
+        document.invoice_references = orderedInvoices.map((invoice) => {
+          return { invoice_document_id: invoice.id, invoice_date: invoice.invoice_date };
+        });
+        buildZugferdCreditNoteData({ ...document, items: creditNote.items });
         await transactionalEntityManager.insert(CreditNoteDocument, document);
 
         await transactionalEntityManager

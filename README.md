@@ -4,7 +4,7 @@ This app should provide basic functionalities to manage a very specific scaffold
 The functionality basically includes:
 
 - client management
-- invoice management
+- invoice management (incl. ZUGFeRD e-invoices)
 
 ## Development
 

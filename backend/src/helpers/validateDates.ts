@@ -27,7 +27,7 @@ export function validateDateFields<T extends object>(
   for (const field of Object.keys(fields) as (keyof T & string)[]) {
     const label = fields[field];
     if (label === undefined) continue;
-    if (isCreate || Object.prototype.hasOwnProperty.call(payload, field)) {
+    if (isCreate || payload[field] !== undefined) {
       validateDate(payload[field], label);
     }
   }

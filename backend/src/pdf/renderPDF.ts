@@ -388,9 +388,13 @@ const createDocument = async function createDocument(
   async function createTableBottomText() {
     const reverseChargeHeading = "Steuerschuldnerschaft des Leistungsempfängers (Reverse Charge)";
     const reverseChargeExplanation =
-      "Die Rechnung enthält keine Umsatzsteuer, da die Steuerschuldnerschaft auf den Leistungsempfänger übergeht.";
+      documentData.kind === DocumentKind.creditNote
+        ? "Die Gutschrift enthält keine Umsatzsteuer, da die Steuerschuldnerschaft auf den Leistungsempfänger übergeht."
+        : "Die Rechnung enthält keine Umsatzsteuer, da die Steuerschuldnerschaft auf den Leistungsempfänger übergeht.";
     const showReverseChargeNotice =
-      documentData.kind === DocumentKind.invoice && documentData.document.client_reverse_vat;
+      (documentData.kind === DocumentKind.invoice ||
+        documentData.kind === DocumentKind.creditNote) &&
+      documentData.document.client_reverse_vat;
     const noticeWidth = appPageOptions.pageWidth - 2 * appPageOptions.horizontalMargin;
 
     pdfFile.fontSize(10).font("OpenSans");
@@ -527,7 +531,7 @@ const createDocument = async function createDocument(
     else if (documentData.kind === DocumentKind.overdueNotice)
       await setReminderSubSumTableText(pdfFile, documentData.document, pdfFileData);
     else if (documentData.kind === DocumentKind.creditNote)
-      setCreditNoteSubSumTableText(pdfFile, pdfFileData);
+      setCreditNoteSubSumTableText(pdfFile, pdfFileData, documentData.document);
   }
 
   createSubHeader();

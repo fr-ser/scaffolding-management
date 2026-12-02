@@ -60,7 +60,12 @@ describe("date validation on create and update", () => {
       route: "credit_notes",
       table: "credit_note",
       dates: ["credit_date"],
-      payload: { status: PaymentStatus.initial, credit_date: "2024-02-29", items: [] },
+      payload: {
+        status: PaymentStatus.initial,
+        credit_date: "2024-02-29",
+        items: [],
+        referenced_invoice_document_ids: ["invoice-1"],
+      },
     },
     {
       route: "overdue_notices",

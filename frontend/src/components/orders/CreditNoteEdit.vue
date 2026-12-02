@@ -58,7 +58,6 @@ const invoiceDocuments = ref<InvoiceDocument[]>([]);
 const selectedInvoiceDocumentIds = ref<string[]>(
   finalExistingSubOrder.value?.referenced_invoice_document_ids || [],
 );
-
 onMounted(async () => {
   const docs = await getDocumentsByOrder(props.order.id, {
     kind: DocumentKind.invoice,
@@ -192,6 +191,7 @@ function onUpdatePositions(positions: CreditNoteItemCreate[]) {
         optionValue="id"
         class="w-full"
         display="chip"
+        :showToggleAll="false"
       />
       <label for="referenced-invoices">Referenzierte Rechnungen</label>
     </FloatLabel>

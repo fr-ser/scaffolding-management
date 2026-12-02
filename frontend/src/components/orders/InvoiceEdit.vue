@@ -19,7 +19,7 @@ import { DocumentKind, PaymentStatus } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import type { InvoiceItemCreate } from "@/global/types/dataEditTypes";
 import type { Invoice, Order } from "@/global/types/entities";
-import { getInvoiceValidationMessage } from "@/helpers/invoiceValidation";
+import { getEInvoiceValidationMessage } from "@/helpers/eInvoiceValidation";
 import { ValidationError, formatDateToIsoString } from "@/helpers/utils";
 
 const props = defineProps<{
@@ -116,7 +116,7 @@ async function onSaveInvoice() {
         : await createInvoice(payload);
   } catch (error) {
     notifications.showNotification(
-      getInvoiceValidationMessage(error) || "Die Rechnung konnte nicht gespeichert werden.",
+      getEInvoiceValidationMessage(error) || "Die Rechnung konnte nicht gespeichert werden.",
       "error",
     );
     return;

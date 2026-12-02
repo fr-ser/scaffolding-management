@@ -195,6 +195,7 @@ export interface CreditNoteDocument extends BaseDocument {
   credit_note_id: number;
   items: CreditNoteDocumentItem[];
   credit_date: string;
+  invoice_references?: { invoice_document_id: string; invoice_date: string }[] | null;
 }
 
 export interface CreditNoteDocumentItem extends DocumentItem {

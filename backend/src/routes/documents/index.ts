@@ -11,7 +11,7 @@ import {
   OfferDocument,
   OverdueNoticeDocument,
 } from "@/db/entities/documents";
-import { getDocumentPdfFilename } from "@/global/documentFilename";
+import { getDocumentPdfFilename, isZugferdCreditNote } from "@/global/documentFilename";
 import { neverFunction } from "@/global/helpers";
 import { DocumentKind } from "@/global/types/appTypes";
 import {
@@ -24,7 +24,7 @@ import {
 } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import { log } from "@/helpers/logging";
-import { mergeSortedDocuments } from "@/helpers/utils";
+import { mergeSortedDocuments, sanitizeFilename } from "@/helpers/utils";
 import { renderSinglePDF } from "@/pdf/documentPDF";
 import { renderMultiplePDF } from "@/pdf/renderPDF";
 import { creditNoteDocumentsRouter } from "@/routes/documents/credit_note_documents";
@@ -211,13 +211,19 @@ documentsRouter.post(
           ? await renderSinglePDF(allDocuments[0])
           : await renderMultiplePDF(allDocuments);
       res.contentType("application/pdf");
-      const filename =
-        allDocuments.length === 1 && allDocuments[0].kind === DocumentKind.invoice
-          ? getDocumentPdfFilename(
-              allDocuments[0].document.id.replace(/[^A-Za-z0-9._-]/g, "_"),
-              allDocuments[0].kind,
-            )
-          : "document.pdf";
+      let filename = "document.pdf";
+      const [singleDocument] = allDocuments;
+      if (
+        allDocuments.length === 1 &&
+        (singleDocument.kind === DocumentKind.invoice ||
+          singleDocument.kind === DocumentKind.creditNote)
+      ) {
+        filename = getDocumentPdfFilename(
+          singleDocument.document.id,
+          singleDocument.kind,
+          isZugferdCreditNote(singleDocument.document),
+        );
+      }
       res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
       res.send(pdf);
     } catch (error) {
@@ -290,7 +296,11 @@ documentsRouter.post(
     }
 
     const emailAttachments: AttachmentInterface[] = [
-      { filename: payload.attachmentName, content: pdfAsString, encoding: "base64" },
+      {
+        filename: sanitizeFilename(payload.attachmentName),
+        content: pdfAsString,
+        encoding: "base64",
+      },
     ];
 
     for (const attachment of additionalAttachments) {

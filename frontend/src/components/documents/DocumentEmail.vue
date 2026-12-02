@@ -12,7 +12,7 @@ import { ref } from "vue";
 import { sendDocumentAsEmail } from "@/backendClient";
 import useConfirmations from "@/composables/useConfirmations";
 import useNotifications from "@/composables/useNotifications";
-import { getDocumentPdfFilename } from "@/global/documentFilename";
+import { getDocumentPdfFilename, isZugferdCreditNote } from "@/global/documentFilename";
 import { neverFunction } from "@/global/helpers";
 import { DocumentKind } from "@/global/types/appTypes";
 import type {
@@ -21,7 +21,7 @@ import type {
   OfferDocument,
   OverdueNoticeDocument,
 } from "@/global/types/entities";
-import { getInvoiceValidationMessage } from "@/helpers/invoiceValidation";
+import { getEInvoiceValidationMessage } from "@/helpers/eInvoiceValidation";
 
 const VITE_COMPANY_NAME = import.meta.env.VITE_COMPANY_NAME;
 const VITE_COMPANY_STREET_AND_NUMBER = import.meta.env.VITE_COMPANY_STREET_AND_NUMBER;
@@ -69,7 +69,11 @@ if (props.kind === DocumentKind.invoice) {
 const emailRecipient = ref(props.document.client_email || "");
 const emailSubject = ref(`${VITE_COMPANY_NAME} - ${props.kind} - ${props.document.id}`);
 const emailAttachmentName = ref(
-  `${props.kind}_${getDocumentPdfFilename(props.document.id, props.kind)}`,
+  `${props.kind}_${getDocumentPdfFilename(
+    props.document.id,
+    props.kind,
+    isZugferdCreditNote(props.document),
+  )}`,
 );
 const now = Date.now();
 const showYearEndNotice =
@@ -120,7 +124,7 @@ async function sendClick() {
     );
   } catch (error) {
     notification.showNotification(
-      getInvoiceValidationMessage(error) ||
+      getEInvoiceValidationMessage(error) ||
         "Die E-Mail wurde nicht versandt. Es gab ein technisches Problem.",
       "error",
     );

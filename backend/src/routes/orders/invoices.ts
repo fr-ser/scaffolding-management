@@ -21,7 +21,7 @@ function validateInvoiceDates(payload: InvoiceUpdate, isCreate: boolean) {
     { invoice_date: "Invoice date", payment_target: "Payment due date" },
     isCreate,
   );
-  if (isCreate || Object.prototype.hasOwnProperty.call(payload, "service_dates")) {
+  if (isCreate || payload.service_dates !== undefined) {
     if (!Array.isArray(payload.service_dates) || !payload.service_dates.length)
       throw new ApiError(ErrorCode.INVALID_DATE, 400, "At least one service date is required.");
     payload.service_dates.forEach((date) => validateDate(date, "Service date", { dateOnly: true }));
