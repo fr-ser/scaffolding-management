@@ -18,12 +18,14 @@ export const invoiceDocumentsRouter = express.Router();
  */
 async function isReferencedByCreditNoteDocument(
   manager: EntityManager,
-  invoiceDocumentId: string,
+  invoiceDocument: InvoiceDocument,
 ): Promise<boolean> {
+  // Credit note documents can only reference invoice documents of the same order.
   const creditNoteDocumentReferences: unknown[] = await manager.query(
     `SELECT 1 FROM credit_note_document, json_each(credit_note_document.invoice_references)
-     WHERE json_extract(json_each.value, '$.invoice_document_id') = ? LIMIT 1`,
-    [invoiceDocumentId],
+     WHERE credit_note_document.order_id = ?
+       AND json_extract(json_each.value, '$.invoice_document_id') = ? LIMIT 1`,
+    [invoiceDocument.order_id, invoiceDocument.id],
   );
   return creditNoteDocumentReferences.length > 0;
 }
@@ -61,7 +63,7 @@ invoiceDocumentsRouter.delete(
       return;
     }
 
-    if (await isReferencedByCreditNoteDocument(dataSource.manager, id)) {
+    if (await isReferencedByCreditNoteDocument(dataSource.manager, document)) {
       next(new ApiError(ErrorCode.FK_CONSTRAINT_CREDIT_NOTE_DOCUMENT));
       return;
     }
