@@ -64,9 +64,14 @@ deploy-build-no-test: build-all
 	scp -q -P $${SSH_PORT} -r ./backend/dist $${SSH_USER}@$${SSH_ADDRESS}:~/apps/next-scaffolding
 	scp -q -P $${SSH_PORT} ./backend/package*.json $${SSH_USER}@$${SSH_ADDRESS}:~/apps/next-scaffolding
 	scp -q -P $${SSH_PORT} -r ./deployment $${SSH_USER}@$${SSH_ADDRESS}:~/apps
-	@echo "To replace the old version you should run 'make deploy-upgrade' here or"
-	@echo "run 'cd ~/apps/deployment && make update' on the deployment target"
-	@echo "For releases with database migrations, run 'cd ~/apps/deployment && make update-with-migrations'"
+	@echo ""
+	@echo "To replace the old version run"
+	@echo ""
+	@echo "make deploy-upgrade"
+	@echo ""
+	@echo "For releases with database migrations run"
+	@echo ""
+	@echo "make deploy-upgrade-with-migrations"
 
 deploy-build: test-all deploy-build-no-test ## Build, test, and upload to production machine
 
