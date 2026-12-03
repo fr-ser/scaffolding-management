@@ -56,7 +56,6 @@ describe("invoice routes", () => {
   test.each([
     ["invoice_date", "2024-13-01"],
     ["invoice_date", "2024-02-30T12:30:00.000Z"],
-    ["payment_target", ""],
     ["payment_target", null],
     ["service_dates", []],
     ["service_dates", ["2024-02-30"]],

@@ -34,6 +34,33 @@ export const requestLogger = morgan(
   },
 );
 
+function findBlankStringPath(value: unknown, path: string): string | undefined {
+  if (typeof value === "string") return value.trim() ? undefined : path;
+  if (value === null || typeof value !== "object") return undefined;
+  for (const [key, child] of Object.entries(value)) {
+    const blankPath = findBlankStringPath(child, path ? `${path}.${key}` : key);
+    if (blankPath !== undefined) return blankPath;
+  }
+  return undefined;
+}
+
+/**
+ * Rejects JSON bodies containing empty or whitespace-only strings.
+ * Missing values must be sent as null so that stored strings are never blank.
+ */
+export function rejectBlankStrings(
+  req: express.Request,
+  _: express.Response,
+  next: express.NextFunction,
+) {
+  const blankPath = findBlankStringPath(req.body, "");
+  if (blankPath !== undefined) {
+    next(new ApiError(ErrorCode.BLANK_STRING, 400, `Field "${blankPath}" must not be blank.`));
+    return;
+  }
+  next();
+}
+
 export function apiErrorHandler(
   err: unknown,
   _: express.Request,
