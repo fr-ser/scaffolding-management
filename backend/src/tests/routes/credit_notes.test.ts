@@ -10,10 +10,18 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { closeDatabase, initializeAppDataSource } from "@/db";
 import { CreditNote } from "@/db/entities/credit_note";
+import { CreditNoteDocumentItem, InvoiceDocumentItem } from "@/db/entities/document_items";
+import { CreditNoteDocument, InvoiceDocument } from "@/db/entities/documents";
+import { CreditNoteItem } from "@/db/entities/order_items";
+import { ArticleKind } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
+import {
+  CreditNote as CreditNoteData,
+  InvoiceDocument as InvoiceDocumentData,
+} from "@/global/types/entities";
 import { getApp } from "@/main";
 import { getRequest } from "@/tests/api-utils";
-import { getCreditNote } from "@/tests/factories";
+import { getCreditNote, getInvoiceDocument, getOrder } from "@/tests/factories";
 
 describe("credit note routes", () => {
   let app: Express;
@@ -134,5 +142,100 @@ describe("credit note routes", () => {
     expect(update.status).toBe(200);
     const saved = await appDataSource.manager.findOneByOrFail(CreditNote, { id: creditNote.id });
     expect(saved.referenced_invoice_document_ids).toEqual(["invoice-1", "invoice-2"]);
+  });
+
+  describe("documents", () => {
+    let invoice: InvoiceDocumentData;
+    let creditNote: CreditNoteData;
+    const createDocument = () =>
+      fetch(
+        getRequest(server, `api/orders/credit_notes/${creditNote.id}/documents`, {
+          method: "POST",
+        }),
+      );
+
+    beforeAll(async () => {
+      const order = await getOrder({ id: "credit-order" }, appDataSource);
+      invoice = await getInvoiceDocument(
+        {
+          id: "credit-invoice",
+          order_id: order.id,
+          invoice_date: "2020-08-15",
+          service_dates: ["2020-08-01"],
+          items: [],
+          client_postal_code: "12345",
+        },
+        appDataSource,
+      );
+      await appDataSource.manager.insert(InvoiceDocumentItem, {
+        invoice_document_id: invoice.id,
+        kind: ArticleKind.item,
+        title: "Work",
+        description: "Work description",
+        unit: "m2",
+        price: 10,
+        amount: 2,
+      });
+      creditNote = await getCreditNote(
+        { order, credit_date: "2024-02-20", referenced_invoice_document_ids: [] },
+        appDataSource,
+      );
+      await appDataSource.manager.insert(CreditNoteItem, {
+        credit_note_id: creditNote.id,
+        kind: ArticleKind.item,
+        title: "Work",
+        description: "Work description",
+        unit: "m2",
+        price: -10,
+        amount: 2,
+      });
+    });
+
+    test("rejects documents without existing invoice references", async () => {
+      const missing = await createDocument();
+      expect(missing.status).toBe(400);
+      expect((await missing.json()).error.code).toBe(ErrorCode.INVALID_CREDIT_NOTE);
+
+      await appDataSource.manager.update(CreditNote, creditNote.id, {
+        referenced_invoice_document_ids: ["unknown-invoice"],
+      });
+      const unknownInvoice = await createDocument();
+      expect(unknownInvoice.status).toBe(400);
+      expect((await unknownInvoice.json()).error.code).toBe(
+        ErrorCode.CREDIT_NOTE_INVOICE_NOT_FOUND,
+      );
+      expect(
+        await appDataSource.manager.count(CreditNoteDocument, {
+          where: { credit_note_id: creditNote.id },
+        }),
+      ).toBe(0);
+    });
+
+    test("snapshots invoice references when issuing a document", async () => {
+      await appDataSource.manager.update(CreditNote, creditNote.id, {
+        referenced_invoice_document_ids: [invoice.id],
+      });
+      const response = await createDocument();
+      expect(response.status).toBe(200);
+      const document = await response.json();
+      const references = [{ invoice_document_id: invoice.id, invoice_date: "2020-08-15" }];
+      expect(document.invoice_references).toEqual(references);
+      expect(
+        await appDataSource.manager.count(CreditNoteDocumentItem, {
+          where: { credit_note_document_id: document.id },
+        }),
+      ).toBe(1);
+
+      await appDataSource.manager.update(InvoiceDocument, invoice.id, {
+        invoice_date: "2021-01-01",
+      });
+      await appDataSource.manager.update(CreditNote, creditNote.id, {
+        referenced_invoice_document_ids: [],
+      });
+      const saved = await appDataSource.manager.findOneByOrFail(CreditNoteDocument, {
+        id: document.id,
+      });
+      expect(saved.invoice_references).toEqual(references);
+    });
   });
 });
