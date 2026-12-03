@@ -140,7 +140,7 @@ describe("ZUGFeRD invoices", () => {
     expect(document.items[1].unit).toBe(unit);
   });
 
-  test("preserves buyer and item text without accepting whitespace-only names", async () => {
+  test("preserves buyer and item text as stored", async () => {
     const document = await invoiceFixture();
     document.client_company_name = " Company ";
     document.items[0].title = " Heading ";
@@ -156,8 +156,6 @@ describe("ZUGFeRD invoices", () => {
       "cbc:Note": " Heading :  Note ",
       "cac:Item": { "cbc:Name": " Work ", "cbc:Description": " Service " },
     });
-    document.items[1].title = "  ";
-    expect(() => buildZugferdInvoiceData(document)).toThrow("Name of item 1 is required.");
   });
 
   test("rejects invoice periods with mixed VAT rates", async () => {
@@ -170,7 +168,7 @@ describe("ZUGFeRD invoices", () => {
     const document = await invoiceFixture();
     document.client_country = "AT";
     document.client_reverse_vat = true;
-    document.client_vat_id = "  ";
+    document.client_vat_id = null;
     expect(() => buildZugferdInvoiceData(document)).toThrow("buyer VAT ID");
     document.client_vat_id = "ATU12345678";
     document.service_dates = ["2020-06-30", "2020-07-01"];

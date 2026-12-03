@@ -17,7 +17,7 @@ import { validateDate } from "@/helpers/validateDates";
 export const clientsRouter = express.Router();
 
 function validateClientTaxData(client: { reverse_vat?: unknown; vat_id?: unknown }) {
-  if (client.reverse_vat && (typeof client.vat_id !== "string" || !client.vat_id.trim())) {
+  if (client.reverse_vat && typeof client.vat_id !== "string") {
     throw new ApiError(ErrorCode.REVERSE_CHARGE_VAT_ID_REQUIRED);
   }
 }

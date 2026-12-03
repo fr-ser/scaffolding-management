@@ -58,7 +58,7 @@ type BuyerCountryCode =
   Invoice["ubl:Invoice"]["cac:AccountingCustomerParty"]["cac:Party"]["cac:PostalAddress"]["cac:Country"]["cbc:IdentificationCode"];
 
 function requiredText(value: string | null | undefined, field: string): string {
-  if (!value?.trim()) throw new InvoiceValidationError(`${field} is required.`);
+  if (!value) throw new InvoiceValidationError(`${field} is required.`);
   return value;
 }
 
@@ -74,7 +74,6 @@ function toCalendarDate(value: string): string {
 export function buildZugferdInvoiceData(
   document: Omit<InvoiceDocument, "items"> & { items: OrderItem[] },
 ): Invoice {
-  const id = requiredText(document.id, "Invoice number");
   const issueDate = toCalendarDate(document.invoice_date);
   const dueDate = toCalendarDate(document.payment_target);
   const serviceDates = document.service_dates.map(toCalendarDate);
@@ -87,15 +86,13 @@ export function buildZugferdInvoiceData(
     throw new InvoiceValidationError("Service dates with different VAT rates are not supported.");
   }
 
-  const buyerName = document.client_company_name?.trim()
-    ? document.client_company_name
-    : [document.client_first_name, document.client_last_name]
-        .filter((name) => name?.trim())
-        .join(" ");
+  const buyerName =
+    document.client_company_name ??
+    [document.client_first_name, document.client_last_name].filter(Boolean).join(" ");
   // The e-invoice library validates country codes against its schema.
-  const country = requiredText(document.client_country, "Buyer country") as BuyerCountryCode;
+  const country = document.client_country as BuyerCountryCode;
   const buyerVatId = document.client_vat_id;
-  if (document.client_reverse_vat && !buyerVatId?.trim()) {
+  if (document.client_reverse_vat && !buyerVatId) {
     throw new InvoiceValidationError("A buyer VAT ID is required for reverse charge.");
   }
   // EN 16931 VAT categories: AE = reverse charge; S = standard rate.
@@ -107,8 +104,7 @@ export function buildZugferdInvoiceData(
   let pendingNotes: string[] = [];
   for (const item of document.items) {
     if (item.kind === ArticleKind.heading) {
-      const note = [item.title, item.description].filter((text) => text?.trim()).join(": ");
-      if (note) pendingNotes.push(note);
+      pendingNotes.push([item.title, item.description].filter(Boolean).join(": "));
     } else if (item.kind === ArticleKind.item) {
       lineNotes.push(pendingNotes.join("\n"));
       pendingNotes = [];
@@ -116,7 +112,6 @@ export function buildZugferdInvoiceData(
   }
   const lines: Invoice["ubl:Invoice"]["cac:InvoiceLine"][number][] = billableItems.map(
     (item, index) => {
-      const name = requiredText(item.title, `Name of item ${index + 1}`);
       requiredText(item.unit, `Unit of item ${index + 1}`);
       if (
         item.price == null ||
@@ -137,8 +132,8 @@ export function buildZugferdInvoiceData(
         "cbc:LineExtensionAmount": getInvoiceLineNet(item.price, item.amount).toFixed(2),
         "cbc:LineExtensionAmount@currencyID": "EUR",
         "cac:Item": {
-          "cbc:Name": name,
-          ...(item.description?.trim() && { "cbc:Description": item.description }),
+          "cbc:Name": item.title,
+          ...(item.description && { "cbc:Description": item.description }),
           "cac:ClassifiedTaxCategory": {
             "cbc:ID": vatCategory,
             "cbc:Percent": String(vatRate * 100),
@@ -178,7 +173,7 @@ export function buildZugferdInvoiceData(
 
   return {
     "ubl:Invoice": {
-      "cbc:ID": id,
+      "cbc:ID": document.id,
       "cbc:IssueDate": issueDate,
       "cbc:DueDate": dueDate,
       "cbc:InvoiceTypeCode": "380",
@@ -195,19 +190,19 @@ export function buildZugferdInvoiceData(
       "cac:AccountingSupplierParty": {
         "cac:Party": {
           "cac:PostalAddress": {
-            "cbc:StreetName": requiredText(COMPANY_STREET_AND_NUMBER, "Seller street"),
-            "cbc:CityName": requiredText(COMPANY_CITY, "Seller city"),
-            "cbc:PostalZone": requiredText(COMPANY_POSTAL_CODE, "Seller postal code"),
+            "cbc:StreetName": COMPANY_STREET_AND_NUMBER,
+            "cbc:CityName": COMPANY_CITY,
+            "cbc:PostalZone": COMPANY_POSTAL_CODE,
             "cac:Country": { "cbc:IdentificationCode": "DE" },
           },
           "cac:PartyTaxScheme": [
             {
-              "cbc:CompanyID": requiredText(COMPANY_VAT_CODE, "Seller VAT ID"),
+              "cbc:CompanyID": COMPANY_VAT_CODE,
               "cac:TaxScheme": { "cbc:ID": "VAT" },
             },
           ],
           "cac:PartyLegalEntity": {
-            "cbc:RegistrationName": requiredText(COMPANY_NAME, "Seller name"),
+            "cbc:RegistrationName": COMPANY_NAME,
           },
         },
       },
@@ -232,9 +227,9 @@ export function buildZugferdInvoiceData(
         {
           "cbc:PaymentMeansCode": "58",
           "cac:PayeeFinancialAccount": {
-            "cbc:ID": requiredText(COMPANY_IBAN, "IBAN"),
+            "cbc:ID": COMPANY_IBAN,
             "cac:FinancialInstitutionBranch": {
-              "cbc:ID": requiredText(COMPANY_BIC, "BIC"),
+              "cbc:ID": COMPANY_BIC,
             },
           },
         },

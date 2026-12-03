@@ -194,6 +194,8 @@ In tests, UI selector strings (e.g. `getByRole("button", { name: "Speichern" })`
 - Data already in the database should be considered correct.
   SQLite's column types are loose, so where that is not enough we rely on backend validation at write time instead.
 - If we find a case where stored data needs to be correct but the write path lacks validation for it, add the missing validation there rather than re-checking or type-guarding the value every time it is read.
+- Stored strings are never blank: a missing value is stored as `null`.
+  The API rejects empty or whitespace-only strings in request bodies (`rejectBlankStrings` middleware), so code reading the data must not trim or check for empty strings.
 
 ### Markdown / Documentation
 

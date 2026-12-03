@@ -138,7 +138,7 @@ describe("date validation on create and update", () => {
   test("validates optional client birthdays and allows clearing them", async () => {
     const client = getClient();
     await dataSource.manager.save(Client, client);
-    for (const value of ["2023-02-29", "", 123]) {
+    for (const value of ["2023-02-29", 123]) {
       const create = await fetch(
         getRequest(server, "api/clients", { method: "POST", body: { birthday: value } }),
       );

@@ -51,7 +51,6 @@ describe("credit note routes", () => {
     ["not an array", "invoice-1"],
     ["duplicate IDs", ["invoice-1", "invoice-1"]],
     ["a non-string entry", ["invoice-1", 2]],
-    ["an empty entry", ["invoice-1", ""]],
   ])("rejects referenced invoice document IDs that are %s", async (_description, value) => {
     const creditNote = await getCreditNote({}, appDataSource);
     const count = await appDataSource.manager.count(CreditNote);
