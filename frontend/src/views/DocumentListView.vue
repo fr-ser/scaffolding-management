@@ -90,6 +90,11 @@ async function removeDocument(
         "Es existiert noch eine Mahnung für dieses Rechnungsdokument. Diese muss zuerst gelöscht werden.",
         "error",
       );
+    } else if (isAppErrorCode(error, ErrorCode.FK_CONSTRAINT_CREDIT_NOTE_DOCUMENT)) {
+      notifications.showNotification(
+        "Es existiert noch ein Gutschriftsdokument, das dieses Rechnungsdokument referenziert. Dieses muss zuerst gelöscht werden.",
+        "error",
+      );
     } else {
       notifications.showNotification("Das Dokument konnte nicht gelöscht werden.", "error");
     }
