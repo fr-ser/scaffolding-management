@@ -106,7 +106,7 @@ async function insertData(dataSource: DataSource) {
           order_id: `A${index + 1}`,
           status: anyOfferStatus,
           description: `Description ${index + 1}`,
-          offered_at: `2021-01-0${index + 1}`,
+          offer_date: `2021-01-0${index + 1}`,
           offer_valid_until: `2022-01-0${index + 1}`,
         };
       }),
@@ -156,7 +156,7 @@ async function insertData(dataSource: DataSource) {
           order_title: `Order Title ${index + 1}`,
           order_id: `A${index + 1}`,
           offer_id: () => `(SELECT min(id) from offer where order_id='A${index + 1}')`,
-          offered_at: `2021-02-0${index + 1}`,
+          offer_date: `2021-02-0${index + 1}`,
           offer_valid_until: `2021-03-0${index + 1}`,
         };
       }),
@@ -183,7 +183,7 @@ async function insertData(dataSource: DataSource) {
           order_title: `Order Title ${index + 1}`,
           order_id: `A${index + 1}`,
           offer_id: () => `(SELECT min(id) from offer where order_id='A${index + 1}')`,
-          offered_at: `2021-02-0${index + 1}`,
+          offer_date: `2021-02-0${index + 1}`,
           offer_valid_until: `2021-03-0${index + 1}`,
         };
       }),
@@ -402,7 +402,7 @@ async function insertData(dataSource: DataSource) {
     order_id: groupingExampleOrderId,
     status: OfferStatus.created,
     description: "Additional offer for grouped tab navigation",
-    offered_at: "2021-02-01",
+    offer_date: "2021-02-01",
     offer_valid_until: "2022-02-01",
   });
   await dataSource.manager.save(OfferItem, {

@@ -195,18 +195,6 @@ describe("ZUGFeRD invoices", () => {
     expect(error).toHaveBeenCalledWith(expect.stringContaining("cbc:IdentificationCode"));
   });
 
-  test("maps existing timestamps to the same calendar dates shown in the PDF", async () => {
-    const document = await invoiceFixture();
-    document.invoice_date = "2024-02-11T23:30:00.000Z";
-    document.payment_target = "2024-02-25T12:30:00.000Z";
-    const invoice = buildZugferdInvoiceData(document)["ubl:Invoice"];
-    const displayedDate = new Date(document.invoice_date).toLocaleDateString("de-DE");
-    expect(new Date(`${invoice["cbc:IssueDate"]}T12:00:00`).toLocaleDateString("de-DE")).toBe(
-      displayedDate,
-    );
-    expect(invoice["cbc:DueDate"]).toBe("2024-02-25");
-  });
-
   test("embeds the XML in a PDF 1.7 invoice", async () => {
     const document = await invoiceFixture();
     document.items.push({ ...document.items[1], unit: "unknown" });

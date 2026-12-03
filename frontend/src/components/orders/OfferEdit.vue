@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { parseISO } from "date-fns";
 import Button from "primevue/button";
 import DatePicker from "primevue/datepicker";
 import Divider from "primevue/divider";
@@ -18,7 +19,7 @@ import { DocumentKind, OfferStatus } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import type { OfferItemCreate } from "@/global/types/dataEditTypes";
 import type { Offer, Order } from "@/global/types/entities";
-import { ValidationError } from "@/helpers/utils";
+import { ValidationError, formatDateToIsoString } from "@/helpers/utils";
 
 const props = defineProps<{
   existingOffer?: Offer;
@@ -43,11 +44,11 @@ const status = ref(finalExistingSubOrder.value?.status || OfferStatus.initial);
 const description = ref(finalExistingSubOrder.value?.description || "");
 const offerItemsArray = ref<OfferItemCreate[]>(finalExistingSubOrder.value?.items || []);
 const offerDate = ref<Date>(
-  finalExistingSubOrder.value ? new Date(finalExistingSubOrder.value.offered_at) : new Date(),
+  finalExistingSubOrder.value ? parseISO(finalExistingSubOrder.value.offer_date) : new Date(),
 );
 const validityDate = ref<Date>(
   finalExistingSubOrder.value
-    ? new Date(finalExistingSubOrder.value.offer_valid_until)
+    ? parseISO(finalExistingSubOrder.value.offer_valid_until)
     : new Date(Date.now() + 14 * 24 * 60 * 60 * 1000), // 14 days in milliseconds
 );
 
@@ -87,8 +88,8 @@ async function onSaveOffer() {
       order_id: props.order.id,
       status: status.value,
       description: description.value,
-      offered_at: offerDate.value?.toISOString() as string,
-      offer_valid_until: validityDate.value?.toISOString() as string,
+      offer_date: offerDate.value ? formatDateToIsoString(offerDate.value) : "",
+      offer_valid_until: validityDate.value ? formatDateToIsoString(validityDate.value) : "",
       items: payloadItems,
     });
   } catch (err) {

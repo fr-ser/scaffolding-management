@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { parseISO } from "date-fns";
 import Button from "primevue/button";
 import DatePicker from "primevue/datepicker";
 import Dialog from "primevue/dialog";
@@ -35,7 +36,7 @@ import {
 } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import type { InvoiceDocument, Order, OverdueNotice } from "@/global/types/entities";
-import { ValidationError } from "@/helpers/utils";
+import { ValidationError, formatDateToIsoString } from "@/helpers/utils";
 
 const props = defineProps<{
   existingOverdueNotice?: OverdueNotice;
@@ -61,15 +62,15 @@ const noticeCosts = ref(finalExistingSubOrder.value?.notice_costs || 0);
 const defaultInterest = ref(finalExistingSubOrder.value?.default_interest || 0);
 const description = ref(finalExistingSubOrder.value?.description || "");
 const noticeDate = ref<Date>(
-  finalExistingSubOrder.value ? new Date(finalExistingSubOrder.value.notice_date) : new Date(),
+  finalExistingSubOrder.value ? parseISO(finalExistingSubOrder.value.notice_date) : new Date(),
 );
 const paymentTarget = ref<Date | undefined>(
   finalExistingSubOrder.value
-    ? new Date(finalExistingSubOrder.value.payment_target)
+    ? parseISO(finalExistingSubOrder.value.payment_target)
     : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
 );
 const paymentsUntil = ref<Date>(
-  finalExistingSubOrder.value ? new Date(finalExistingSubOrder.value.payments_until) : new Date(),
+  finalExistingSubOrder.value ? parseISO(finalExistingSubOrder.value.payments_until) : new Date(),
 );
 const itemsArray = ref<InvoiceDocument[]>(finalExistingSubOrder.value?.invoice_documents || []);
 
@@ -145,10 +146,10 @@ async function onClickSave() {
   try {
     payload = validation.validateAndCleanPayload({
       order_id: props.order.id,
-      payments_until: paymentsUntil.value?.toISOString() as string,
-      notice_date: noticeDate.value?.toISOString() as string,
+      payments_until: paymentsUntil.value ? formatDateToIsoString(paymentsUntil.value) : "",
+      notice_date: noticeDate.value ? formatDateToIsoString(noticeDate.value) : "",
       notice_level: noticeLevel.value,
-      payment_target: paymentTarget.value?.toISOString() as string,
+      payment_target: paymentTarget.value ? formatDateToIsoString(paymentTarget.value) : "",
       payment_status: paymentStatus.value,
       notice_costs: noticeCosts.value,
       default_interest: defaultInterest.value,

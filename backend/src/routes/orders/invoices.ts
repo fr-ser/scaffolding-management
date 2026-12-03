@@ -9,6 +9,7 @@ import { InvoiceItem } from "@/db/entities/order_items";
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { InvoiceCreate, InvoiceUpdate } from "@/global/types/dataEditTypes";
 import { ApiError, isSQLiteConstraintErrorOnColumn } from "@/helpers/apiErrors";
+import { getBusinessDate } from "@/helpers/dates";
 import { findFirstUnusedNumber } from "@/helpers/findFirstUnusedNumber";
 import { validateDate, validateDateFields } from "@/helpers/validateDates";
 import { buildZugferdInvoiceData, validateZugferdInvoiceData } from "@/pdf/zugferd";
@@ -24,7 +25,7 @@ function validateInvoiceDates(payload: InvoiceUpdate, isCreate: boolean) {
   if (isCreate || payload.service_dates !== undefined) {
     if (!Array.isArray(payload.service_dates) || !payload.service_dates.length)
       throw new ApiError(ErrorCode.INVALID_DATE, 400, "At least one service date is required.");
-    payload.service_dates.forEach((date) => validateDate(date, "Service date", { dateOnly: true }));
+    payload.service_dates.forEach((date) => validateDate(date, "Service date"));
   }
 }
 
@@ -201,7 +202,7 @@ invoicesRouter.post(
     const document = dataSource.manager.create(InvoiceDocument, {
       id: `${invoice.invoice_date.substring(0, 7)}-${String(firstUnusedNumber).padStart(2, "0")}`,
       order_id: invoice.order_id,
-      creation_date: new Date().toISOString().substring(0, 10),
+      creation_date: getBusinessDate(),
       client_id: invoice.order.client_id,
       client_email: invoice.order.client.email,
       client_company_name: invoice.order.client.company_name,

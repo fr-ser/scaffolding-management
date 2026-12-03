@@ -76,7 +76,7 @@ test.each([DocumentKind.offer, DocumentKind.creditNote] as const)(
         ? {
             ...base,
             offer_id: 1,
-            offered_at: "2026-01-01",
+            offer_date: "2026-01-01",
             offer_valid_until: "2026-02-01",
             items: [{ ...item, offer_document_id: base.id }],
           }

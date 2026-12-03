@@ -40,7 +40,7 @@ function overdueOffersTemplate(offers: Offer[]) {
     text +=
       `  - Auftrag: ${offer.order_id}` +
       ` - ${offer.order.title}` +
-      ` / Angebot von: ${offer.offered_at}` +
+      ` / Angebot von: ${offer.offer_date}` +
       `, gültig bis: ${offer.offer_valid_until}` +
       `\n`;
   }

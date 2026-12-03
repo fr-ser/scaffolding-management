@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { parseISO } from "date-fns";
 import Button from "primevue/button";
 import DatePicker from "primevue/datepicker";
 import Divider from "primevue/divider";
@@ -24,7 +25,7 @@ import { DocumentKind, PaymentStatus } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import type { CreditNoteItemCreate } from "@/global/types/dataEditTypes";
 import type { CreditNote, InvoiceDocument, Order } from "@/global/types/entities";
-import { ValidationError } from "@/helpers/utils";
+import { ValidationError, formatDateToIsoString } from "@/helpers/utils";
 
 const props = defineProps<{
   existingCreditNote?: CreditNote;
@@ -51,7 +52,7 @@ const creditNoteItemsArray = ref<CreditNoteItemCreate[]>(
   })) || [],
 );
 const creditDate = ref<Date>(
-  finalExistingSubOrder.value ? new Date(finalExistingSubOrder.value.credit_date) : new Date(),
+  finalExistingSubOrder.value ? parseISO(finalExistingSubOrder.value.credit_date) : new Date(),
 );
 
 const invoiceDocuments = ref<InvoiceDocument[]>([]);
@@ -97,7 +98,7 @@ async function onSaveCreditNote() {
       order_id: props.order.id,
       status: status.value,
       description: description.value,
-      credit_date: creditDate.value?.toISOString() as string,
+      credit_date: creditDate.value ? formatDateToIsoString(creditDate.value) : "",
       items: [...creditNoteItemsArray.value],
       referenced_invoice_document_ids: selectedInvoiceDocumentIds.value,
     });

@@ -120,7 +120,7 @@ export interface Offer extends CreatedAtUpdatedAt {
   order: Order;
   status: OfferStatus;
   description: string;
-  offered_at: string;
+  offer_date: string;
   offer_valid_until: string;
   items: OfferItem[];
   documents: OfferDocument[];
@@ -147,7 +147,7 @@ interface BaseDocument extends CreatedAtUpdatedAt {
 export interface OfferDocument extends BaseDocument {
   offer_id: number;
   items: OfferDocumentItem[];
-  offered_at: string;
+  offer_date: string;
   offer_valid_until: string;
 }
 

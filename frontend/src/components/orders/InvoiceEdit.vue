@@ -45,11 +45,11 @@ const status = ref(finalExistingSubOrder.value?.status || PaymentStatus.initial)
 const description = ref(finalExistingSubOrder.value?.description || "");
 const invoiceItemsArray = ref<InvoiceItemCreate[]>(finalExistingSubOrder.value?.items || []);
 const invoiceDate = ref<Date>(
-  finalExistingSubOrder.value ? new Date(finalExistingSubOrder.value.invoice_date) : new Date(),
+  finalExistingSubOrder.value ? parseISO(finalExistingSubOrder.value.invoice_date) : new Date(),
 );
 const paymentTarget = ref<Date>(
   finalExistingSubOrder.value
-    ? new Date(finalExistingSubOrder.value.payment_target)
+    ? parseISO(finalExistingSubOrder.value.payment_target)
     : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
 );
 const serviceDates = ref<{ date?: Date }[]>(

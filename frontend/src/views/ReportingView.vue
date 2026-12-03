@@ -86,7 +86,7 @@ onMounted(async () => {
                 :key="item.id"
               >
                 <router-link :to="getOrderEditPath(order.id, DocumentKind.offer, item.id)">
-                  <span>Angebot vom:</span>{{ `${formatIsoDateString(item.offered_at)}` }}
+                  <span>Angebot vom:</span>{{ `${formatIsoDateString(item.offer_date)}` }}
                   <span> - Angebotsstatus:</span> {{ `${item.status}` }}
                   <i class="pi pi-external-link ml-1"></i>
                 </router-link>

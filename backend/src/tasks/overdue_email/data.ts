@@ -10,6 +10,7 @@ import {
   OverdueNoticePaymentStatus,
   PaymentStatus,
 } from "@/global/types/appTypes";
+import { getBusinessDate } from "@/helpers/dates";
 
 export async function getBlockedOrders(dataSource: DataSource) {
   return await dataSource.manager.find(Order, { where: { status: OrderStatus.blocked } });
@@ -20,7 +21,7 @@ export async function getOverdueOffers(dataSource: DataSource) {
     relations: ["order"],
     where: {
       status: OfferStatus.created,
-      offer_valid_until: LessThan(new Date().toISOString().split("T")[0]),
+      offer_valid_until: LessThan(getBusinessDate()),
     },
   });
 }
@@ -30,7 +31,7 @@ export async function getOverdueInvoices(dataSource: DataSource) {
     relations: ["order"],
     where: {
       status: PaymentStatus.open,
-      payment_target: LessThan(new Date().toISOString().split("T")[0]),
+      payment_target: LessThan(getBusinessDate()),
     },
   });
 }
@@ -39,7 +40,7 @@ export async function getOverdueOverdueNotices(dataSource: DataSource) {
   return await dataSource.manager.find(OverdueNotice, {
     relations: ["order"],
     where: {
-      payment_target: LessThan(new Date().toISOString().split("T")[0]),
+      payment_target: LessThan(getBusinessDate()),
       payment_status: In([
         OverdueNoticePaymentStatus.open,
         OverdueNoticePaymentStatus.partiallyPaid,

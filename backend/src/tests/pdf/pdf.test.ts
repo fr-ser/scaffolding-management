@@ -99,7 +99,7 @@ test.each([DocumentKind.offer, DocumentKind.creditNote])(
     try {
       if (kind === DocumentKind.offer) {
         const document = await getOfferDocument({
-          offered_at: "2026-01-01",
+          offer_date: "2026-01-01",
           items: [{ ...item, offer_document_id: "document_id" }],
         });
         await renderMultiplePDF([{ kind: DocumentKind.offer, document }]);

@@ -83,7 +83,7 @@ const createDocument = async function createDocument(
   if (documentData.kind === DocumentKind.invoice) {
     vatRate = getVatRate({ isoDate: documentData.document.service_dates[0] });
   } else if (documentData.kind === DocumentKind.offer) {
-    vatRate = getVatRate({ isoDate: documentData.document.offered_at });
+    vatRate = getVatRate({ isoDate: documentData.document.offer_date });
   } else if (documentData.kind === DocumentKind.creditNote) {
     vatRate = getVatRate({ isoDate: documentData.document.credit_date });
   } else vatRate = 0;

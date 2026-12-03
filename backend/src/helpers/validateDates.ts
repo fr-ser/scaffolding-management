@@ -1,20 +1,15 @@
 import { ErrorCode } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
 
-export function validateDate(value: unknown, field: string, options?: { dateOnly?: boolean }) {
-  if (typeof value !== "string")
+/**
+ * Business dates are calendar dates without a time or timezone, stored as "YYYY-MM-DD".
+ */
+export function validateDate(value: unknown, field: string) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value))
     throw new ApiError(ErrorCode.INVALID_DATE, 400, `${field} is invalid.`);
 
-  const isDate = /^\d{4}-\d{2}-\d{2}$/.test(value);
-  const isTimestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(value);
-  if (!isDate && (options?.dateOnly || !isTimestamp))
-    throw new ApiError(ErrorCode.INVALID_DATE, 400, `${field} is invalid.`);
-
-  const date = new Date(isDate ? `${value}T00:00:00Z` : value);
-  if (
-    Number.isNaN(date.getTime()) ||
-    date.toISOString().slice(0, isDate ? 10 : 19) !== value.slice(0, isDate ? 10 : 19)
-  ) {
+  const date = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
     throw new ApiError(ErrorCode.INVALID_DATE, 400, `${field} is invalid.`);
   }
 }
