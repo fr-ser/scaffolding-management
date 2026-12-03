@@ -2,6 +2,9 @@ import useNotifications from "@/composables/useNotifications";
 import type { ClientCreate, ClientUpdate } from "@/global/types/dataEditTypes";
 import { ValidationError, trimStringsAndReplaceEmptyWithNull } from "@/helpers/utils";
 
+export const REVERSE_CHARGE_VAT_ID_MESSAGE =
+  "Für Reverse Charge ist eine Umsatzsteuer-ID erforderlich.";
+
 export function useClientValidation() {
   const notifications = useNotifications();
 
@@ -16,6 +19,10 @@ export function useClientValidation() {
 
       const country = cleaned.country || "DE";
       const reverse_vat = Boolean(cleaned.reverse_vat);
+      if (reverse_vat && !cleaned.vat_id?.trim()) {
+        notifications.showNotification(REVERSE_CHARGE_VAT_ID_MESSAGE, "error");
+        throw new ValidationError();
+      }
 
       return {
         ...cleaned,

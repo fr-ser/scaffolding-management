@@ -27,7 +27,7 @@ Everything else goes in the `Makefile`.
 
 ```bash
 make build-all        # Build both frontend and backend for production
-make test-all         # Run all tests (all levels: root, backend, frontend)
+make test-all         # Run backend, frontend, and e2e tests
 npm run test:e2e      # Run Playwright tests against an isolated test database
 make test-e2e-dev     # Run Playwright tests with UI (against dev instance on :3001)
 make lint-all         # Lint across root, backend, and frontend
@@ -59,12 +59,11 @@ npm run format         # Auto-fix ESLint + Prettier
 
 ```bash
 make test-all          # Run all tests across the project
-npm run test           # Root-level tests only (unit + lint)
-npm run test:unit      # Vitest unit tests only
+npm run lint           # Lint root-level e2e tests
 npm run test:e2e       # Playwright E2E tests against an isolated test database
 make test-e2e-dev      # E2E tests with UI (against dev instance on :3001)
 # Run single test file:
-npx vitest run backend/tests/someFile.test.ts
+cd backend && npx vitest run src/tests/someFile.test.ts
 ```
 
 Automated Playwright e2e tests use `.env.test` and regenerate `backend/test.db` from seed data before each run.
@@ -92,6 +91,7 @@ In production, the backend serves the built frontend as static files from `backe
 - `migrations/` — TypeORM migration files
 
 Path alias: `@/*` → `src/*` (both frontend and backend).
+The frontend aliases `@/global/*` to `backend/src/global/*`.
 
 ### Frontend Structure (`frontend/src/`)
 
@@ -188,6 +188,12 @@ In tests, UI selector strings (e.g. `getByRole("button", { name: "Speichern" })`
 
 - Keep try-catch blocks as small as possible — only the operations that can actually throw should be inside.
   This makes error attribution clear and avoids the anti-pattern of thoughtless global try-catch sections with generic handling.
+
+### Data Validation
+
+- Data already in the database should be considered correct.
+  SQLite's column types are loose, so where that is not enough we rely on backend validation at write time instead.
+- If we find a case where stored data needs to be correct but the write path lacks validation for it, add the missing validation there rather than re-checking or type-guarding the value every time it is read.
 
 ### Markdown / Documentation
 

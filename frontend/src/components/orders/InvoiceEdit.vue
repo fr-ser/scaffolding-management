@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { parseISO } from "date-fns";
 import Button from "primevue/button";
 import DatePicker from "primevue/datepicker";
 import Divider from "primevue/divider";
@@ -13,11 +14,12 @@ import SubOrderPositions from "@/components/orders/SubOrderPositions.vue";
 import useConfirmations from "@/composables/useConfirmations";
 import useNotifications from "@/composables/useNotifications";
 import { getAutomaticRentalNote, useInvoiceValidation } from "@/composables/useOrderLogic";
-import { getItemSum } from "@/global/helpers";
+import { getInvoiceNetSum } from "@/global/invoiceCalculations";
 import { DocumentKind, PaymentStatus } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import type { InvoiceItemCreate } from "@/global/types/dataEditTypes";
 import type { Invoice, Order } from "@/global/types/entities";
+import { getEInvoiceValidationMessage } from "@/helpers/eInvoiceValidation";
 import { ValidationError, formatDateToIsoString } from "@/helpers/utils";
 
 const props = defineProps<{
@@ -51,7 +53,7 @@ const paymentTarget = ref<Date>(
     : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
 );
 const serviceDates = ref<{ date?: Date }[]>(
-  finalExistingSubOrder.value?.service_dates.map((date) => ({ date: new Date(date) })) || [],
+  finalExistingSubOrder.value?.service_dates.map((date) => ({ date: parseISO(date) })) || [],
 );
 
 function onServiceDateDelete(index: number) {
@@ -85,7 +87,7 @@ const validation = useInvoiceValidation();
 async function onSaveInvoice() {
   const payloadItems: InvoiceItemCreate[] = [...invoiceItemsArray.value];
   if (hasAutomaticRentalNote.value) {
-    payloadItems.push(getAutomaticRentalNote(getItemSum(invoiceItemsArray.value)));
+    payloadItems.push(getAutomaticRentalNote(getInvoiceNetSum(invoiceItemsArray.value)));
   }
 
   let payload;
@@ -94,8 +96,8 @@ async function onSaveInvoice() {
       order_id: props.order.id,
       status: status.value,
       description: description.value,
-      invoice_date: invoiceDate.value?.toISOString() as string,
-      payment_target: paymentTarget.value?.toISOString() as string,
+      invoice_date: invoiceDate.value ? formatDateToIsoString(invoiceDate.value) : "",
+      payment_target: paymentTarget.value ? formatDateToIsoString(paymentTarget.value) : "",
       service_dates: serviceDates.value
         .filter((item) => Boolean(item.date))
         .map((element) => formatDateToIsoString(element.date as Date)),
@@ -106,15 +108,26 @@ async function onSaveInvoice() {
     else throw err;
   }
 
+  let savedInvoice;
+  try {
+    savedInvoice =
+      finalExistingSubOrder.value != null
+        ? await updateInvoice(finalExistingSubOrder.value.id, payload)
+        : await createInvoice(payload);
+  } catch (error) {
+    notifications.showNotification(
+      getEInvoiceValidationMessage(error) || "Die Rechnung konnte nicht gespeichert werden.",
+      "error",
+    );
+    return;
+  }
   if (finalExistingSubOrder.value != null) {
-    await updateInvoice(finalExistingSubOrder.value.id, payload);
     notifications.showNotification("Die Rechnungsänderung wurde gespeichert.");
     emit("saved", finalExistingSubOrder.value.id);
   } else {
-    const newInvoice = await createInvoice(payload);
     notifications.showNotification("Eine neue Rechnung wurde erstellt.");
-    finalExistingSubOrder.value = newInvoice;
-    emit("saved", newInvoice.id);
+    finalExistingSubOrder.value = savedInvoice;
+    emit("saved", savedInvoice.id);
   }
 }
 
@@ -215,7 +228,7 @@ function onUpdatePositions(positions: InvoiceItemCreate[]) {
 
   <SubOrderPositions
     :is-reverse-vat="isReverseVat"
-    :vat-date="invoiceDate || new Date()"
+    :vat-date="serviceDates.find((item) => item.date)?.date || invoiceDate || new Date()"
     :sub-order-positions="invoiceItemsArray"
     @update-positions="onUpdatePositions"
     :has-automatic-rental-note="hasAutomaticRentalNote"

@@ -5,9 +5,17 @@
     "composite": true,
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
     "paths": {
+      "@/global/*": ["../backend/src/global/*"],
+      "decimal.js": ["./node_modules/decimal.js"],
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src/**/*.ts", "src/**/*.vue", "../shared/**/*.ts", "src/presets/**/*.js"],
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.vue",
+    "../shared/**/*.ts",
+    "../backend/src/global/**/*.ts",
+    "src/presets/**/*.js"
+  ],
   "exclude": ["src/**/__tests__/*"]
 }

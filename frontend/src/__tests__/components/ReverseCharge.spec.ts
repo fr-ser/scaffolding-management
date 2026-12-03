@@ -168,6 +168,36 @@ describe("reverse charge", () => {
     expect(wrapper.text()).toContain("119,00");
   });
 
+  it("uses shared rounding for editor lines and totals, including negative amounts", async () => {
+    const wrapper = mount(SubOrderPositions, {
+      props: {
+        subOrderPositions: [
+          { kind: ArticleKind.item, title: "Work", description: "", amount: 1, price: 0.045 },
+        ],
+        vatDate: new Date("2026-01-01"),
+        hasAutomaticRentalNote: false,
+      },
+      global: {
+        stubs: {
+          Button: true,
+          Dialog: true,
+          Divider: true,
+          FloatLabel: true,
+          InputNumber: true,
+          InputText: true,
+          Textarea: true,
+        },
+      },
+    });
+    expect(wrapper.text()).toContain("Netto: 0,05");
+    expect(wrapper.text()).toContain("USt: 0,01");
+    expect(wrapper.text()).toContain("Brutto: 0,06");
+    await wrapper.setProps({ negate: true });
+    expect(wrapper.text()).toContain("Netto: -0,05");
+    expect(wrapper.text()).toContain("USt: -0,01");
+    expect(wrapper.text()).toContain("Brutto: -0,06");
+  });
+
   it("calculates reminder totals using each invoice's tax snapshot", () => {
     const document: OverdueNoticeDocument = {
       ...invoice,
@@ -210,5 +240,47 @@ describe("reverse charge", () => {
     });
     expect(wrapper.text()).toContain("USt: 19,00");
     expect(wrapper.text()).toContain("Brutto: 234,00");
+  });
+
+  it("uses individually rounded reminder fees in the editor and document", () => {
+    const order = { id: "order-1" } as Order;
+    const fractionalInvoice: InvoiceDocument = {
+      ...invoice,
+      client_reverse_vat: false,
+      items: [{ ...invoice.items[0], amount: 1, price: 0.045 }],
+    };
+    const notice: OverdueNotice = {
+      id: 1,
+      order_id: order.id,
+      order,
+      invoice_documents: [fractionalInvoice],
+      description: "",
+      notice_date: "2026-01-01",
+      payments_until: "2026-01-01",
+      payment_target: "2026-01-15",
+      notice_level: OverdueNoticeLevel.first,
+      payment_status: OverdueNoticePaymentStatus.initial,
+      notice_costs: 0.045,
+      default_interest: 0.045,
+      created_at: 0,
+      updated_at: 0,
+    };
+    const editor = shallowMount(OverdueNoticeEdit, {
+      props: { order, existingOverdueNotice: notice },
+    });
+    expect(editor.text()).toContain("Brutto: 0,16");
+
+    const document: OverdueNoticeDocument = {
+      ...invoice,
+      overdue_notice_id: 1,
+      notice_level: notice.notice_level,
+      notice_date: notice.notice_date,
+      payments_until: notice.payments_until,
+      notice_costs: notice.notice_costs,
+      default_interest: notice.default_interest,
+      invoice_documents: notice.invoice_documents,
+    };
+    const table = mount(DocumentInvoiceItemTable, { props: { document } });
+    expect(table.findAll(".sum-table tbody tr")[1].text()).toContain("0,16 €");
   });
 });

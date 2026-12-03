@@ -5,11 +5,11 @@ import { getDocumentListPath, getOrderListPath } from "../../frontend/src/helper
 test("create, issue document for, and delete an overdue notice", async ({ page }) => {
   await page.goto(getOrderListPath());
 
-  const timestamp = String(Date.now());
+  const timestamp = `Overdue Notice Test ${Date.now()}`;
 
   // Create an order to work with
   await page.getByTestId("order-create-button").click();
-  await page.getByLabel("Bauvorhaben").fill("Overdue Notice Test " + timestamp);
+  await page.getByLabel("Bauvorhaben").fill(timestamp);
   await page.getByTestId("order-client-select").locator("input").fill("Company 1");
   await expect(page.getByRole("option").first()).toBeVisible();
   await page.getByRole("option").first().click();
@@ -82,7 +82,7 @@ test("create, issue document for, and delete an overdue notice", async ({ page }
 
   // Go to document list and delete the overdue notice document first
   await page.goto(getDocumentListPath());
-  await page.getByPlaceholder("Suche").fill("Overdue Notice Test " + timestamp);
+  await page.getByPlaceholder("Suche").fill(timestamp);
   await expect(page.getByText(/Mahnung - M/)).toHaveCount(1);
   const overdueNoticeDocCard = page.getByText(/Mahnung - M/).first();
   await expect(overdueNoticeDocCard).toBeVisible();
@@ -105,7 +105,7 @@ test("create, issue document for, and delete an overdue notice", async ({ page }
 
   // Now delete the invoice document (safe to do now that no overdue notice references it)
   await page.goto(getDocumentListPath());
-  await page.getByPlaceholder("Suche").fill("Overdue Notice Test " + timestamp);
+  await page.getByPlaceholder("Suche").fill(timestamp);
   await expect(page.getByText(/Rechnung -/)).toHaveCount(1);
   const invoiceDocCard = page.getByText(/Rechnung -/).first();
   await expect(invoiceDocCard).toBeVisible();

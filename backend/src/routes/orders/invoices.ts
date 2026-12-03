@@ -10,8 +10,23 @@ import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { InvoiceCreate, InvoiceUpdate } from "@/global/types/dataEditTypes";
 import { ApiError, isSQLiteConstraintErrorOnColumn } from "@/helpers/apiErrors";
 import { findFirstUnusedNumber } from "@/helpers/findFirstUnusedNumber";
+import { validateDate, validateDateFields } from "@/helpers/validateDates";
+import { buildZugferdInvoiceData, validateZugferdInvoiceData } from "@/pdf/zugferd";
 
 export const invoicesRouter = express.Router();
+
+function validateInvoiceDates(payload: InvoiceUpdate, isCreate: boolean) {
+  validateDateFields(
+    payload,
+    { invoice_date: "Invoice date", payment_target: "Payment due date" },
+    isCreate,
+  );
+  if (isCreate || payload.service_dates !== undefined) {
+    if (!Array.isArray(payload.service_dates) || !payload.service_dates.length)
+      throw new ApiError(ErrorCode.INVALID_DATE, 400, "At least one service date is required.");
+    payload.service_dates.forEach((date) => validateDate(date, "Service date", { dateOnly: true }));
+  }
+}
 
 invoicesRouter.get(
   "/:id",
@@ -35,6 +50,7 @@ invoicesRouter.post(
     const dataSource = getAppDataSource();
     const payload = req.body as InvoiceCreate;
 
+    validateInvoiceDates(payload, true);
     const invoice = dataSource.manager.create(Invoice, { ...payload });
 
     try {
@@ -101,6 +117,7 @@ invoicesRouter.patch(
     const payload = req.body as InvoiceUpdate;
     const dataSource = getAppDataSource();
 
+    validateInvoiceDates(payload, false);
     const invoiceWithoutItems = { ...payload, items: undefined, id: invoiceId };
 
     try {
@@ -207,6 +224,8 @@ invoicesRouter.post(
     });
 
     try {
+      // Document items are inserted separately, so validate the source items before saving.
+      validateZugferdInvoiceData(buildZugferdInvoiceData({ ...document, items: invoice.items }));
       await dataSource.transaction(async (transactionalEntityManager) => {
         await transactionalEntityManager.insert(InvoiceDocument, document);
 

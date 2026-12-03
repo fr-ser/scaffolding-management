@@ -10,6 +10,7 @@ import useNotifications from "@/composables/useNotifications";
 import { documentKindLabels } from "@/global/translations";
 import { DocumentKind } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
+import { getEInvoiceValidationMessage } from "@/helpers/eInvoiceValidation";
 import { getDocumentListPath, getDocumentViewPath } from "@/helpers/routes";
 
 const props = defineProps<{
@@ -47,7 +48,10 @@ async function confirmCreateDocument() {
     hasCreatedDocument.value = true;
     toast.add({ severity: "success", group: toastGroup.value, life: 5000 });
   } catch (error) {
-    if (isAppErrorCode(error, ErrorCode.DUPLICATE_DOCUMENT)) {
+    const validationMessage = getEInvoiceValidationMessage(error);
+    if (validationMessage) {
+      notifications.showNotification(validationMessage, "error");
+    } else if (isAppErrorCode(error, ErrorCode.DUPLICATE_DOCUMENT)) {
       hasCreatedDocument.value = true;
       notifications.showNotification(
         `Für diese ${documentKindLabels[props.kind]} existiert bereits ein Dokument.`,

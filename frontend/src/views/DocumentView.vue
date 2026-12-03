@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { saveAs } from "file-saver";
 import Button from "primevue/button";
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 
 import {
@@ -18,6 +18,7 @@ import DocumentInvoiceItemTable from "@/components/documents/DocumentInvoiceItem
 import DocumentText from "@/components/documents/DocumentText.vue";
 import DocumentTitle from "@/components/documents/DocumentTitle.vue";
 import useNotifications from "@/composables/useNotifications";
+import { getDocumentPdfFilename, isZugferdCreditNote } from "@/global/documentFilename";
 import { neverFunction } from "@/global/helpers";
 import { DocumentKind } from "@/global/types/appTypes";
 import type {
@@ -26,6 +27,7 @@ import type {
   OfferDocument,
   OverdueNoticeDocument,
 } from "@/global/types/entities";
+import { getEInvoiceValidationMessage } from "@/helpers/eInvoiceValidation";
 import { getDocumentListPath, getOrderEditPath } from "@/helpers/routes";
 
 const notification = useNotifications();
@@ -36,6 +38,11 @@ const kind = route.params.kind as DocumentKind;
 
 const result = ref<OfferDocument | OverdueNoticeDocument | InvoiceDocument | CreditNoteDocument>();
 const isEmailDialogVisible = ref(false);
+const isEInvoice = computed(
+  () =>
+    kind === DocumentKind.invoice ||
+    (kind === DocumentKind.creditNote && isZugferdCreditNote(result.value)),
+);
 
 async function getDocument() {
   if (kind === DocumentKind.offer) {
@@ -56,9 +63,15 @@ async function getDocument() {
 async function onClickSavePdf() {
   const documentId = route.params.id as string;
   notification.showNotification("Ein PDF-Dokument wird erstellt...");
-  const response = await getDocumentPdf([{ kind, id: documentId }]);
-
-  saveAs(response, documentId + ".pdf");
+  try {
+    const response = await getDocumentPdf([{ kind, id: documentId }]);
+    saveAs(response, getDocumentPdfFilename(documentId, kind, isZugferdCreditNote(result.value)));
+  } catch (error) {
+    notification.showNotification(
+      getEInvoiceValidationMessage(error) || "Das PDF konnte nicht erstellt werden.",
+      "error",
+    );
+  }
 }
 
 onMounted(async () => {
@@ -73,7 +86,13 @@ onMounted(async () => {
         <Button icon="pi pi-arrow-left" size="small" severity="secondary" text raised />
       </router-link>
       <div class="flex gap-x-2">
-        <Button label="PDF speichern" severity="info" text raised @click="onClickSavePdf" />
+        <Button
+          :label="isEInvoice ? 'E-Rechnung speichern' : 'PDF speichern'"
+          severity="info"
+          text
+          raised
+          @click="onClickSavePdf"
+        />
         <router-link :to="getOrderEditPath(result?.order_id as string)">
           <Button label="Auftrag anzeigen" severity="info" text raised />
         </router-link>

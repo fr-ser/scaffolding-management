@@ -8,6 +8,7 @@ import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { OverdueNoticeCreate, OverdueNoticeUpdate } from "@/global/types/dataEditTypes";
 import { ApiError, isSQLiteConstraintErrorOnColumn } from "@/helpers/apiErrors";
 import { findFirstUnusedNumber } from "@/helpers/findFirstUnusedNumber";
+import { validateDateFields } from "@/helpers/validateDates";
 
 export const overdueNoticesRouter = express.Router();
 
@@ -32,6 +33,15 @@ overdueNoticesRouter.post(
   async (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const dataSource = getAppDataSource();
     const payload = req.body as OverdueNoticeCreate;
+    validateDateFields(
+      payload,
+      {
+        notice_date: "Notice date",
+        payments_until: "Payments until",
+        payment_target: "Payment due date",
+      },
+      true,
+    );
     const payloadWitDocuments = {
       ...payload,
       invoice_documents: payload.invoice_documents.map((id) => ({ id })),
@@ -66,6 +76,15 @@ overdueNoticesRouter.patch(
     const payload = req.body as OverdueNoticeUpdate;
     let overdueNotice: OverdueNotice | null;
 
+    validateDateFields(
+      payload,
+      {
+        notice_date: "Notice date",
+        payments_until: "Payments until",
+        payment_target: "Payment due date",
+      },
+      false,
+    );
     let invoiceDocumentUpdates = undefined;
     if (payload.invoice_documents) {
       invoiceDocumentUpdates = payload.invoice_documents.map((docId) => ({ id: docId }));

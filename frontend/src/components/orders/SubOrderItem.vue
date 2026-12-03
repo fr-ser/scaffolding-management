@@ -10,6 +10,7 @@ import { computed, ref, watch } from "vue";
 
 import { getArticles } from "@/backendClient";
 import { formatNumber, getVatRate } from "@/global/helpers";
+import { getInvoiceLineNet, getInvoiceTotals } from "@/global/invoiceCalculations";
 import { ArticleKind } from "@/global/types/appTypes";
 import type { InvoiceItemCreate, OfferItemCreate } from "@/global/types/dataEditTypes";
 import type { Article } from "@/global/types/entities";
@@ -57,6 +58,14 @@ const vatRate = computed(() => {
   return getVatRate({ isoDate: props.vatDate });
 });
 
+const lineTotals = computed(() => {
+  if (editableItem.value.price == null || editableItem.value.amount == null) return undefined;
+  return getInvoiceTotals(
+    getInvoiceLineNet(editableItem.value.price, editableItem.value.amount),
+    vatRate.value,
+  );
+});
+
 function chooseArticle(article: Article) {
   editableItem.value.title = article.title;
   editableItem.value.description = article.description;
@@ -84,21 +93,14 @@ watch(
   <div class="mb-2 flex flex-col gap-y-6">
     <div class="flex flex-row justify-between items-center">
       <p class="font-bold mr-4">Position {{ index }}</p>
-      <div v-if="editableItem.price != null && editableItem.amount != null">
+      <div v-if="lineTotals">
         Netto:
-        {{
-          formatNumber((negate ? -1 : 1) * editableItem.price * editableItem.amount, {
-            currency: true,
-          })
-        }}
+        {{ formatNumber((negate ? -1 : 1) * lineTotals.net, { currency: true }) }}
         - Brutto:
         {{
           isReverseVat
             ? "-"
-            : formatNumber(
-                (negate ? -1 : 1) * editableItem.price * editableItem.amount * (1 + vatRate),
-                { currency: true },
-              )
+            : formatNumber((negate ? -1 : 1) * lineTotals.gross, { currency: true })
         }}
       </div>
       <div>

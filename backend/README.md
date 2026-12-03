@@ -27,6 +27,15 @@ If, however, for development purposes you want to use different ones (i.e. to se
 
 A very nice tool for that is [direnv](https://direnv.net/).
 
+## E-invoices
+
+Individual invoices and newly issued credit notes are generated as ZUGFeRD PDFs.
+
+New credit notes include an invoice reference.
+Credit notes before this link was added remain as "visual-only PDFs".
+
+Similarly combined PDFs (batch PDF) are print views rather than e-invoices.
+
 ## PDF Test Snapshots
 
 Run `make generate-pdf-snapshots` to regenerate the PDF snapshots used by backend tests.

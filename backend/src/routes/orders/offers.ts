@@ -10,6 +10,7 @@ import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { OfferCreate, OfferUpdate } from "@/global/types/dataEditTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import { findFirstUnusedNumber } from "@/helpers/findFirstUnusedNumber";
+import { validateDateFields } from "@/helpers/validateDates";
 
 export const offersRouter = express.Router();
 
@@ -35,6 +36,11 @@ offersRouter.post(
     const dataSource = getAppDataSource();
     const payload = req.body as OfferCreate;
 
+    validateDateFields(
+      payload,
+      { offered_at: "Offer date", offer_valid_until: "Offer validity date" },
+      true,
+    );
     const offer = dataSource.manager.create(Offer, { ...payload });
 
     try {
@@ -78,6 +84,11 @@ offersRouter.patch(
     const payload = req.body as OfferUpdate;
     const dataSource = getAppDataSource();
 
+    validateDateFields(
+      payload,
+      { offered_at: "Offer date", offer_valid_until: "Offer validity date" },
+      false,
+    );
     const payloadWithoutItems = { ...payload, items: undefined, id: offerId };
 
     try {

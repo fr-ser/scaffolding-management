@@ -11,6 +11,7 @@ import { onMounted, ref, watch } from "vue";
 import { deleteDocument, getDocumentPdf, getDocuments, isAppErrorCode } from "@/backendClient";
 import useConfirmations from "@/composables/useConfirmations";
 import useNotifications from "@/composables/useNotifications";
+import { getDocumentPdfFilename, isZugferdCreditNote } from "@/global/documentFilename";
 import { neverFunction } from "@/global/helpers";
 import { DocumentKind } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
@@ -20,6 +21,7 @@ import type {
   OfferDocument,
   OverdueNoticeDocument,
 } from "@/global/types/entities";
+import { getEInvoiceValidationMessage } from "@/helpers/eInvoiceValidation";
 import { getDocumentViewPath } from "@/helpers/routes";
 import { debounce } from "@/helpers/utils";
 
@@ -104,18 +106,36 @@ watch(areAllDocumentsSelected, (currentValue) => {
 
 async function onClickCreatePdf() {
   const confirmationResult = await confirm.showConfirmation(
-    `Wollen Sie für die folgenden Dokumente eine PDF-Datei erstellen: ${documentSelection.value.join(", ")}?`,
+    `Wollen Sie für die folgenden Dokumente eine PDF-Datei erstellen: ${documentSelection.value.join(", ")}?${
+      documentSelection.value.length > 1
+        ? "\nSammel-PDFs sind reine Druckansichten und keine E-Rechnungen."
+        : ""
+    }`,
   );
   if (!confirmationResult) return;
   const selectedValuesArray = documentSelection.value.map(function (id) {
     return { kind: getDocumentTypeById(id), id };
   });
-  const response = await getDocumentPdf(selectedValuesArray);
-  notifications.showNotification("Ein PDF-Dokument wurde erstellt");
-
-  let fileName = documentSelection.value[0] + ".pdf";
-  if (documentSelection.value.length > 1) fileName = "Dokumente.pdf";
-  saveAs(response, fileName);
+  try {
+    const response = await getDocumentPdf(selectedValuesArray);
+    notifications.showNotification("Ein PDF-Dokument wurde erstellt");
+    const fileName =
+      selectedValuesArray.length > 1
+        ? "Dokumente.pdf"
+        : getDocumentPdfFilename(
+            selectedValuesArray[0].id,
+            selectedValuesArray[0].kind,
+            documentsList.value.some(
+              (doc) => doc.id === selectedValuesArray[0].id && isZugferdCreditNote(doc),
+            ),
+          );
+    saveAs(response, fileName);
+  } catch (error) {
+    notifications.showNotification(
+      getEInvoiceValidationMessage(error) || "Das PDF konnte nicht erstellt werden.",
+      "error",
+    );
+  }
 }
 
 watch(search, debounce(loadData, 250));

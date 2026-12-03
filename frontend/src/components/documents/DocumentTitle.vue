@@ -12,7 +12,8 @@ import type {
 
 const VITE_COMPANY_NAME = import.meta.env.VITE_COMPANY_NAME;
 const VITE_COMPANY_STREET_AND_NUMBER = import.meta.env.VITE_COMPANY_STREET_AND_NUMBER;
-const VITE_COMPANY_POSTAL_CODE_AND_CITY = import.meta.env.VITE_COMPANY_POSTAL_CODE_AND_CITY;
+const VITE_COMPANY_POSTAL_CODE = import.meta.env.VITE_COMPANY_POSTAL_CODE;
+const VITE_COMPANY_CITY = import.meta.env.VITE_COMPANY_CITY;
 const BASE_URL = import.meta.env.BASE_URL;
 
 const props = defineProps<{
@@ -61,7 +62,9 @@ const content = computed(() => {
   <header class="flex flex-row justify-between mb-10">
     <div class="text-xs">
       <p>{{ VITE_COMPANY_NAME }}</p>
-      <p>{{ VITE_COMPANY_STREET_AND_NUMBER }}, {{ VITE_COMPANY_POSTAL_CODE_AND_CITY }}</p>
+      <p>
+        {{ VITE_COMPANY_STREET_AND_NUMBER }}, {{ VITE_COMPANY_POSTAL_CODE }} {{ VITE_COMPANY_CITY }}
+      </p>
       <p class="font-bold text-2xl pt-5">{{ content.titleKind }}</p>
     </div>
     <div>
@@ -115,6 +118,13 @@ const content = computed(() => {
   </section>
   <section v-if="props.kind === DocumentKind.creditNote" class="mb-10 mt-[4rem]">
     <p class="font-bold">BV: {{ result.order_title }}</p>
+    <p
+      v-for="reference in (result as CreditNoteDocument).invoice_references ?? []"
+      :key="reference.invoice_document_id"
+    >
+      Rechnung {{ reference.invoice_document_id }} vom
+      {{ formatIsoDateString(reference.invoice_date) }}
+    </p>
     <p>
       Sehr geehrte Damen und Herren,<br />
       wir schreiben Ihnen den folgenden Betrag gut.

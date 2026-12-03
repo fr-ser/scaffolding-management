@@ -95,10 +95,6 @@ export function formatNumber(
   return result;
 }
 
-export function round(number: number, decimals: number = 0): number {
-  return Math.round(number * Math.pow(10, decimals)) / Math.pow(10, decimals);
-}
-
 /**
  * This function formats a date input (provided as ISO string) into a date
  * formatted for humans (e.g. 2021-12-31 -> 31.12.2021)
@@ -111,32 +107,4 @@ export function formatIsoDateString(isoDate: string): string {
     day: "2-digit",
     year: "numeric",
   });
-}
-
-export function maybeMultiply(a?: number, b?: number) {
-  if (a && b) {
-    return a * b;
-  } else {
-    return undefined;
-  }
-}
-
-export function getVatAmount(amount?: number, price?: number, date?: string) {
-  const netto = maybeMultiply(amount, price);
-
-  if (netto) {
-    return netto * getVatRate({ isoDate: date });
-  } else {
-    return undefined;
-  }
-}
-
-export function getItemSum(items: { price?: number; amount?: number }[]) {
-  return round(
-    items.reduce((curr, item) => {
-      if (item.price == null || item.amount == null) return curr;
-      else return curr + round(item.price * item.amount, 2);
-    }, 0),
-    2,
-  );
 }

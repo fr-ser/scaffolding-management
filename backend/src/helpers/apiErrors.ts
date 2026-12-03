@@ -3,11 +3,13 @@ import { ErrorCode } from "@/global/types/backendTypes";
 export class ApiError extends Error {
   public errorCode: string;
   public errorStatus: number;
+  public detail?: string;
 
-  constructor(code: ErrorCode, statusCode: number = 400) {
-    super(code);
+  constructor(code: ErrorCode, statusCode: number = 400, detail?: string) {
+    super(detail ?? code);
     this.errorCode = code;
     this.errorStatus = statusCode;
+    this.detail = detail;
   }
 }
 

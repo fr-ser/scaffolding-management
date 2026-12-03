@@ -13,7 +13,7 @@ import SubOrderPositions from "@/components/orders/SubOrderPositions.vue";
 import useConfirmations from "@/composables/useConfirmations";
 import useNotifications from "@/composables/useNotifications";
 import { getAutomaticRentalNote, useOfferValidation } from "@/composables/useOrderLogic";
-import { getItemSum } from "@/global/helpers";
+import { getInvoiceNetSum } from "@/global/invoiceCalculations";
 import { DocumentKind, OfferStatus } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import type { OfferItemCreate } from "@/global/types/dataEditTypes";
@@ -78,7 +78,7 @@ const validation = useOfferValidation();
 async function onSaveOffer() {
   const payloadItems: OfferItemCreate[] = [...offerItemsArray.value];
   if (hasAutomaticRentalNote.value) {
-    payloadItems.push(getAutomaticRentalNote(getItemSum(offerItemsArray.value)));
+    payloadItems.push(getAutomaticRentalNote(getInvoiceNetSum(offerItemsArray.value)));
   }
 
   let payload;

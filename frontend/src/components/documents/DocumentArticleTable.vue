@@ -1,17 +1,14 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
+import { formatNumber, getVatRate, neverFunction } from "@/global/helpers";
 import {
-  formatNumber,
-  getItemSum,
-  getVatAmount,
-  getVatRate,
-  maybeMultiply,
-  neverFunction,
-} from "@/global/helpers";
+  getInvoiceLineNet,
+  getInvoiceNetSum,
+  getInvoiceTotals,
+} from "@/global/invoiceCalculations";
 import { ArticleKind, DocumentKind } from "@/global/types/appTypes";
 import type { CreditNoteDocument, InvoiceDocument, OfferDocument } from "@/global/types/entities";
-import { getGrossAmount } from "@/helpers/utils";
 
 const props = defineProps<{
   document: OfferDocument | InvoiceDocument | CreditNoteDocument;
@@ -34,9 +31,14 @@ const vatDate = computed(() => {
 
 const vatRate = computed(() => getVatRate({ isoDate: vatDate.value }));
 
-const allItemsNetSum = computed(() => {
-  return getItemSum(props.document.items);
-});
+const allItemsNetSum = computed(() => getInvoiceNetSum(props.document.items));
+
+const totals = computed(() => getInvoiceTotals(allItemsNetSum.value, vatRate.value));
+
+function lineAmounts(price?: number, amount?: number) {
+  if (price == null || amount == null) return undefined;
+  return getInvoiceTotals(getInvoiceLineNet(price, amount), vatRate.value);
+}
 </script>
 
 <template>
@@ -66,7 +68,7 @@ const allItemsNetSum = computed(() => {
           {{
             item.kind === ArticleKind.heading
               ? ""
-              : formatNumber(maybeMultiply(item.amount, item.price), { maxDecimals: 2 })
+              : formatNumber(lineAmounts(item.price, item.amount)?.net, { maxDecimals: 2 })
           }}
         </td>
         <td>
@@ -84,7 +86,7 @@ const allItemsNetSum = computed(() => {
               ? ""
               : document.client_reverse_vat
                 ? "-"
-                : formatNumber(getVatAmount(item.amount, item.price, vatDate), { maxDecimals: 2 })
+                : formatNumber(lineAmounts(item.price, item.amount)?.vat, { maxDecimals: 2 })
           }}
         </td>
         <td>
@@ -93,7 +95,7 @@ const allItemsNetSum = computed(() => {
               ? ""
               : document.client_reverse_vat
                 ? "-"
-                : formatNumber(getGrossAmount(item, vatDate), { maxDecimals: 2 })
+                : formatNumber(lineAmounts(item.price, item.amount)?.gross, { maxDecimals: 2 })
           }}
         </td>
       </tr>
@@ -109,27 +111,25 @@ const allItemsNetSum = computed(() => {
       <tr class="font-bold">
         <td>{{ formatNumber(allItemsNetSum, { currency: true }) }}</td>
         <td>
-          {{
-            document.client_reverse_vat
-              ? "-"
-              : formatNumber(allItemsNetSum * vatRate, { currency: true })
-          }}
+          {{ document.client_reverse_vat ? "-" : formatNumber(totals.vat, { currency: true }) }}
         </td>
         <td>
-          {{
-            document.client_reverse_vat
-              ? "-"
-              : formatNumber(allItemsNetSum * (1 + vatRate), { currency: true })
-          }}
+          {{ document.client_reverse_vat ? "-" : formatNumber(totals.gross, { currency: true }) }}
         </td>
       </tr>
     </tbody>
   </table>
-  <div v-if="kind === DocumentKind.invoice && document.client_reverse_vat" class="mt-3">
+  <div
+    v-if="
+      (kind === DocumentKind.invoice || kind === DocumentKind.creditNote) &&
+      document.client_reverse_vat
+    "
+    class="mt-3"
+  >
     <p>Steuerschuldnerschaft des Leistungsempfängers (Reverse Charge)</p>
     <p>
-      Die Rechnung enthält keine Umsatzsteuer, da die Steuerschuldnerschaft auf den
-      Leistungsempfänger übergeht.
+      {{ kind === DocumentKind.creditNote ? "Die Gutschrift" : "Die Rechnung" }} enthält keine
+      Umsatzsteuer, da die Steuerschuldnerschaft auf den Leistungsempfänger übergeht.
     </p>
   </div>
 </template>

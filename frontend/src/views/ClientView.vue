@@ -20,7 +20,7 @@ import {
   isAppErrorCode,
   updateClient,
 } from "@/backendClient";
-import { useClientValidation } from "@/composables/useClientLogic";
+import { REVERSE_CHARGE_VAT_ID_MESSAGE, useClientValidation } from "@/composables/useClientLogic";
 import useConfirmations from "@/composables/useConfirmations";
 import useNotifications from "@/composables/useNotifications";
 import { getCountryName } from "@/global/helpers";
@@ -114,11 +114,23 @@ const onSaveClient = async () => {
 
   const cleanPayload = clientValidation.validateAndCleanPayload(requestBody);
 
+  try {
+    if (isEditing.value) {
+      await updateClient(`${route.params.id}`, cleanPayload);
+    } else {
+      await createClient(cleanPayload as ClientCreate);
+    }
+  } catch (error) {
+    if (isAppErrorCode(error, ErrorCode.REVERSE_CHARGE_VAT_ID_REQUIRED)) {
+      notifications.showNotification(REVERSE_CHARGE_VAT_ID_MESSAGE, "error");
+    } else {
+      notifications.showNotification("Der Kunde konnte nicht gespeichert werden.", "error");
+    }
+    return;
+  }
   if (isEditing.value) {
-    await updateClient(`${route.params.id}`, cleanPayload);
     notifications.showNotification("Die Änderung der Kundendaten wurde gespeichert");
   } else {
-    await createClient(cleanPayload as ClientCreate);
     router.push(getClientListPath());
     notifications.showNotification("Ein neuer Kunde wurde erstellt");
   }
@@ -260,7 +272,7 @@ onMounted(async () => {
           </div>
           <FloatLabel>
             <InputText id="vat-id" v-model="currentClient.vat_id" class="w-full" />
-            <label for="vat-id">USt-IdNr. / Steuer-Nr.</label>
+            <label for="vat-id">USt-IdNr.</label>
           </FloatLabel>
           <FloatLabel>
             <DatePicker

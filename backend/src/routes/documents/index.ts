@@ -11,6 +11,7 @@ import {
   OfferDocument,
   OverdueNoticeDocument,
 } from "@/db/entities/documents";
+import { getDocumentPdfFilename, isZugferdCreditNote } from "@/global/documentFilename";
 import { neverFunction } from "@/global/helpers";
 import { DocumentKind } from "@/global/types/appTypes";
 import {
@@ -23,7 +24,8 @@ import {
 } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import { log } from "@/helpers/logging";
-import { mergeSortedDocuments } from "@/helpers/utils";
+import { mergeSortedDocuments, sanitizeFilename } from "@/helpers/utils";
+import { renderSinglePDF } from "@/pdf/documentPDF";
 import { renderMultiplePDF } from "@/pdf/renderPDF";
 import { creditNoteDocumentsRouter } from "@/routes/documents/credit_note_documents";
 import { invoiceDocumentsRouter } from "@/routes/documents/invoice_documents";
@@ -204,12 +206,26 @@ documentsRouter.post(
     }
 
     try {
+      const pdf =
+        allDocuments.length === 1
+          ? await renderSinglePDF(allDocuments[0])
+          : await renderMultiplePDF(allDocuments);
       res.contentType("application/pdf");
-      res.setHeader(
-        "Content-Disposition",
-        'attachment; filename="document.pdf"; filename*="document.pdf"',
-      );
-      res.send(await renderMultiplePDF(allDocuments));
+      let filename = "document.pdf";
+      const [singleDocument] = allDocuments;
+      if (
+        allDocuments.length === 1 &&
+        (singleDocument.kind === DocumentKind.invoice ||
+          singleDocument.kind === DocumentKind.creditNote)
+      ) {
+        filename = getDocumentPdfFilename(
+          singleDocument.document.id,
+          singleDocument.kind,
+          isZugferdCreditNote(singleDocument.document),
+        );
+      }
+      res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+      res.send(pdf);
     } catch (error) {
       log(`Could not generate a PDF for: ${payload.map((item) => item.id)}`, error);
       next(error);
@@ -272,7 +288,7 @@ documentsRouter.post(
     let pdfAsString: string;
 
     try {
-      pdfAsString = await renderMultiplePDF([dataForPdfGeneration as AnyDocument], true);
+      pdfAsString = (await renderSinglePDF(dataForPdfGeneration as AnyDocument)).toString("base64");
     } catch (error) {
       log(`Could not generate a PDF for ${payload.kind} - ${payload.id}`, error);
       next(error);
@@ -280,7 +296,11 @@ documentsRouter.post(
     }
 
     const emailAttachments: AttachmentInterface[] = [
-      { filename: payload.attachmentName, content: pdfAsString, encoding: "base64" },
+      {
+        filename: sanitizeFilename(payload.attachmentName),
+        content: pdfAsString,
+        encoding: "base64",
+      },
     ];
 
     for (const attachment of additionalAttachments) {

@@ -33,6 +33,7 @@ describe("useClientLogic", () => {
     const cleanedTrue = validateAndCleanPayload({
       first_name: "Max",
       reverse_vat: true,
+      vat_id: "ATU12345678",
     });
     expect(cleanedTrue.reverse_vat).toBe(true);
 
@@ -41,6 +42,16 @@ describe("useClientLogic", () => {
       reverse_vat: false,
     });
     expect(cleanedFalse.reverse_vat).toBe(false);
+  });
+
+  it("requires a VAT ID for reverse-charge clients", () => {
+    expect(() =>
+      validateAndCleanPayload({ first_name: "Max", reverse_vat: true, vat_id: "  " }),
+    ).toThrow();
+    expect(() => validateAndCleanPayload({ first_name: "Max", reverse_vat: true })).toThrow();
+    expect(
+      validateAndCleanPayload({ first_name: "Max", reverse_vat: false, vat_id: "  " }).vat_id,
+    ).toBeNull();
   });
 
   it("trims vat_id and sends null when it is cleared", () => {

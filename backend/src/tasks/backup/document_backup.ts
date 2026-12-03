@@ -15,7 +15,7 @@ import { neverFunction } from "@/global/helpers";
 import { DocumentKind } from "@/global/types/appTypes";
 import { AnyDocument } from "@/global/types/backendTypes";
 import { log } from "@/helpers/logging";
-import { renderMultiplePDF } from "@/pdf/renderPDF";
+import { renderSinglePDF } from "@/pdf/documentPDF";
 import { getFilesInFolder, renameFile, uploadFile } from "@/services/dropbox";
 
 function getDocumentDate(document: AnyDocument): string {
@@ -103,39 +103,41 @@ export async function backupDocuments(dataSource: DataSource) {
   yesterday.setDate(yesterday.getDate() - 1);
 
   const temporaryFolder = await fs.mkdtemp(join(tmpdir(), "backup-"));
-  const temporaryPdfPath = temporaryFolder + "/temp.pdf";
-  for (const document of allDocuments) {
-    const documentDate = getDocumentDate(document);
-    const { year, month } = formatDateForPath(documentDate);
+  try {
+    const temporaryPdfPath = temporaryFolder + "/temp.pdf";
+    for (const document of allDocuments) {
+      const documentDate = getDocumentDate(document);
+      const { year, month } = formatDateForPath(documentDate);
 
-    const pdfBuffer = await renderMultiplePDF([document]);
-    await fs.writeFile(temporaryPdfPath, pdfBuffer as Uint8Array);
-    await uploadFile(
-      `${DROPBOX_PATH_PREFIX}/backup/documents/${year}/${month}/${document.document.id}`,
-      temporaryPdfPath,
-      { overwrite: true },
-    );
-    log(`Uploaded ${document.document.id} (date: ${documentDate})`);
+      const pdfBuffer = await renderSinglePDF(document);
+      await fs.writeFile(temporaryPdfPath, pdfBuffer);
+      await uploadFile(
+        `${DROPBOX_PATH_PREFIX}/backup/documents/${year}/${month}/${document.document.id}`,
+        temporaryPdfPath,
+        { overwrite: true },
+      );
+      log(`Uploaded ${document.document.id} (date: ${documentDate})`);
+    }
+    log(`All documents are backed up`);
+
+    if (metaFiles.length === 0) {
+      const tempFilePath = temporaryFolder + "/empty";
+      await fs.writeFile(tempFilePath, "");
+      await uploadFile(
+        `${DROPBOX_PATH_PREFIX}/backup/documents/meta/${yesterday.toISOString().split("T")[0]}`,
+        tempFilePath,
+      );
+    } else if (documentBackupLastTime !== yesterday.toISOString().split("T")[0]) {
+      await renameFile(
+        `${DROPBOX_PATH_PREFIX}/backup/documents/meta/${documentBackupLastTime}`,
+        `${DROPBOX_PATH_PREFIX}/backup/documents/meta/${yesterday.toISOString().split("T")[0]}`,
+      );
+    }
+
+    log(`Stored new meta information`);
+  } finally {
+    await fs.rm(temporaryFolder, { recursive: true, force: true });
   }
-  log(`All documents are backed up`);
-
-  if (metaFiles.length === 0) {
-    const tempFilePath = temporaryFolder + "/empty";
-    await fs.writeFile(tempFilePath, "");
-    await uploadFile(
-      `${DROPBOX_PATH_PREFIX}/backup/documents/meta/${yesterday.toISOString().split("T")[0]}`,
-      tempFilePath,
-    );
-  } else if (documentBackupLastTime !== yesterday.toISOString().split("T")[0]) {
-    await renameFile(
-      `${DROPBOX_PATH_PREFIX}/backup/documents/meta/${documentBackupLastTime}`,
-      `${DROPBOX_PATH_PREFIX}/backup/documents/meta/${yesterday.toISOString().split("T")[0]}`,
-    );
-  }
-
-  log(`Stored new meta information`);
-
-  await fs.rm(temporaryFolder, { recursive: true, force: true });
 
   log("Finished document backup");
 }

@@ -7,11 +7,16 @@ import { defineComponent } from "vue";
 import { useRoute } from "vue-router";
 
 import { getClientMock, getOrderMock } from "@/__tests__/helpers/mocks";
-import { getClient, getOrders } from "@/backendClient";
+import { createClient, getClient, getOrders, isAppErrorCode, updateClient } from "@/backendClient";
+import { ErrorCode } from "@/global/types/backendTypes";
 import ClientView from "@/views/ClientView.vue";
 
+const showNotification = vi.hoisted(() => vi.fn());
 vi.mock("vue-router");
 vi.mock("@/backendClient");
+vi.mock("@/composables/useNotifications", () => ({
+  default: () => ({ showNotification }),
+}));
 
 const SelectStub = defineComponent({
   props: ["id", "modelValue", "options", "optionLabel", "optionValue"],
@@ -70,6 +75,51 @@ describe("ClientView", () => {
     expect(countrySelect.props("optionValue")).toBe("code");
     expect(countrySelect.props("modelValue")).toBe("DE");
   });
+
+  it.each([false, true])(
+    "shows the backend VAT ID error when saving (editing: %s)",
+    async (editing) => {
+      showNotification.mockClear();
+      vi.mocked(useRoute).mockReturnValueOnce({ params: editing ? { id: "1" } : {} } as ReturnType<
+        typeof useRoute
+      >);
+      const error = new Error("request rejected");
+      vi.mocked(isAppErrorCode).mockImplementation(
+        (value, code) => value === error && code === ErrorCode.REVERSE_CHARGE_VAT_ID_REQUIRED,
+      );
+      if (editing) vi.mocked(updateClient).mockRejectedValueOnce(error);
+      else vi.mocked(createClient).mockRejectedValueOnce(error);
+      const wrapper = shallowMount(ClientView, {
+        global: {
+          plugins: [createTestingPinia({ createSpy: vi.fn }), PrimeVue],
+          stubs: {
+            Card: { template: "<div><slot name='content' /></div>" },
+            Button: {
+              props: ["label"],
+              emits: ["click"],
+              template: "<button @click=\"$emit('click')\">{{ label }}</button>",
+            },
+            InputText: {
+              props: ["modelValue"],
+              template:
+                "<input :value='modelValue' @input=\"$emit('update:modelValue', $event.target.value)\" />",
+            },
+            "router-link": true,
+          },
+        },
+      });
+      await flushPromises();
+      if (!editing) await wrapper.get("#first-name").setValue("Test");
+      const saveButton = wrapper.findAll("button").find((button) => button.text() === "Speichern");
+      if (!saveButton) throw new Error("Save button not found");
+      await saveButton.trigger("click");
+      await flushPromises();
+      expect(showNotification).toHaveBeenCalledWith(
+        "Für Reverse Charge ist eine Umsatzsteuer-ID erforderlich.",
+        "error",
+      );
+    },
+  );
 
   describe("get orders of client", () => {
     it("renders the button and opens the modal", async () => {

@@ -150,6 +150,10 @@ export function useCreditNoteValidation() {
 
   return {
     validateAndCleanPayload<T extends CreditNoteCreate | CreditNoteUpdate>(data: T): T {
+      if (!data.referenced_invoice_document_ids?.length) {
+        notifications.showNotification("Mindestens eine Rechnung muss ausgewählt werden", "error");
+        throw new ValidationError();
+      }
       if (!data.items || data.items.length === 0) {
         notifications.showNotification("Mindestens eine Position ist nötig", "error");
         throw new ValidationError();

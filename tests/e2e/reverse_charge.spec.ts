@@ -7,9 +7,12 @@ test("issue an invoice for a reverse-charge client", async ({ page }) => {
   await page.goto(getClientListPath());
   await page.getByTestId("client-create-button").click();
   await page.getByLabel("Firma").fill(name);
+  await page.getByLabel("Straße und Nr.").fill("Test Street 1");
+  await page.getByLabel("PLZ").fill("1010");
+  await page.getByLabel("Stadt").fill("Vienna");
   await page.getByLabel("Land").click();
   await page.getByRole("option", { name: "Österreich", exact: true }).click();
-  await page.getByLabel("USt-IdNr. / Steuer-Nr.").fill("ATU12345");
+  await page.getByLabel("USt-IdNr.", { exact: true }).fill("ATU12345");
   await page.getByLabel("Reverse Charge (Steuerschuldnerschaft des Leistungsempfängers)").check();
   await page.getByLabel("Speichern").click();
   await expect(page.getByText("Ein neuer Kunde wurde erstellt")).toBeVisible();
@@ -47,6 +50,7 @@ test("issue an invoice for a reverse-charge client", async ({ page }) => {
   await expect(page.getByText("Eine neue Rechnung wurde erstellt.")).toBeVisible();
   await page.getByRole("button", { name: "Dokument Erstellen" }).click();
   await page.getByRole("alertdialog").getByText("Bestätigen").click();
+  await expect(page.getByText("Ein Dokumente wurde erstellt:")).toBeVisible();
   await page.getByRole("button", { name: "Link zum Dokument" }).click();
   await page.waitForURL("**/documents/**");
   await expect(page.getByText("Österreich", { exact: true })).toBeVisible();
