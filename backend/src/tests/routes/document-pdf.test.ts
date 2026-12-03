@@ -246,7 +246,7 @@ describe("invoice PDF delivery", () => {
     await dataSource.manager.update(CreditNoteDocument, document.id, {
       invoice_references: saved.invoice_references,
     });
-  });
+  }, 20_000); // renders several PDFs, which takes close to 5s on CI runners
 
   test("does not advance the backup checkpoint for an invalid invoice", async () => {
     await dataSource.manager.update(
