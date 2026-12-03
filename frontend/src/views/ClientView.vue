@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { parseISO } from "date-fns";
 import Button from "primevue/button";
 import Card from "primevue/card";
 import Checkbox from "primevue/checkbox";
@@ -29,6 +30,7 @@ import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import type { ClientCreate, ClientUpdate } from "@/global/types/dataEditTypes";
 import type { Order } from "@/global/types/entities";
 import { getClientListPath, getOrderEditPath } from "@/helpers/routes";
+import { formatDateToIsoString } from "@/helpers/utils";
 import { useUserStore } from "@/store";
 
 const userStore = useUserStore();
@@ -109,7 +111,7 @@ const onSaveClient = async () => {
     ...currentClient.value,
   };
   if (birthdayDate.value) {
-    requestBody.birthday = birthdayDate.value.toISOString();
+    requestBody.birthday = formatDateToIsoString(birthdayDate.value);
   }
 
   const cleanPayload = clientValidation.validateAndCleanPayload(requestBody);
@@ -150,7 +152,7 @@ onMounted(async () => {
       reverse_vat: clientData.reverse_vat ?? false,
     };
 
-    birthdayDate.value = clientData.birthday ? new Date(clientData.birthday) : undefined;
+    birthdayDate.value = clientData.birthday ? parseISO(clientData.birthday) : undefined;
   }
 });
 </script>

@@ -95,7 +95,7 @@ describe("invoice routes", () => {
     expect(saved.service_dates).toEqual(invoice.service_dates);
   });
 
-  test("accepts valid date strings and timestamps on create and partial update", async () => {
+  test("accepts valid dates on create and partial update", async () => {
     const invoice = await getInvoice({}, appDataSource);
     const create = await fetch(
       getRequest(server, "api/orders/invoices", {
@@ -104,7 +104,7 @@ describe("invoice routes", () => {
           order_id: invoice.order_id,
           status: invoice.status,
           invoice_date: "2024-02-29",
-          payment_target: "2024-03-01T12:30:00.000Z",
+          payment_target: "2024-03-01",
           service_dates: ["2024-02-29"],
           items: [],
         },
@@ -115,11 +115,11 @@ describe("invoice routes", () => {
     const update = await fetch(
       getRequest(server, `api/orders/invoices/${invoice.id}`, {
         method: "PATCH",
-        body: { payment_target: "2024-03-01T12:30:00.000Z" },
+        body: { payment_target: "2024-03-02" },
       }),
     );
     expect(update.status).toBe(200);
-    expect((await update.json()).payment_target).toBe("2024-03-01T12:30:00.000Z");
+    expect((await update.json()).payment_target).toBe("2024-03-02");
   });
 
   test.each(["R-2023-12-01", "R2023-12-01", "2023-12-01"])(
@@ -266,21 +266,6 @@ describe("invoice routes", () => {
       client_last_name: " Last ",
     });
     expect(document.items).toMatchObject([{ title: " Work ", description: " Service " }]);
-  });
-
-  test("creates a document for an invoice saved with timestamps", async () => {
-    const invoice = await getInvoice(
-      {
-        invoice_date: "2024-02-11T12:30:00.000Z",
-        payment_target: "2024-02-25T12:30:00.000Z",
-      },
-      appDataSource,
-    );
-    await addInvoiceItem(invoice.id);
-    const response = await fetch(
-      getRequest(server, `api/orders/invoices/${invoice.id}/documents`, { method: "POST" }),
-    );
-    expect(response.status).toBe(200);
   });
 
   test("cannot delete invoice with documents", async () => {

@@ -21,7 +21,7 @@ const vatDate = computed(() => {
   if (props.kind === DocumentKind.invoice) {
     vatDate = (props.document as InvoiceDocument).service_dates[0];
   } else if (props.kind === DocumentKind.offer) {
-    vatDate = (props.document as OfferDocument).offered_at;
+    vatDate = (props.document as OfferDocument).offer_date;
   } else if (props.kind === DocumentKind.creditNote) {
     vatDate = (props.document as CreditNoteDocument).credit_date;
   } else neverFunction(props.kind);

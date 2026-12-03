@@ -62,21 +62,12 @@ function requiredText(value: string | null | undefined, field: string): string {
   return value;
 }
 
-function toCalendarDate(value: string): string {
-  if (value.length === 10) return value;
-  const date = new Date(value);
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
 export function buildZugferdInvoiceData(
   document: Omit<InvoiceDocument, "items"> & { items: OrderItem[] },
 ): Invoice {
-  const issueDate = toCalendarDate(document.invoice_date);
-  const dueDate = toCalendarDate(document.payment_target);
-  const serviceDates = document.service_dates.map(toCalendarDate);
+  const issueDate = document.invoice_date;
+  const dueDate = document.payment_target;
+  const serviceDates = document.service_dates;
   const sortedDates = [...serviceDates].sort();
   const vatRate = document.client_reverse_vat ? 0 : getVatRate({ isoDate: serviceDates[0] });
   if (
@@ -308,7 +299,7 @@ export function buildZugferdCreditNoteData(
     data["cac:BillingReference"] = document.invoice_references.map((reference) => ({
       "cac:InvoiceDocumentReference": {
         "cbc:ID": reference.invoice_document_id,
-        "cbc:IssueDate": toCalendarDate(reference.invoice_date),
+        "cbc:IssueDate": reference.invoice_date,
       },
     }));
     delete data["cbc:DueDate"];

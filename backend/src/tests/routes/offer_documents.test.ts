@@ -40,7 +40,7 @@ describe("offer document routes", () => {
     // given
     await appDataSource.manager.clear(OfferDocument);
     await getOfferDocument({ id: "A2025-11-01" }, appDataSource);
-    const offer = await getOffer({ offered_at: "2025-11-12" }, appDataSource);
+    const offer = await getOffer({ offer_date: "2025-11-12" }, appDataSource);
 
     // when
     const response = await fetch(

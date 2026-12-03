@@ -27,7 +27,7 @@ const content = computed(() => {
       dateName: "Angebotsdatum",
       numberName: "Angebotsnummer",
       titleKind: "Angebot",
-      date: (props.result as OfferDocument).offered_at,
+      date: (props.result as OfferDocument).offer_date,
     };
   } else if (props.kind === DocumentKind.invoice) {
     return {

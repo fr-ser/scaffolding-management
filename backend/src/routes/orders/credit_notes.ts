@@ -10,6 +10,7 @@ import { CreditNoteItem } from "@/db/entities/order_items";
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { CreditNoteCreate, CreditNoteUpdate } from "@/global/types/dataEditTypes";
 import { ApiError } from "@/helpers/apiErrors";
+import { getBusinessDate } from "@/helpers/dates";
 import { findFirstUnusedNumber } from "@/helpers/findFirstUnusedNumber";
 import { validateDateFields } from "@/helpers/validateDates";
 import { CreditNoteValidationError, buildZugferdCreditNoteData } from "@/pdf/zugferd";
@@ -211,7 +212,7 @@ creditNotesRouter.post(
     const document = dataSource.manager.create(CreditNoteDocument, {
       id: `G${creditNote.credit_date.substring(0, 7)}-${String(firstUnusedNumber).padStart(2, "0")}`,
       order_id: creditNote.order_id,
-      creation_date: new Date().toISOString().substring(0, 10),
+      creation_date: getBusinessDate(),
       client_id: creditNote.order.client_id,
       client_email: creditNote.order.client.email,
       client_company_name: creditNote.order.client.company_name,

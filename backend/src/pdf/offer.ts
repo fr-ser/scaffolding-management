@@ -11,7 +11,7 @@ import {
 
 export function setOfferInformationTable(pdfFile: PDFKit.PDFDocument, document: OfferDocument) {
   drawInformationTable(pdfFile, [
-    ["Angebotsdatum:", formatIsoDateString(document.offered_at)],
+    ["Angebotsdatum:", formatIsoDateString(document.offer_date)],
     ["Kundennummer:", document.client_id],
     ["Angebotsnummer:", document.id],
     ["Angebot gültig bis:", formatIsoDateString(document.offer_valid_until)],

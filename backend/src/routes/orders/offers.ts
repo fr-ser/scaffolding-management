@@ -9,6 +9,7 @@ import { OfferItem } from "@/db/entities/order_items";
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { OfferCreate, OfferUpdate } from "@/global/types/dataEditTypes";
 import { ApiError } from "@/helpers/apiErrors";
+import { getBusinessDate } from "@/helpers/dates";
 import { findFirstUnusedNumber } from "@/helpers/findFirstUnusedNumber";
 import { validateDateFields } from "@/helpers/validateDates";
 
@@ -38,7 +39,7 @@ offersRouter.post(
 
     validateDateFields(
       payload,
-      { offered_at: "Offer date", offer_valid_until: "Offer validity date" },
+      { offer_date: "Offer date", offer_valid_until: "Offer validity date" },
       true,
     );
     const offer = dataSource.manager.create(Offer, { ...payload });
@@ -86,7 +87,7 @@ offersRouter.patch(
 
     validateDateFields(
       payload,
-      { offered_at: "Offer date", offer_valid_until: "Offer validity date" },
+      { offer_date: "Offer date", offer_valid_until: "Offer validity date" },
       false,
     );
     const payloadWithoutItems = { ...payload, items: undefined, id: offerId };
@@ -187,7 +188,7 @@ offersRouter.post(
     }
 
     const documentsOfTheMonth = await dataSource.manager.query(`
-      SELECT id from offer_document where id LIKE 'A${offer.offered_at.substring(0, 7)}-%'
+      SELECT id from offer_document where id LIKE 'A${offer.offer_date.substring(0, 7)}-%'
     `);
     const firstUnusedNumber = findFirstUnusedNumber(
       documentsOfTheMonth.map((doc: { id: string }) => doc.id),
@@ -195,9 +196,9 @@ offersRouter.post(
 
     try {
       const document = dataSource.manager.create(OfferDocument, {
-        id: `A${offer.offered_at.substring(0, 7)}-${String(firstUnusedNumber).padStart(2, "0")}`,
+        id: `A${offer.offer_date.substring(0, 7)}-${String(firstUnusedNumber).padStart(2, "0")}`,
         order_id: offer.order_id,
-        creation_date: new Date().toISOString().substring(0, 10),
+        creation_date: getBusinessDate(),
         client_id: offer.order.client_id,
         client_email: offer.order.client.email,
         client_company_name: offer.order.client.company_name,
@@ -211,7 +212,7 @@ offersRouter.post(
         client_reverse_vat: offer.order.client.reverse_vat ?? false,
         order_title: offer.order.title,
         offer_id: offer.id,
-        offered_at: offer.offered_at,
+        offer_date: offer.offer_date,
         offer_valid_until: offer.offer_valid_until,
       });
 

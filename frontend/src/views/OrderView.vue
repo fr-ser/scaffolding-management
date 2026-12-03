@@ -249,7 +249,7 @@ const tabDataByKind = computed<Record<DocumentKind, SubOrderTabData[]>>(() => {
 
   for (const element of typedOrder.offers || []) {
     tabs[DocumentKind.offer].push({
-      label: `Angebot ${formatIsoDateString(element.offered_at)}`,
+      label: `Angebot ${formatIsoDateString(element.offer_date)}`,
       key: getSubOrderKey(DocumentKind.offer, element.id),
       kind: DocumentKind.offer,
       item: element,

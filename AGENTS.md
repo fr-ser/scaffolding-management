@@ -197,6 +197,14 @@ In tests, UI selector strings (e.g. `getByRole("button", { name: "Speichern" })`
 - Stored strings are never blank: a missing value is stored as `null`.
   The API rejects empty or whitespace-only strings in request bodies (`rejectBlankStrings` middleware), so code reading the data must not trim or check for empty strings.
 
+### Dates and Timestamps
+
+- Business dates (e.g. `invoice_date`, `offer_date`, `service_dates`) are calendar dates without time or timezone, stored and sent as `YYYY-MM-DD` strings.
+  The API rejects anything else.
+- Timestamps are only the database-managed `created_at` / `updated_at` columns, stored as Unix seconds.
+  The `_at` suffix is reserved for them.
+- Calendar dates refer to German local time: use `getBusinessDate()` in the backend for "today" and `formatDateToIsoString` in the frontend (never `toISOString`, which converts to UTC and can shift the day).
+
 ### Markdown / Documentation
 
 - Use one sentence per line in prose paragraphs (applies to this file and any other markdown docs in this repo).

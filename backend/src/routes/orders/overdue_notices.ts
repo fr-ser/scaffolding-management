@@ -7,6 +7,7 @@ import { OverdueNotice } from "@/db/entities/overdue_notice";
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { OverdueNoticeCreate, OverdueNoticeUpdate } from "@/global/types/dataEditTypes";
 import { ApiError, isSQLiteConstraintErrorOnColumn } from "@/helpers/apiErrors";
+import { getBusinessDate } from "@/helpers/dates";
 import { findFirstUnusedNumber } from "@/helpers/findFirstUnusedNumber";
 import { validateDateFields } from "@/helpers/validateDates";
 
@@ -178,7 +179,7 @@ overdueNoticesRouter.post(
     const document = dataSource.manager.create(OverdueNoticeDocument, {
       id: `M${overdueNotice.notice_date.substring(0, 7)}-${String(firstUnusedNumber).padStart(2, "0")}`,
       order_id: overdueNotice.order_id,
-      creation_date: new Date().toISOString().substring(0, 10),
+      creation_date: getBusinessDate(),
       client_id: overdueNotice.order.client_id,
       client_email: overdueNotice.order.client.email,
       client_company_name: overdueNotice.order.client.company_name,

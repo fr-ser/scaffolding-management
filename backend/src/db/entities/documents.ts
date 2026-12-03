@@ -89,7 +89,7 @@ export class OfferDocument extends BaseDocument {
   declare items: OfferDocumentItem[];
 
   @Column({ type: "text" })
-  declare offered_at: string;
+  declare offer_date: string;
 
   @Column({ type: "text" })
   declare offer_valid_until: string;

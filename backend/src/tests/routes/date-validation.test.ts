@@ -48,11 +48,11 @@ describe("date validation on create and update", () => {
     {
       route: "offers",
       table: "offer",
-      dates: ["offered_at", "offer_valid_until"],
+      dates: ["offer_date", "offer_valid_until"],
       payload: {
         status: OfferStatus.initial,
-        offered_at: "2024-02-29",
-        offer_valid_until: "2024-03-01T12:30:00.000Z",
+        offer_date: "2024-02-29",
+        offer_valid_until: "2024-03-01",
         items: [],
       },
     },
@@ -73,7 +73,7 @@ describe("date validation on create and update", () => {
       dates: ["notice_date", "payments_until", "payment_target"],
       payload: {
         notice_date: "2024-02-29",
-        payments_until: "2024-03-01T12:30:00Z",
+        payments_until: "2024-03-01",
         payment_target: "2024-03-02",
         payment_status: OverdueNoticePaymentStatus.initial,
         notice_level: OverdueNoticeLevel.first,
@@ -95,7 +95,12 @@ describe("date validation on create and update", () => {
       for (const field of entry.dates) {
         const count = (await dataSource.query(`SELECT COUNT(*) AS count FROM ${entry.table}`))[0]
           .count;
-        for (const value of ["2024-02-30", "2024-02-30T12:30:00.000Z", null]) {
+        for (const value of [
+          "2024-02-30",
+          "2024-02-28T12:30:00.000Z",
+          "2024-02-28T00:00:00Z",
+          null,
+        ]) {
           const create = await fetch(
             getRequest(server, url, { method: "POST", body: { ...payload, [field]: value } }),
           );
@@ -128,7 +133,7 @@ describe("date validation on create and update", () => {
       const update = await fetch(
         getRequest(server, `${url}/${saved.id}`, {
           method: "PATCH",
-          body: { [entry.dates[0]]: "2024-02-29T12:30:00.000Z" },
+          body: { [entry.dates[0]]: "2024-02-28" },
         }),
       );
       expect(update.status).toBe(200);
@@ -138,7 +143,7 @@ describe("date validation on create and update", () => {
   test("validates optional client birthdays and allows clearing them", async () => {
     const client = getClient();
     await dataSource.manager.save(Client, client);
-    for (const value of ["2023-02-29", 123]) {
+    for (const value of ["2023-02-29", "2024-02-29T12:30:00.000Z", 123]) {
       const create = await fetch(
         getRequest(server, "api/clients", { method: "POST", body: { birthday: value } }),
       );
@@ -157,7 +162,7 @@ describe("date validation on create and update", () => {
       birthday: client.birthday,
       first_name: client.first_name,
     });
-    for (const birthday of ["2024-02-29T12:30:00.000Z", null]) {
+    for (const birthday of ["2024-02-29", null]) {
       const update = await fetch(
         getRequest(server, `api/clients/${client.id}`, { method: "PATCH", body: { birthday } }),
       );

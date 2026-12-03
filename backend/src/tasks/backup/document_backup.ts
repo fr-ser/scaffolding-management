@@ -23,7 +23,7 @@ function getDocumentDate(document: AnyDocument): string {
     case DocumentKind.invoice:
       return document.document.invoice_date;
     case DocumentKind.offer:
-      return document.document.offered_at;
+      return document.document.offer_date;
     case DocumentKind.overdueNotice:
       return document.document.notice_date;
     case DocumentKind.creditNote:
@@ -34,9 +34,7 @@ function getDocumentDate(document: AnyDocument): string {
 }
 
 function formatDateForPath(dateString: string): { year: string; month: string } {
-  const date = new Date(dateString);
-  const year = date.getFullYear().toString();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const [year, month] = dateString.split("-");
   return { year, month };
 }
 

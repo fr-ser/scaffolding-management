@@ -102,9 +102,6 @@ export function formatNumber(
  * Upon request padded dates are used: 2021-01-02 -> 02.01.2021
  */
 export function formatIsoDateString(isoDate: string): string {
-  return new Date(isoDate).toLocaleDateString("de-DE", {
-    month: "2-digit",
-    day: "2-digit",
-    year: "numeric",
-  });
+  const [year, month, day] = isoDate.split("-");
+  return `${day}.${month}.${year}`;
 }
