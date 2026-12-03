@@ -1,4 +1,5 @@
 import express from "express";
+import { EntityManager } from "typeorm";
 
 import { checkPermissionMiddleware } from "@/authorization";
 import { getAppDataSource } from "@/db";
@@ -8,6 +9,29 @@ import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { ApiError, isSQLiteConstraintError } from "@/helpers/apiErrors";
 
 export const invoiceDocumentsRouter = express.Router();
+
+/**
+ * Credit notes and credit note documents reference invoice documents via JSON columns,
+ * so there is no foreign key constraint to prevent deleting a referenced invoice document.
+ */
+async function isReferencedByCreditNote(
+  manager: EntityManager,
+  invoiceDocumentId: string,
+): Promise<boolean> {
+  const creditNoteReferences: unknown[] = await manager.query(
+    `SELECT 1 FROM credit_note, json_each(credit_note.referenced_invoice_document_ids)
+     WHERE json_each.value = ? LIMIT 1`,
+    [invoiceDocumentId],
+  );
+  if (creditNoteReferences.length > 0) return true;
+
+  const creditNoteDocumentReferences: unknown[] = await manager.query(
+    `SELECT 1 FROM credit_note_document, json_each(credit_note_document.invoice_references)
+     WHERE json_extract(json_each.value, '$.invoice_document_id') = ? LIMIT 1`,
+    [invoiceDocumentId],
+  );
+  return creditNoteDocumentReferences.length > 0;
+}
 
 invoiceDocumentsRouter.get(
   "/:id",
@@ -39,6 +63,11 @@ invoiceDocumentsRouter.delete(
 
     if (!document) {
       next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
+      return;
+    }
+
+    if (await isReferencedByCreditNote(dataSource.manager, id)) {
+      next(new ApiError(ErrorCode.FK_CONSTRAINT_CREDIT_NOTE));
       return;
     }
 
