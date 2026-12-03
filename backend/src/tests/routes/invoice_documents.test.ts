@@ -67,15 +67,15 @@ describe("invoiceDocuments routes", () => {
     expect((await response.json()).error.code).toBe(ErrorCode.FK_CONSTRAINT_OVERDUE_NOTICE);
   });
 
-  test("cannot delete invoice document referenced by a credit note", async () => {
+  test("can delete invoice document referenced only by a credit note without document", async () => {
     const invoiceDocument = await getInvoiceDocument(
       { id: "inv-ref-cn", items: [] },
       appDataSource,
     );
-    await getCreditNote(
+    const creditNote = await getCreditNote(
       {
         order_id: invoiceDocument.order_id,
-        referenced_invoice_document_ids: ["other-id", invoiceDocument.id],
+        referenced_invoice_document_ids: [invoiceDocument.id],
       },
       appDataSource,
     );
@@ -83,9 +83,15 @@ describe("invoiceDocuments routes", () => {
     const response = await fetch(
       getRequest(server, `api/documents/invoices/${invoiceDocument.id}`, { method: "DELETE" }),
     );
+    expect(response.status).toBe(200);
 
-    expect(response.status).toBe(400);
-    expect((await response.json()).error.code).toBe(ErrorCode.FK_CONSTRAINT_CREDIT_NOTE);
+    const createDocument = await fetch(
+      getRequest(server, `api/orders/credit_notes/${creditNote.id}/documents`, {
+        method: "POST",
+      }),
+    );
+    expect(createDocument.status).toBe(400);
+    expect((await createDocument.json()).error.code).toBe(ErrorCode.CREDIT_NOTE_INVOICE_NOT_FOUND);
   });
 
   test("cannot delete invoice document referenced by a credit note document", async () => {
@@ -114,28 +120,7 @@ describe("invoiceDocuments routes", () => {
     );
 
     expect(response.status).toBe(400);
-    expect((await response.json()).error.code).toBe(ErrorCode.FK_CONSTRAINT_CREDIT_NOTE);
-  });
-
-  test("can delete invoice document not referenced by a credit note", async () => {
-    const invoiceDocument = await getInvoiceDocument(
-      { id: "inv-unreferenced", items: [] },
-      appDataSource,
-    );
-    await getCreditNote(
-      {
-        id: Date.now() + 2,
-        order_id: invoiceDocument.order_id,
-        referenced_invoice_document_ids: ["some-other-invoice"],
-      },
-      appDataSource,
-    );
-
-    const response = await fetch(
-      getRequest(server, `api/documents/invoices/${invoiceDocument.id}`, { method: "DELETE" }),
-    );
-
-    expect(response.status).toBe(200);
+    expect((await response.json()).error.code).toBe(ErrorCode.FK_CONSTRAINT_CREDIT_NOTE_DOCUMENT);
   });
 
   test("creates invoice document snapshotting client country, vat_id and reverse_vat", async () => {

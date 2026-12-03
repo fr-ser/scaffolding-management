@@ -166,7 +166,9 @@ describe("invoice PDF delivery", () => {
     await dataSource.manager.update(CreditNote, creditNote.id, {
       referenced_invoice_document_ids: ["unknown-invoice"],
     });
-    expect((await create()).status).toBe(400);
+    const unknownInvoice = await create();
+    expect(unknownInvoice.status).toBe(400);
+    expect((await unknownInvoice.json()).error.code).toBe("CREDIT_NOTE_INVOICE_NOT_FOUND");
     expect(
       await dataSource.manager.count(CreditNoteDocument, {
         where: { credit_note_id: creditNote.id },

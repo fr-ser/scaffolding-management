@@ -240,7 +240,11 @@ creditNotesRouter.post(
           where: { id: In(ids), order_id: creditNote.order_id },
         });
         if (invoices.length !== ids.length) {
-          throw new CreditNoteValidationError("Referenced invoices must exist on the same order.");
+          throw new ApiError(
+            ErrorCode.CREDIT_NOTE_INVOICE_NOT_FOUND,
+            400,
+            "Referenced invoices must exist on the same order.",
+          );
         }
         for (const invoice of invoices) {
           if (invoice.client_reverse_vat !== document.client_reverse_vat) {
