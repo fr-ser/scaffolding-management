@@ -15,9 +15,14 @@ import { CreditNoteDocument, InvoiceDocument } from "@/db/entities/documents";
 import { CreditNoteItem } from "@/db/entities/order_items";
 import { DocumentKind } from "@/global/types/appTypes";
 import { ArticleKind } from "@/global/types/appTypes";
+import {
+  CreditNote as CreditNoteData,
+  CreditNoteDocument as CreditNoteDocumentData,
+  InvoiceDocument as InvoiceDocumentData,
+} from "@/global/types/entities";
 import { getApp } from "@/main";
 import { CreditNoteInvoiceReferences1786000000000 } from "@/migrations/1786000000000-credit-note-invoice-references";
-import { uploadFile } from "@/services/dropbox";
+import { getFilesInFolder, uploadFile } from "@/services/dropbox";
 import { sendMail } from "@/services/email";
 import { backupDocuments } from "@/tasks/backup/document_backup";
 import { getRequest } from "@/tests/api-utils";
@@ -119,134 +124,175 @@ describe("invoice PDF delivery", () => {
     expect(invoicePdf?.toString("latin1")).toContain("factur-x.xml");
   });
 
-  test("issues and delivers credit notes with immutable invoice references", async () => {
-    const order = await getOrder({ id: "credit-order" }, dataSource);
-    const invoice = await getInvoiceDocument(
-      {
-        id: "credit-invoice",
-        order_id: order.id,
-        invoice_date: "2020-08-15",
-        service_dates: ["2020-08-01"],
-        items: [],
-        client_postal_code: "12345",
-      },
-      dataSource,
-    );
-    await dataSource.manager.insert(InvoiceDocumentItem, {
-      invoice_document_id: invoice.id,
-      kind: ArticleKind.item,
-      title: "Work",
-      description: "Work description",
-      unit: "m2",
-      price: 10,
-      amount: 2,
-    });
-    const creditNote = await getCreditNote(
-      { order, credit_date: "2024-02-20", referenced_invoice_document_ids: [] },
-      dataSource,
-    );
-    await dataSource.manager.insert(CreditNoteItem, {
-      credit_note_id: creditNote.id,
-      kind: ArticleKind.item,
-      title: "Work",
-      description: "Work description",
-      unit: "m2",
-      price: -10,
-      amount: 2,
-    });
-    const create = () =>
+  describe("credit notes", () => {
+    let invoice: InvoiceDocumentData;
+    let creditNote: CreditNoteData;
+    let document: CreditNoteDocumentData;
+    const payload = () => ({ kind: DocumentKind.creditNote, id: document.id });
+    const createDocument = () =>
       fetch(
         getRequest(server, `api/orders/credit_notes/${creditNote.id}/documents`, {
           method: "POST",
         }),
       );
-    const missing = await create();
-    expect(missing.status).toBe(400);
-    expect((await missing.json()).error.code).toBe("INVALID_CREDIT_NOTE");
-    await dataSource.manager.update(CreditNote, creditNote.id, {
-      referenced_invoice_document_ids: ["unknown-invoice"],
-    });
-    const unknownInvoice = await create();
-    expect(unknownInvoice.status).toBe(400);
-    expect((await unknownInvoice.json()).error.code).toBe("CREDIT_NOTE_INVOICE_NOT_FOUND");
-    expect(
-      await dataSource.manager.count(CreditNoteDocument, {
-        where: { credit_note_id: creditNote.id },
-      }),
-    ).toBe(0);
+    // Only back up documents created by these tests, not every document in the test database.
+    const backupRecentDocuments = () => {
+      const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().split("T")[0];
+      vi.mocked(getFilesInFolder).mockResolvedValueOnce([yesterday]);
+      return backupDocuments(dataSource);
+    };
 
-    await dataSource.manager.update(CreditNote, creditNote.id, {
-      referenced_invoice_document_ids: [invoice.id],
+    beforeAll(async () => {
+      const order = await getOrder({ id: "credit-order" }, dataSource);
+      invoice = await getInvoiceDocument(
+        {
+          id: "credit-invoice",
+          order_id: order.id,
+          invoice_date: "2020-08-15",
+          service_dates: ["2020-08-01"],
+          items: [],
+          client_postal_code: "12345",
+        },
+        dataSource,
+      );
+      await dataSource.manager.insert(InvoiceDocumentItem, {
+        invoice_document_id: invoice.id,
+        kind: ArticleKind.item,
+        title: "Work",
+        description: "Work description",
+        unit: "m2",
+        price: 10,
+        amount: 2,
+      });
+      creditNote = await getCreditNote(
+        { order, credit_date: "2024-02-20", referenced_invoice_document_ids: [] },
+        dataSource,
+      );
+      await dataSource.manager.insert(CreditNoteItem, {
+        credit_note_id: creditNote.id,
+        kind: ArticleKind.item,
+        title: "Work",
+        description: "Work description",
+        unit: "m2",
+        price: -10,
+        amount: 2,
+      });
     });
-    const response = await create();
-    expect(response.status).toBe(200);
-    const document = await response.json();
-    expect(document.invoice_references).toEqual([
-      { invoice_document_id: invoice.id, invoice_date: "2020-08-15" },
-    ]);
-    await dataSource.manager.update(InvoiceDocument, invoice.id, { invoice_date: "2021-01-01" });
-    await dataSource.manager.update(CreditNote, creditNote.id, {
-      referenced_invoice_document_ids: [],
-    });
-    const saved = await dataSource.manager.findOneByOrFail(CreditNoteDocument, { id: document.id });
-    expect(saved.invoice_references).toEqual([
-      { invoice_document_id: invoice.id, invoice_date: "2020-08-15" },
-    ]);
 
-    const payload = { kind: DocumentKind.creditNote, id: document.id };
-    const downloadRequest = getRequest(server, "api/documents/pdf-download", {
-      method: "POST",
-      body: {},
-    });
-    const download = await fetch(new Request(downloadRequest, { body: JSON.stringify([payload]) }));
-    expect(download.status).toBe(200);
-    expect(download.headers.get("content-disposition")).toContain("_ZUGFeRD.pdf");
-    expect(Buffer.from(await download.arrayBuffer()).toString("latin1")).toContain("factur-x.xml");
+    test("rejects credit note documents without existing invoice references", async () => {
+      const missing = await createDocument();
+      expect(missing.status).toBe(400);
+      expect((await missing.json()).error.code).toBe("INVALID_CREDIT_NOTE");
 
-    const form = new FormData();
-    form.set(
-      "payload",
-      JSON.stringify({
-        ...payload,
-        recipient: "buyer@example.com",
-        subject: "Credit note",
-        message: "Credit note",
-        attachmentName: "credit.pdf",
-      }),
-    );
-    const email = await fetch(
-      new Request(getRequest(server, "api/documents/send-email", { method: "POST" }), {
-        body: form,
-      }),
-    );
-    expect(email.status).toBe(201);
-    const attachments = vi.mocked(sendMail).mock.calls.at(-1)![3]!;
-    expect(Buffer.from(attachments[0].content!, "base64").toString("latin1")).toContain(
-      "factur-x.xml",
-    );
-
-    let creditPdf: Buffer | undefined;
-    vi.mocked(uploadFile).mockImplementation(async (remotePath, localPath) => {
-      if (remotePath.endsWith(`/${document.id}`)) creditPdf = await readFile(localPath);
+      await dataSource.manager.update(CreditNote, creditNote.id, {
+        referenced_invoice_document_ids: ["unknown-invoice"],
+      });
+      const unknownInvoice = await createDocument();
+      expect(unknownInvoice.status).toBe(400);
+      expect((await unknownInvoice.json()).error.code).toBe("CREDIT_NOTE_INVOICE_NOT_FOUND");
+      expect(
+        await dataSource.manager.count(CreditNoteDocument, {
+          where: { credit_note_id: creditNote.id },
+        }),
+      ).toBe(0);
     });
-    await backupDocuments(dataSource);
-    expect(creditPdf?.toString("latin1")).toContain("factur-x.xml");
-    expect(
-      await dataSource.manager.count(CreditNoteDocumentItem, {
-        where: { credit_note_document_id: document.id },
-      }),
-    ).toBe(1);
 
-    await dataSource.manager.update(CreditNoteDocument, document.id, { invoice_references: [] });
-    vi.mocked(uploadFile).mockClear();
-    await expect(backupDocuments(dataSource)).rejects.toThrow("Invoice references");
-    expect(
-      vi.mocked(uploadFile).mock.calls.some(([remotePath]) => remotePath.includes("/meta/")),
-    ).toBe(false);
-    await dataSource.manager.update(CreditNoteDocument, document.id, {
-      invoice_references: saved.invoice_references,
+    test("issues credit note documents with immutable invoice references", async () => {
+      await dataSource.manager.update(CreditNote, creditNote.id, {
+        referenced_invoice_document_ids: [invoice.id],
+      });
+      const response = await createDocument();
+      expect(response.status).toBe(200);
+      document = await response.json();
+      expect(document.invoice_references).toEqual([
+        { invoice_document_id: invoice.id, invoice_date: "2020-08-15" },
+      ]);
+
+      await dataSource.manager.update(InvoiceDocument, invoice.id, {
+        invoice_date: "2021-01-01",
+      });
+      await dataSource.manager.update(CreditNote, creditNote.id, {
+        referenced_invoice_document_ids: [],
+      });
+      const saved = await dataSource.manager.findOneByOrFail(CreditNoteDocument, {
+        id: document.id,
+      });
+      expect(saved.invoice_references).toEqual([
+        { invoice_document_id: invoice.id, invoice_date: "2020-08-15" },
+      ]);
+      expect(
+        await dataSource.manager.count(CreditNoteDocumentItem, {
+          where: { credit_note_document_id: document.id },
+        }),
+      ).toBe(1);
     });
-  }, 20_000); // renders several PDFs, which takes close to 5s on CI runners
+
+    test("downloads credit notes with embedded XML", async () => {
+      const downloadRequest = getRequest(server, "api/documents/pdf-download", {
+        method: "POST",
+        body: {},
+      });
+      const download = await fetch(
+        new Request(downloadRequest, { body: JSON.stringify([payload()]) }),
+      );
+      expect(download.status).toBe(200);
+      expect(download.headers.get("content-disposition")).toContain("_ZUGFeRD.pdf");
+      expect(Buffer.from(await download.arrayBuffer()).toString("latin1")).toContain(
+        "factur-x.xml",
+      );
+    });
+
+    test("emails credit notes with embedded XML", async () => {
+      const form = new FormData();
+      form.set(
+        "payload",
+        JSON.stringify({
+          ...payload(),
+          recipient: "buyer@example.com",
+          subject: "Credit note",
+          message: "Credit note",
+          attachmentName: "credit.pdf",
+        }),
+      );
+      const email = await fetch(
+        new Request(getRequest(server, "api/documents/send-email", { method: "POST" }), {
+          body: form,
+        }),
+      );
+      expect(email.status).toBe(201);
+      const attachments = vi.mocked(sendMail).mock.calls.at(-1)![3]!;
+      expect(Buffer.from(attachments[0].content!, "base64").toString("latin1")).toContain(
+        "factur-x.xml",
+      );
+    });
+
+    test("backs up credit notes with embedded XML", async () => {
+      let creditPdf: Buffer | undefined;
+      vi.mocked(uploadFile).mockImplementation(async (remotePath, localPath) => {
+        if (remotePath.endsWith(`/${document.id}`)) creditPdf = await readFile(localPath);
+      });
+      await backupRecentDocuments();
+      expect(creditPdf?.toString("latin1")).toContain("factur-x.xml");
+    });
+
+    test("does not back up credit notes without invoice references", async () => {
+      const { invoice_references } = await dataSource.manager.findOneByOrFail(CreditNoteDocument, {
+        id: document.id,
+      });
+      await dataSource.manager.update(CreditNoteDocument, document.id, {
+        invoice_references: [],
+      });
+      vi.mocked(uploadFile).mockClear();
+      try {
+        await expect(backupRecentDocuments()).rejects.toThrow("Invoice references");
+        expect(
+          vi.mocked(uploadFile).mock.calls.some(([remotePath]) => remotePath.includes("/meta/")),
+        ).toBe(false);
+      } finally {
+        await dataSource.manager.update(CreditNoteDocument, document.id, { invoice_references });
+      }
+    });
+  });
 
   test("does not advance the backup checkpoint for an invalid invoice", async () => {
     await dataSource.manager.update(
