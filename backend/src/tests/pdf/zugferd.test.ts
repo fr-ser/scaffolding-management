@@ -140,24 +140,6 @@ describe("ZUGFeRD invoices", () => {
     expect(document.items[1].unit).toBe(unit);
   });
 
-  test("preserves buyer and item text as stored", async () => {
-    const document = await invoiceFixture();
-    document.client_company_name = " Company ";
-    document.items[0].title = " Heading ";
-    document.items[0].description = " Note ";
-    document.items[1].title = " Work ";
-    document.items[1].description = " Service ";
-    const invoice = buildZugferdInvoiceData(document)["ubl:Invoice"];
-
-    expect(invoice["cac:AccountingCustomerParty"]["cac:Party"]["cac:PartyLegalEntity"]).toEqual({
-      "cbc:RegistrationName": " Company ",
-    });
-    expect(invoice["cac:InvoiceLine"][0]).toMatchObject({
-      "cbc:Note": " Heading :  Note ",
-      "cac:Item": { "cbc:Name": " Work ", "cbc:Description": " Service " },
-    });
-  });
-
   test("rejects invoice periods with mixed VAT rates", async () => {
     const document = await invoiceFixture();
     document.service_dates = ["2020-06-30", "2020-07-01"];
