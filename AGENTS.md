@@ -205,6 +205,12 @@ In tests, UI selector strings (e.g. `getByRole("button", { name: "Speichern" })`
   The `_at` suffix is reserved for them.
 - Calendar dates refer to German local time: use `getBusinessDate()` in the backend for "today" and `formatDateToIsoString` in the frontend (never `toISOString`, which converts to UTC and can shift the day).
 
+### Git Branches
+
+- Branch names must describe the change so a human understands them at a glance, e.g. `ci/deploy-workflow` or `fix/invoice-date-format`.
+- This applies especially to cloud and other automated sessions: do not use generated or random names (e.g. `claude/youthful-newton-9kfl2j`).
+  If a session assigns such a name, create a descriptive branch for the work instead.
+
 ### Markdown / Documentation
 
 - Use one sentence per line in prose paragraphs (applies to this file and any other markdown docs in this repo).
@@ -213,7 +219,8 @@ In tests, UI selector strings (e.g. `getByRole("button", { name: "Speichern" })`
 
 - Target: Remote, manually managed VPC via SSH.
 - Process managed by PM2 (`deployment/pm2.config.js`).
-- Build locally with `make build`, deploy with Makefile targets in `deployment/`.
+- Deployed via the manually started `deploy` GitHub Actions workflow (`.github/workflows/deploy.yml`), or locally with the `deploy-*` Makefile targets.
+  Both call the same root Makefile targets, which run the targets in `deployment/Makefile` on the server.
 - Frontend build is copied into `backend/dist/static/` and served as static files.
 
 **IMPORTANT: Never run deployment commands.**

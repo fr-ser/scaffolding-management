@@ -1,0 +1,152 @@
+name: deploy
+
+# Deployment to the production machine.
+# Mirrors the local `make deploy-build` / `make deploy-upgrade(-with-migrations)` / `make deploy-revert` flow.
+#
+# Started manually from the Actions tab, only from main.
+#
+# Required configuration in the GitHub environment "production":
+#   secrets.SSH_PRIVATE_KEY  private key of a deploy key authorized on the production machine
+#   secrets.SSH_KNOWN_HOSTS  known_hosts entry of the production machine
+#   secrets.SSH_ADDRESS      address of the production machine
+#   secrets.SSH_PORT         SSH port of the production machine
+#   secrets.SSH_USER         SSH user on the production machine
+#   secrets.ENV_PRODUCTION   full content of the root .env.production (frontend build configuration)
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: |
+          deploy = test, build, upload and activate (downtime);
+          deploy-with-migrations = like deploy, plus database backup and migrations (downtime);
+          upload = test, build and upload only;
+          upgrade = activate the uploaded version (downtime);
+          upgrade-with-migrations = like upgrade, plus database backup and migrations (downtime);
+          revert = roll back to the previous version (downtime)
+        type: choice
+        default: deploy
+        options:
+          - deploy
+          - deploy-with-migrations
+          - upload
+          - upgrade
+          - upgrade-with-migrations
+          - revert
+
+concurrency:
+  group: production-deployment
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check-branch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Only allow deployments from main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "Deployments are only allowed from main (got ${{ github.ref }})"
+          exit 1
+
+  unit-tests:
+    needs: check-branch
+    if: startsWith(inputs.action, 'deploy') || inputs.action == 'upload'
+    uses: ./.github/workflows/unit_tests.yml
+
+  e2e-tests:
+    needs: check-branch
+    if: startsWith(inputs.action, 'deploy') || inputs.action == 'upload'
+    uses: ./.github/workflows/e2e_tests.yml
+
+  deploy:
+    needs: [check-branch, unit-tests, e2e-tests]
+    # Tests are skipped for upgrade/revert; run unless something failed or was cancelled.
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    env:
+      ACTION: ${{ inputs.action }}
+      BUILD: ${{ startsWith(inputs.action, 'deploy') || inputs.action == 'upload' }}
+      UPGRADE: ${{ inputs.action == 'deploy' || inputs.action == 'upgrade' }}
+      MIGRATE: ${{ endsWith(inputs.action, '-with-migrations') }}
+      # Alias defined in ~/.ssh/config by the "Set up SSH" step; the Makefile connects through it.
+      # Secrets are only passed to the single step that needs them, never to install or build steps.
+      SSH_HOST: production
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        if: env.BUILD == 'true'
+        with:
+          node-version: 22.18.x
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Install dependencies
+        if: env.BUILD == 'true'
+        run: |
+          npm ci
+          (cd backend && npm ci)
+          (cd frontend && npm ci)
+
+      - name: Write frontend production environment
+        if: env.BUILD == 'true'
+        env:
+          ENV_PRODUCTION: ${{ secrets.ENV_PRODUCTION }}
+        run: |
+          test -n "$ENV_PRODUCTION" || (echo "secret ENV_PRODUCTION is not set" && exit 1)
+          printf '%s\n' "$ENV_PRODUCTION" > .env.production
+
+      - name: Build
+        if: env.BUILD == 'true'
+        run: make build-all
+
+      - name: Set up SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          SSH_ADDRESS: ${{ secrets.SSH_ADDRESS }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<CONFIG
+          Host $SSH_HOST
+            HostName $SSH_ADDRESS
+            Port $SSH_PORT
+            User $SSH_USER
+            IdentityFile ~/.ssh/id_deploy
+            IdentitiesOnly yes
+            BatchMode yes
+            StrictHostKeyChecking yes
+            # Silence the warning about a missing post-quantum key exchange on older servers.
+            # IgnoreUnknown keeps older OpenSSH clients from failing on the option.
+            IgnoreUnknown WarnWeakCrypto
+            WarnWeakCrypto no
+          CONFIG
+          chmod 600 ~/.ssh/id_deploy ~/.ssh/config ~/.ssh/known_hosts
+
+      - name: Upload
+        if: env.BUILD == 'true'
+        run: make deploy-upload
+
+      - name: Upgrade
+        if: env.UPGRADE == 'true'
+        run: make deploy-upgrade
+
+      - name: Upgrade with migrations
+        if: env.MIGRATE == 'true'
+        run: make deploy-upgrade-with-migrations
+
+      - name: Revert
+        if: env.ACTION == 'revert'
+        run: make deploy-revert

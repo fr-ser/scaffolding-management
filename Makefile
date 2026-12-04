@@ -1,6 +1,12 @@
 # Top-level Makefile
 .PHONY: *
 
+# Connection to the deployment machine, built from the SSH_USER, SSH_ADDRESS and SSH_PORT env vars.
+# CI instead sets SSH_HOST to an alias from ~/.ssh/config, so no connection details end up in env vars or logs.
+SSH_HOST ?= $(SSH_USER)@$(SSH_ADDRESS)
+SSH_CMD = ssh$(if $(SSH_PORT), -p $(SSH_PORT))
+SCP_CMD = scp -q$(if $(SSH_PORT), -P $(SSH_PORT))
+
 help: ## Show help
 	@echo "Available commands:"
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -49,21 +55,15 @@ test-e2e-dev: ## run playwright UI tests against the running development instanc
 
 
 deploy-ssh: ## connect to deploy target via ssh
-	ssh -p $${SSH_PORT} $${SSH_USER}@$${SSH_ADDRESS}
+	$(SSH_CMD) $(SSH_HOST)
 
 deploy-database-to-local: ## copy the production database to the local machine
-	scp -q -P $${SSH_PORT} $${SSH_USER}@$${SSH_ADDRESS}:~/apps/scaffolding/production.db ./production.db
+	$(SCP_CMD) $(SSH_HOST):~/apps/scaffolding/production.db ./production.db
 
 deploy-database-to-remote: ## copy the local database to the deployment machine
-	scp -q -P $${SSH_PORT} ./production.db $${SSH_USER}@$${SSH_ADDRESS}:~/apps/scaffolding/production.copy.db
+	$(SCP_CMD) ./production.db $(SSH_HOST):~/apps/scaffolding/production.copy.db
 
-# Internal deployment steps
-deploy-build-no-test: build-all
-	@test -f .env.production || (echo "Production env for the frontend not found!" && exit 1)
-	ssh -p $${SSH_PORT} $${SSH_USER}@$${SSH_ADDRESS} 'rm -rf ~/apps/next-scaffolding && mkdir -p ~/apps/next-scaffolding'
-	scp -q -P $${SSH_PORT} -r ./backend/dist $${SSH_USER}@$${SSH_ADDRESS}:~/apps/next-scaffolding
-	scp -q -P $${SSH_PORT} ./backend/package*.json $${SSH_USER}@$${SSH_ADDRESS}:~/apps/next-scaffolding
-	scp -q -P $${SSH_PORT} -r ./deployment $${SSH_USER}@$${SSH_ADDRESS}:~/apps
+deploy-build: test-all deploy-build-no-test ## Build, test, and upload to production machine
 	@echo ""
 	@echo "To replace the old version run"
 	@echo ""
@@ -73,27 +73,40 @@ deploy-build-no-test: build-all
 	@echo ""
 	@echo "make deploy-upgrade-with-migrations"
 
-deploy-build: test-all deploy-build-no-test ## Build, test, and upload to production machine
+deploy-build-no-test:
+	@# Vite bakes the VITE_* values of .env.production into the frontend bundle at build time.
+	@test -f .env.production || (echo "Production env for the frontend not found!" && exit 1)
+	$(MAKE) build-all
+	$(MAKE) deploy-upload
+
+deploy-upload: ## upload an existing production build (see build-all) to the production machine
+	$(SSH_CMD) $(SSH_HOST) 'rm -rf ~/apps/next-scaffolding && mkdir -p ~/apps/next-scaffolding'
+	$(SCP_CMD) -r ./backend/dist $(SSH_HOST):~/apps/next-scaffolding
+	$(SCP_CMD) ./backend/package*.json $(SSH_HOST):~/apps/next-scaffolding
+	$(SCP_CMD) -r ./deployment $(SSH_HOST):~/apps
 
 deploy-upgrade: ## update the application on the deployment target - causes downtime
-	ssh -p $${SSH_PORT} $${SSH_USER}@$${SSH_ADDRESS} 'cd ~/apps/deployment && make update'
+	$(SSH_CMD) $(SSH_HOST) 'cd ~/apps/deployment && make update'
 
 deploy-upgrade-with-migrations: ## update the application and run database migrations on the deployment target - causes downtime
-	ssh -p $${SSH_PORT} $${SSH_USER}@$${SSH_ADDRESS} 'cd ~/apps/deployment && make update-with-migrations'
+	$(SSH_CMD) $(SSH_HOST) 'cd ~/apps/deployment && make update-with-migrations'
+
+deploy-revert: ## roll back to the previous version on the deployment target - causes downtime
+	$(SSH_CMD) $(SSH_HOST) 'cd ~/apps/deployment && make revert'
 
 uat-deploy: uat-build-no-test ## Build and upload to UAT machine
-	ssh -p $${SSH_PORT} $${SSH_USER}@$${SSH_ADDRESS} 'mkdir -p ~/apps/uat-scaffolding'
-	scp -q -P $${SSH_PORT} -r ./backend/dist $${SSH_USER}@$${SSH_ADDRESS}:~/apps/uat-scaffolding
-	scp -q -P $${SSH_PORT} ./backend/package*.json $${SSH_USER}@$${SSH_ADDRESS}:~/apps/uat-scaffolding
-	scp -q -P $${SSH_PORT} -r ./deployment $${SSH_USER}@$${SSH_ADDRESS}:~/apps
-	ssh -p $${SSH_PORT} $${SSH_USER}@$${SSH_ADDRESS} 'cd ~/apps/deployment && make update-uat'
+	$(SSH_CMD) $(SSH_HOST) 'mkdir -p ~/apps/uat-scaffolding'
+	$(SCP_CMD) -r ./backend/dist $(SSH_HOST):~/apps/uat-scaffolding
+	$(SCP_CMD) ./backend/package*.json $(SSH_HOST):~/apps/uat-scaffolding
+	$(SCP_CMD) -r ./deployment $(SSH_HOST):~/apps
+	$(SSH_CMD) $(SSH_HOST) 'cd ~/apps/deployment && make update-uat'
 
 uat-build-no-test:
 	$(MAKE) build-all BUILD_ARGS="--mode development"
 	@test -f .env.development || (echo "Development env for the UAT not found!" && exit 1)
 
 uat-start: ## Start UAT on the server
-	ssh -p $${SSH_PORT} $${SSH_USER}@$${SSH_ADDRESS} 'cd ~/apps/deployment && make start-uat'
+	$(SSH_CMD) $(SSH_HOST) 'cd ~/apps/deployment && make start-uat'
 
 uat-stop: ## Stop UAT on the server
-	ssh -p $${SSH_PORT} $${SSH_USER}@$${SSH_ADDRESS} 'cd ~/apps/deployment && make stop-uat'
+	$(SSH_CMD) $(SSH_HOST) 'cd ~/apps/deployment && make stop-uat'
