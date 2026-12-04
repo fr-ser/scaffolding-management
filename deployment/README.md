@@ -4,12 +4,80 @@
 
 When the environment files need to be updated it has to be done in two places:
 
-- `.env.production` - local
-  - This needs to be done inside the repository before building the frontend
+- `.env.production` - build time
   - The variables are interpolated into the frontend code itself
+  - Local deployments need it in the repository root before building
+  - CI deployments write it from the `ENV_PRODUCTION` secret of the `production` GitHub environment (paste the full file content there)
 
 - `.env` - remote
   - This needs to be done on the remote before restarting the backend
+  - Each upgrade carries it over from the previous install
+
+## Release via CI
+
+The `deploy` workflow (`.github/workflows/deploy.yml`) is started manually from the GitHub Actions tab and only runs on `main`.
+Choose one of these actions:
+
+- `deploy` - run all tests, build, upload, and activate the new version (causes brief downtime)
+- `deploy-with-migrations` - like `deploy`, but backs up the database and runs migrations (see below)
+- `upload` - run all tests, build, and upload without activating
+- `upgrade` - activate the previously uploaded version (causes brief downtime)
+- `upgrade-with-migrations` - like `upgrade`, but backs up the database and runs migrations
+- `revert` - roll back to the previous version (causes brief downtime)
+
+Restrict the `production` environment's deployment branches to `main`, so its secrets are only available to runs from `main`.
+
+It needs these secrets in the `production` GitHub environment:
+
+| Secret            | Content                                                   |
+| ----------------- | --------------------------------------------------------- |
+| `SSH_PRIVATE_KEY` | Private key of a dedicated deploy key (see below)         |
+| `SSH_KNOWN_HOSTS` | `known_hosts` entry of the production machine (see below) |
+| `SSH_ADDRESS`     | Address of the production machine                         |
+| `SSH_PORT`        | SSH port of the production machine                        |
+| `SSH_USER`        | SSH user on the production machine                        |
+| `ENV_PRODUCTION`  | Full content of the root `.env.production`                |
+
+Each secret is only passed to the single step that needs it, so dependency install scripts and the build never see the SSH details.
+The connection details are written to `~/.ssh/config` as the host alias `production`, and the Makefile connects via `SSH_HOST=production`, so they never appear in env vars or command logs.
+The `VITE_*` values still end up in the frontend bundle, which every browser that opens the app downloads.
+
+To set everything up, run these commands from the repository root with `SSH_ADDRESS`, `SSH_PORT`, and `SSH_USER` set and the [GitHub CLI](https://cli.github.com/) logged in:
+
+```bash
+# Create a dedicated deploy key
+ssh-keygen -t ed25519 -C github-deploy -f github-deploy -N ''
+
+# Authorize it on the production machine (without port forwarding or a terminal)
+ssh -p "$SSH_PORT" "$SSH_USER@$SSH_ADDRESS" \
+  "echo 'no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty $(cat github-deploy.pub)' >> ~/.ssh/authorized_keys"
+
+# Store the secrets in the production environment
+gh secret set SSH_PRIVATE_KEY --env production < github-deploy
+ssh-keygen -F "[$SSH_ADDRESS]:$SSH_PORT" | grep -v '^#' | gh secret set SSH_KNOWN_HOSTS --env production
+gh secret set SSH_ADDRESS --env production --body "$SSH_ADDRESS"
+gh secret set SSH_PORT --env production --body "$SSH_PORT"
+gh secret set SSH_USER --env production --body "$SSH_USER"
+gh secret set ENV_PRODUCTION --env production < .env.production
+
+# The private key now only lives in GitHub
+rm github-deploy github-deploy.pub
+```
+
+`SSH_KNOWN_HOSTS` is taken from your own `known_hosts`, so connect to the production machine once before running this.
+If the server uses port 22, look it up with `ssh-keygen -F "$SSH_ADDRESS"` instead.
+To revoke the deploy key, remove its line from `~/.ssh/authorized_keys` on the production machine.
+
+## Release from a local machine
+
+To build, test, and upload a new version to the server:
+
+```bash
+make deploy-build
+```
+
+To activate the uploaded version on the server (causes brief downtime), run `make deploy-upgrade`, or `make deploy-upgrade-with-migrations` for releases with migrations.
+To roll back to the previous version, run `make deploy-revert`.
 
 ## Database Migrations
 

@@ -213,7 +213,8 @@ In tests, UI selector strings (e.g. `getByRole("button", { name: "Speichern" })`
 
 - Target: Remote, manually managed VPC via SSH.
 - Process managed by PM2 (`deployment/pm2.config.js`).
-- Build locally with `make build`, deploy with Makefile targets in `deployment/`.
+- Deployed via the manually started `deploy` GitHub Actions workflow (`.github/workflows/deploy.yml`), or locally with the `deploy-*` Makefile targets.
+  Both call the same root Makefile targets, which run the targets in `deployment/Makefile` on the server.
 - Frontend build is copied into `backend/dist/static/` and served as static files.
 
 **IMPORTANT: Never run deployment commands.**

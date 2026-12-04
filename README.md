@@ -51,13 +51,14 @@ The following hints can help running e2e tests:
 
 ## Deployment
 
-The application is manually deployed via the `make deploy-build` command.
-In order to do this SSH access to the target environment is required.
+The application is deployed either via the manually started `deploy` GitHub Actions workflow or locally via the `make deploy-build` command.
+See [`deployment/README.md`](./deployment/README.md) for details.
 
-These environment variables should be set:
+Local deployments require SSH access to the target environment and these environment variables:
 
-- PI_SSH_PORT
-- PI_SSH_ADDRESS
+- SSH_USER
+- SSH_ADDRESS
+- SSH_PORT
 
 ### UAT Environment
 
