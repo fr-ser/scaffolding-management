@@ -3,14 +3,21 @@
  * Units used to be free text, so older records can still hold other values.
  */
 export const ITEM_UNITS = [
+  // "laufender Meter": metre of length, e.g. along a facade
   "lfm",
   "m²",
   "m³",
+  // "Steigmeter": metre of height, e.g. of a stair tower
   "stgm",
+  // "Stück": piece
   "Stk",
+  // "Stunde": hour
   "Std",
+  // "Kalenderwoche": calendar week of rental
   "KW",
+  // lump sum
   "pauschal",
+  // "/Wo" ("pro Woche"): the base unit per week of rental
   "lfm/Wo",
   "m²/Wo",
   "Stk/Wo",
