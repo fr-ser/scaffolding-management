@@ -135,6 +135,12 @@ jobs:
           CONFIG
           chmod 600 ~/.ssh/id_deploy ~/.ssh/config ~/.ssh/known_hosts
 
+          if [ "$SSH_PORT" = 22 ]; then known_host="$SSH_ADDRESS"; else known_host="[$SSH_ADDRESS]:$SSH_PORT"; fi
+          if ! ssh-keygen -F "$known_host" -f ~/.ssh/known_hosts > /dev/null; then
+            echo "::error::secret SSH_KNOWN_HOSTS has no entry for SSH_ADDRESS and SSH_PORT (see deployment/README.md)"
+            exit 1
+          fi
+
       - name: Upload
         if: env.BUILD == 'true'
         run: make deploy-upload
