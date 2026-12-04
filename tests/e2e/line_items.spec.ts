@@ -48,8 +48,12 @@ test("add line items from inventory, manually, and as a heading", async ({ page 
   await item2DescSection.locator("textarea").fill("Custom scaffolding item description");
   const item2AmountSection = page.locator('[data-name="amount"]').nth(1);
   await item2AmountSection.locator("input").nth(0).pressSequentially("5");
-  await item2AmountSection.locator("input").nth(1).fill("pcs");
-  await item2AmountSection.locator("input").nth(2).pressSequentially("25");
+  // the unit can only be picked from the fixed list, searching narrows it down
+  await item2AmountSection.getByTestId("unit-select").click();
+  await page.getByRole("searchbox").fill("stk");
+  await expect(page.getByRole("option")).toHaveCount(2);
+  await page.getByRole("option", { name: "Stk", exact: true }).click();
+  await item2AmountSection.locator("#price").pressSequentially("25");
 
   // Add line item 3: heading/note (no amount fields)
   await page.getByRole("button", { name: "Hinweis" }).click();

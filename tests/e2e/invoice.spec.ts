@@ -36,8 +36,9 @@ test("create, issue document for, and delete an invoice", async ({ page }) => {
   await page.getByLabel("Bezeichnung").fill("Scaffolding work description");
   const amountSection = page.locator('[data-name="amount"]');
   await amountSection.locator("input").nth(0).pressSequentially("10");
-  await amountSection.locator("input").nth(1).fill("m2");
-  await amountSection.locator("input").nth(2).pressSequentially("50");
+  await amountSection.getByTestId("unit-select").click();
+  await page.getByRole("option", { name: "m²", exact: true }).click();
+  await amountSection.locator("#price").pressSequentially("50");
 
   // Add a service date (required by invoice validation) — use the calendar UI
   // because PrimeVue DatePicker does not update its v-model via fill()

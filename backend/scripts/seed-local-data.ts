@@ -22,6 +22,7 @@ import {
   OverdueNoticePaymentStatus,
   PaymentStatus,
 } from "@/global/types/appTypes";
+import { ITEM_UNITS } from "@/global/units";
 
 async function insertData(dataSource: DataSource) {
   await dataSource
@@ -63,7 +64,7 @@ async function insertData(dataSource: DataSource) {
           title: `Title ${index + 1}`,
           description: `Description ${index + 1}`,
           price: isEven ? 101 + index : undefined,
-          unit: isEven ? `Unit ${index + 1}` : undefined,
+          unit: isEven ? ITEM_UNITS[index % ITEM_UNITS.length] : undefined,
         };
       }),
     )
@@ -126,7 +127,7 @@ async function insertData(dataSource: DataSource) {
           kind: isEven ? ArticleKind.item : ArticleKind.heading,
           title: `Title ${index + 1}`,
           description: `Description ${index + 1}`,
-          unit: isEven ? `Unit ${index + 1}` : undefined,
+          unit: isEven ? ITEM_UNITS[index % ITEM_UNITS.length] : undefined,
           price: isEven ? 101 + index : undefined,
           amount: isEven ? index + 1 : undefined,
         };
@@ -204,7 +205,7 @@ async function insertData(dataSource: DataSource) {
           kind: isEven ? ArticleKind.item : ArticleKind.heading,
           title: `Title ${index + 1}`,
           description: `Description ${index + 1}`,
-          unit: isEven ? `Unit ${index + 1}` : undefined,
+          unit: isEven ? ITEM_UNITS[index % ITEM_UNITS.length] : undefined,
           price: isEven ? 101 + index : undefined,
           amount: isEven ? index + 1 : undefined,
         };
@@ -247,7 +248,7 @@ async function insertData(dataSource: DataSource) {
           kind: isEven ? ArticleKind.item : ArticleKind.heading,
           title: `Title ${index + 1}`,
           description: `Description ${index + 1}`,
-          unit: isEven ? `Unit ${index + 1}` : undefined,
+          unit: isEven ? ITEM_UNITS[index % ITEM_UNITS.length] : undefined,
           price: isEven ? 101 + index : undefined,
           amount: isEven ? index + 1 : undefined,
         };
@@ -259,7 +260,7 @@ async function insertData(dataSource: DataSource) {
                 ...item,
                 kind: ArticleKind.item,
                 title: `Service ${index + 1}`,
-                unit: `Unit ${index + 1}`,
+                unit: ITEM_UNITS[index % ITEM_UNITS.length],
                 price: 101 + index,
                 amount: index + 1,
               },
@@ -311,7 +312,7 @@ async function insertData(dataSource: DataSource) {
           kind: isEven ? ArticleKind.item : ArticleKind.heading,
           title: `Title ${index + 1}`,
           description: `Description ${index + 1}`,
-          unit: isEven ? `Unit ${index + 1}` : undefined,
+          unit: isEven ? ITEM_UNITS[index % ITEM_UNITS.length] : undefined,
           price: isEven ? 101 + index : undefined,
           amount: isEven ? index + 1 : undefined,
         };
@@ -323,7 +324,7 @@ async function insertData(dataSource: DataSource) {
                 ...item,
                 kind: ArticleKind.item,
                 title: `Service ${index + 1}`,
-                unit: `Unit ${index + 1}`,
+                unit: ITEM_UNITS[index % ITEM_UNITS.length],
                 price: 101 + index,
                 amount: index + 1,
               },
@@ -410,7 +411,7 @@ async function insertData(dataSource: DataSource) {
     kind: ArticleKind.item,
     title: "Grouping Example Offer Item",
     description: "Additional item for the grouped tab navigation example",
-    unit: "Unit",
+    unit: "Stk",
     price: 125,
     amount: 2,
   });
@@ -429,7 +430,7 @@ async function insertData(dataSource: DataSource) {
     kind: ArticleKind.item,
     title: "Grouping Example Invoice Item",
     description: "Additional item for the grouped tab navigation example",
-    unit: "Unit",
+    unit: "Stk",
     price: 150,
     amount: 3,
   });
@@ -448,7 +449,7 @@ async function insertData(dataSource: DataSource) {
       kind: ArticleKind.item,
       title: `Grouping Example Credit Note Item ${index}`,
       description: "Additional item for the grouped tab navigation example",
-      unit: "Unit",
+      unit: "Stk",
       price: -25 * index,
       amount: index,
     });
