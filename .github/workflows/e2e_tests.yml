@@ -19,9 +19,32 @@ jobs:
         with:
           node-version: 22.18.x
           cache: npm
-      - run: make install-all
-      - name: Install Playwright Browsers
+          # The e2e run installs all three packages, so all lockfiles must be part of the cache key.
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Install dependencies
+        run: |
+          npm ci
+          (cd backend && npm ci)
+          (cd frontend && npm ci)
+      - name: Get Playwright version
+        id: playwright-version
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}-chromium
+      - name: Install Playwright browsers
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
+      # System packages are not part of the cache and must be installed on every run.
+      - name: Install Playwright system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
       - name: Run Playwright tests
         run: npm run test:e2e
       - uses: actions/upload-artifact@v7
