@@ -39,8 +39,9 @@ test("issue an invoice for a reverse-charge client", async ({ page }) => {
   await description.locator("textarea").fill("Scaffolding work");
   const amount = page.locator('[data-name="amount"]');
   await amount.locator("input").nth(0).pressSequentially("10");
-  await amount.locator("input").nth(1).fill("m2");
-  await amount.locator("input").nth(2).pressSequentially("50");
+  await amount.getByTestId("unit-select").click();
+  await page.getByRole("option", { name: "m²", exact: true }).click();
+  await amount.locator("#price").pressSequentially("50");
   await expect(page.getByText("USt: -")).toBeVisible();
   await expect(page.getByText("Brutto: -", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Leistungsdatum" }).click();

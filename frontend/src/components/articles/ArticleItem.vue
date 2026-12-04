@@ -9,6 +9,7 @@ import Textarea from "primevue/textarea";
 import { ref } from "vue";
 
 import { createArticle, deleteArticle, updateArticle } from "@/backendClient";
+import UnitSelect from "@/components/common/UnitSelect.vue";
 import { useArticleValidation } from "@/composables/useArticleLogic";
 import useConfirmations from "@/composables/useConfirmations";
 import useNotifications from "@/composables/useNotifications";
@@ -92,7 +93,7 @@ async function onClickDelete() {
             <label for="article-kind">Art</label>
           </FloatLabel>
           <FloatLabel>
-            <InputText class="w-full" id="unit" v-model="editableArticle.unit" />
+            <UnitSelect inputId="unit" v-model="editableArticle.unit" />
             <label for="unit">Einheit</label>
           </FloatLabel>
           <FloatLabel class="grow">
