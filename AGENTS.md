@@ -205,6 +205,12 @@ In tests, UI selector strings (e.g. `getByRole("button", { name: "Speichern" })`
   The `_at` suffix is reserved for them.
 - Calendar dates refer to German local time: use `getBusinessDate()` in the backend for "today" and `formatDateToIsoString` in the frontend (never `toISOString`, which converts to UTC and can shift the day).
 
+### Git Branches
+
+- Branch names must describe the change so a human understands them at a glance, e.g. `ci/deploy-workflow` or `fix/invoice-date-format`.
+- This applies especially to cloud and other automated sessions: do not use generated or random names (e.g. `claude/youthful-newton-9kfl2j`).
+  If a session assigns such a name, create a descriptive branch for the work instead.
+
 ### Markdown / Documentation
 
 - Use one sentence per line in prose paragraphs (applies to this file and any other markdown docs in this repo).
