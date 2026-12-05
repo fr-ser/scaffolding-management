@@ -9,7 +9,6 @@ import {
   HTTPS_KEY_PATH,
   HTTPS_PORT,
   HTTP_PORT,
-  REQUIRE_IMAGES,
   STATIC_FILE_ROOT,
   USE_HTTPS,
 } from "@/config";
@@ -20,9 +19,7 @@ import { getApp } from "@/main";
 
 async function main() {
   log("Starting application");
-  if (REQUIRE_IMAGES) {
-    assertRequiredImages(STATIC_FILE_ROOT);
-  }
+  assertRequiredImages(STATIC_FILE_ROOT);
 
   const app = getApp({ requestLogging: true });
 

@@ -19,7 +19,7 @@ The PNGs in `frontend/public/` (`logo_pdf.png` for the PDF header, `favicon.png`
 Production builds leave them out (test and development builds keep them); the real images only exist on the server in `~/apps/scaffolding/dist/static/`.
 
 - Each upgrade copies every `*.png` from the live install into the new one; it stops before any downtime if there are none
-- With `REQUIRE_IMAGES=true` in the production `.env` the backend refuses to start if one of the images is missing
+- The backend refuses to start if one of the images is missing from `STATIC_FILE_ROOT`
 - To change a production image, replace the file in `~/apps/scaffolding/dist/static/` (no deployment needed, PDFs read it at render time)
 - On a fresh install, copy the real PNGs there by hand
 - UAT runs a development build and keeps the placeholders

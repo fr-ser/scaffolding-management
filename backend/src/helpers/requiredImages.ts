@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-// Production builds leave out the placeholder images, so the server has to provide them.
+// Development and test builds ship placeholders; production builds leave them out and the server provides the real ones.
 // See `deployment/README.md`, "Images".
 const REQUIRED_IMAGES = ["favicon.png", "logo_pdf.png"];
 

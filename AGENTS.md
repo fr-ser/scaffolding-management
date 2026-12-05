@@ -138,7 +138,7 @@ Key variables:
 
 - `HTTP_PORT` (default 3001), `USE_HTTPS`, HTTPS cert paths
 - `DB_PATH` — SQLite file path
-- `STATIC_FILE_ROOT` — served frontend build and PDF logo; `REQUIRE_IMAGES=true` (production) makes startup fail without the images
+- `STATIC_FILE_ROOT` — served frontend build and PDF logo; startup fails if its images are missing
 - `USER_*_NAME` / `USER_*_PASSWORD` — credentials for 4 roles
 - `DROPBOX_*` — Dropbox backup credentials
 - `APP_MAIL_*` — SMTP email config
@@ -192,7 +192,7 @@ In tests, UI selector strings (e.g. `getByRole("button", { name: "Speichern" })`
 See `deployment/README.md`.
 The app runs under PM2 on a manually managed server and is deployed via the manually started `deploy` GitHub Actions workflow or the root `deploy-*` Makefile targets.
 Both paths use the same root Makefile targets, which run the targets in `deployment/Makefile` on the server, so change deployment steps there.
-The PNGs in `frontend/public/` are placeholders: production builds leave them out and the backend refuses to start in production without them.
+The PNGs in `frontend/public/` are placeholders: production builds leave them out and the backend refuses to start without them.
 
 **IMPORTANT: Never run deployment commands.**
 Do not run the `deploy-*` or `uat-*` Makefile targets, the targets in `deployment/Makefile`, `scp` transfers, or SSH commands targeting the server.
