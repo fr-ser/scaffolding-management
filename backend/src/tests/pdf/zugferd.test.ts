@@ -143,18 +143,14 @@ describe("ZUGFeRD invoices", () => {
     ["Stck", "H87"],
     ["psch", "LS"],
     ["m²Wo", "MTK"],
+    // any other unit
+    ["p", "C62"],
   ])("uses the unit code of unit %s", async (unit, unitCode) => {
     const document = await invoiceFixture();
     document.items[1].unit = unit;
     const invoice = buildZugferdInvoiceData(document)["ubl:Invoice"];
     expect(invoice["cac:InvoiceLine"][0]["cbc:InvoicedQuantity@unitCode"]).toBe(unitCode);
     expect(document.items[1].unit).toBe(unit);
-  });
-
-  test("rejects unknown units", async () => {
-    const document = await invoiceFixture();
-    document.items[1].unit = "unknown";
-    expect(() => buildZugferdInvoiceData(document)).toThrow("Unit of item 1 is unknown.");
   });
 
   test("rejects invoice periods with mixed VAT rates", async () => {

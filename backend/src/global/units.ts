@@ -60,8 +60,9 @@ export const LEGACY_ITEM_UNITS = new Map<string, ItemUnit>([
 
 /**
  * The e-invoice unit code of a standard or legacy unit.
+ * Any other unit falls back to "C62" ("one"), the generic code for a counted unit.
  */
 export function getItemUnitCode(unit: string) {
   const standardUnit = isItemUnit(unit) ? unit : LEGACY_ITEM_UNITS.get(unit);
-  return standardUnit && ITEM_UNIT_CODES[standardUnit];
+  return standardUnit ? ITEM_UNIT_CODES[standardUnit] : "C62";
 }

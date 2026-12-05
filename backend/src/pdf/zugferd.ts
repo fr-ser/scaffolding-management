@@ -105,7 +105,6 @@ export function buildZugferdInvoiceData(
   const lines: Invoice["ubl:Invoice"]["cac:InvoiceLine"][number][] = billableItems.map(
     (item, index) => {
       const unitCode = getItemUnitCode(requiredText(item.unit, `Unit of item ${index + 1}`));
-      if (!unitCode) throw new InvoiceValidationError(`Unit of item ${index + 1} is unknown.`);
       if (
         item.price == null ||
         item.amount == null ||
