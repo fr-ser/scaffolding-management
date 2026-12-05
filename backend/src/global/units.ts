@@ -45,30 +45,8 @@ export function isItemUnit(value: string): value is ItemUnit {
 }
 
 /**
- * Free-text units found in issued documents, which stay unchanged, mapped to the standard unit.
- */
-export const LEGACY_ITEM_UNITS = new Map<string, ItemUnit>([
-  ["Stck", "Stk"],
-  ["St", "Stk"],
-  ["kw", "KW"],
-  ["Pauschal", "pauschal"],
-  ["psch", "pauschal"],
-  ["Puschal", "pauschal"],
-  ["Pausschal", "pauschal"],
-  ["Paushal", "pauschal"],
-  ["Pauchal", "pauschal"],
-  ["mWo", "m/Wo"],
-  ["lfmWo", "lfm/Wo"],
-  ["lfm/w", "lfm/Wo"],
-  ["m²Wo", "m²/Wo"],
-  ["Stck/W", "Stk/Wo"],
-  ["StWo", "Stk/Wo"],
-]);
-
-/**
- * The e-invoice unit code of a standard or legacy unit, or the generic code for any other unit.
+ * The e-invoice unit code of a unit. Units from before the fixed list use the generic code.
  */
 export function getItemUnitCode(unit: string) {
-  const standardUnit = isItemUnit(unit) ? unit : LEGACY_ITEM_UNITS.get(unit);
-  return standardUnit ? ITEM_UNIT_CODES[standardUnit] : GENERIC_UNIT_CODE;
+  return isItemUnit(unit) ? ITEM_UNIT_CODES[unit] : GENERIC_UNIT_CODE;
 }

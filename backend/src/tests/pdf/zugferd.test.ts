@@ -140,12 +140,8 @@ describe("ZUGFeRD invoices", () => {
     ["pauschal", "LS"],
     ["Seiten", "C62"],
     ["m²/Wo", "C62"],
-    // legacy units of issued documents
-    ["Stck", "H87"],
-    ["psch", "LS"],
-    ["m²Wo", "C62"],
-    ["mWo", "C62"],
-    // any other unit
+    // units from before the fixed list
+    ["Stck", "C62"],
     ["p", "C62"],
   ])("uses the unit code of unit %s", async (unit, unitCode) => {
     const document = await invoiceFixture();
