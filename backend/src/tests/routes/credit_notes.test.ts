@@ -171,7 +171,7 @@ describe("credit note routes", () => {
         kind: ArticleKind.item,
         title: "Work",
         description: "Work description",
-        unit: "m2",
+        unit: "m²",
         price: 10,
         amount: 2,
       });
@@ -184,7 +184,7 @@ describe("credit note routes", () => {
         kind: ArticleKind.item,
         title: "Work",
         description: "Work description",
-        unit: "m2",
+        unit: "m²",
         price: -10,
         amount: 2,
       });

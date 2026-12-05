@@ -12,6 +12,7 @@ import { ApiError } from "@/helpers/apiErrors";
 import { getBusinessDate } from "@/helpers/dates";
 import { findFirstUnusedNumber } from "@/helpers/findFirstUnusedNumber";
 import { validateDateFields } from "@/helpers/validateDates";
+import { validateItemUnits } from "@/helpers/validateItems";
 
 export const offersRouter = express.Router();
 
@@ -42,6 +43,7 @@ offersRouter.post(
       { offer_date: "Offer date", offer_valid_until: "Offer validity date" },
       true,
     );
+    validateItemUnits(payload.items);
     const offer = dataSource.manager.create(Offer, { ...payload });
 
     try {
@@ -90,6 +92,7 @@ offersRouter.patch(
       { offer_date: "Offer date", offer_valid_until: "Offer validity date" },
       false,
     );
+    validateItemUnits(payload.items);
     const payloadWithoutItems = { ...payload, items: undefined, id: offerId };
 
     try {

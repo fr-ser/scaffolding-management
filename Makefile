@@ -28,6 +28,13 @@ build-all: ## build backend and frontend for production
 	cd frontend && npm run build -- $(BUILD_ARGS)
 	rm -rf backend/dist/static
 	cp -r frontend/dist backend/dist/static
+	@# Record what was built, so the deployed version can be compared with the repository (make deploy-version).
+	@{ \
+		echo "commit=$$(git rev-parse HEAD)"; \
+		echo "branch=$$(git rev-parse --abbrev-ref HEAD)"; \
+		echo "uncommitted_changes=$$(if [ -z "$$(git status --porcelain)" ]; then echo no; else echo yes; fi)"; \
+		echo "built_at=$$(date -u +%Y-%m-%dT%H:%M:%SZ)"; \
+	} > backend/dist/build-info.txt
 
 lint-all: ## run linting across root, backend, and frontend
 	npm run lint
@@ -84,6 +91,14 @@ deploy-upload: ## upload an existing production build (see build-all) to the pro
 	$(SCP_CMD) -r ./backend/dist $(SSH_HOST):~/apps/next-scaffolding
 	$(SCP_CMD) ./backend/package*.json $(SSH_HOST):~/apps/next-scaffolding
 	$(SCP_CMD) -r ./deployment $(SSH_HOST):~/apps
+
+deploy-version: ## show the deployed version and the commits on main that are not deployed yet
+	@info=$$($(SSH_CMD) $(SSH_HOST) 'cat ~/apps/scaffolding/dist/build-info.txt') && \
+		echo "$$info" && \
+		git fetch -q origin main && \
+		echo "" && \
+		echo "Commits on main that are not deployed:" && \
+		git log --oneline "$$(echo "$$info" | sed -n 's/^commit=//p')..origin/main"
 
 deploy-upgrade: ## update the application on the deployment target - causes downtime
 	$(SSH_CMD) $(SSH_HOST) 'cd ~/apps/deployment && make update'

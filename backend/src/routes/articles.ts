@@ -11,6 +11,7 @@ import {
   UserPermissions,
 } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
+import { validateItemUnit } from "@/helpers/validateItems";
 
 export const articlesRouter = express.Router();
 
@@ -50,6 +51,13 @@ articlesRouter.patch(
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
 
+    const storedArticle = await dataSource.manager.findOneBy(Article, { id });
+    if (storedArticle == null) {
+      next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
+      return;
+    }
+    validateItemUnit({ ...storedArticle, ...req.body }, "Article");
+
     let article: Article | null;
     try {
       await dataSource.manager.update(Article, id, req.body);
@@ -69,6 +77,7 @@ articlesRouter.post(
   [checkPermissionMiddleware(UserPermissions.ARTICLES_EDIT)],
   async (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const dataSource = getAppDataSource();
+    validateItemUnit(req.body, "Article");
     try {
       const maxId =
         (

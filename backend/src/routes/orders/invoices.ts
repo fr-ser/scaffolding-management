@@ -12,6 +12,7 @@ import { ApiError, isSQLiteConstraintErrorOnColumn } from "@/helpers/apiErrors";
 import { getBusinessDate } from "@/helpers/dates";
 import { findFirstUnusedNumber } from "@/helpers/findFirstUnusedNumber";
 import { validateDate, validateDateFields } from "@/helpers/validateDates";
+import { validateItemUnits } from "@/helpers/validateItems";
 import { buildZugferdInvoiceData, validateZugferdInvoiceData } from "@/pdf/zugferd";
 
 export const invoicesRouter = express.Router();
@@ -52,6 +53,7 @@ invoicesRouter.post(
     const payload = req.body as InvoiceCreate;
 
     validateInvoiceDates(payload, true);
+    validateItemUnits(payload.items);
     const invoice = dataSource.manager.create(Invoice, { ...payload });
 
     try {
@@ -119,6 +121,7 @@ invoicesRouter.patch(
     const dataSource = getAppDataSource();
 
     validateInvoiceDates(payload, false);
+    validateItemUnits(payload.items);
     const invoiceWithoutItems = { ...payload, items: undefined, id: invoiceId };
 
     try {

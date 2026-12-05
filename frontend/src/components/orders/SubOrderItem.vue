@@ -9,6 +9,7 @@ import Textarea from "primevue/textarea";
 import { computed, ref, watch } from "vue";
 
 import { getArticles } from "@/backendClient";
+import UnitSelect from "@/components/common/UnitSelect.vue";
 import { formatNumber, getVatRate } from "@/global/helpers";
 import { getInvoiceLineNet, getInvoiceTotals } from "@/global/invoiceCalculations";
 import { ArticleKind } from "@/global/types/appTypes";
@@ -161,17 +162,12 @@ watch(
           <label for="number">Anzahl</label>
         </FloatLabel>
         <FloatLabel>
-          <InputText
-            id="unit"
-            v-model="editableItem.unit"
-            class="w-full"
-            :disabled="isAppManagedPosition"
-          />
+          <UnitSelect inputId="unit" v-model="editableItem.unit" :disabled="isAppManagedPosition" />
           <label for="unit">Einheit</label>
         </FloatLabel>
         <FloatLabel>
           <InputNumber
-            id="price"
+            inputId="price"
             v-model="editableItem.price"
             locale="de-DE"
             :minFractionDigits="0"
@@ -181,7 +177,7 @@ watch(
             :inputProps="{ inputmode: 'decimal' }"
           />
           <!-- inputmode: decimal is required to show comma/dot on a mobile iOS keyboard -->
-          <label for="unit">Preis</label>
+          <label for="price">Preis</label>
         </FloatLabel>
       </section>
     </div>

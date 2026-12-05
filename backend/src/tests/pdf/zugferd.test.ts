@@ -70,7 +70,7 @@ describe("ZUGFeRD credit notes", () => {
     const result = await renderSinglePDF({ kind: DocumentKind.creditNote, document });
     const xml = await embeddedXml(result);
     expect(xml).toContain("<ram:TypeCode>381</ram:TypeCode>");
-    expect(xml).toContain('<ram:BilledQuantity unitCode="C62">1</ram:BilledQuantity>');
+    expect(xml).toContain('<ram:BilledQuantity unitCode="MTK">1</ram:BilledQuantity>');
     expect(xml).toContain("<ram:LineTotalAmount>1.01</ram:LineTotalAmount>");
     expect(xml).toContain("<ram:GrandTotalAmount>1.20</ram:GrandTotalAmount>");
     expect(xml).toContain("<ram:IssuerAssignedID>invoice-1</ram:IssuerAssignedID>");
@@ -126,18 +126,44 @@ describe("ZUGFeRD invoices", () => {
     });
     expect(invoice["cbc:Note"]).toContain("Leistungsdaten: 10.02.2024, 01.02.2024");
     expect(invoice["cac:InvoiceLine"]).toHaveLength(1);
-    expect(invoice["cac:InvoiceLine"][0]["cbc:InvoicedQuantity@unitCode"]).toBe("C62");
+    expect(invoice["cac:InvoiceLine"][0]["cbc:InvoicedQuantity@unitCode"]).toBe("MTK");
     expect(invoice["cac:InvoiceLine"][0]["cbc:LineExtensionAmount"]).toBe("1.01");
     expect(invoice["cac:LegalMonetaryTotal"]["cbc:PayableAmount"]).toBe("1.20");
     expect(invoice["cac:PaymentTerms"]?.["cbc:Note"]).toContain("7 Tagen");
   });
 
-  test.each(["m²", "h", "  Unknown unit  "])("uses C62 for unit %s", async (unit) => {
+  test.each([
+    ["m²", "MTK"],
+    ["m", "MTR"],
+    ["Stk", "H87"],
+    ["KW", "WEE"],
+    ["pauschal", "LS"],
+    ["Seiten", "C62"],
+    ["m²/Wo", "C62"],
+    // units from before the fixed list
+    ["Stck", "C62"],
+    ["p", "C62"],
+  ])("uses the unit code of unit %s", async (unit, unitCode) => {
     const document = await invoiceFixture();
     document.items[1].unit = unit;
     const invoice = buildZugferdInvoiceData(document)["ubl:Invoice"];
-    expect(invoice["cac:InvoiceLine"][0]["cbc:InvoicedQuantity@unitCode"]).toBe("C62");
+    expect(invoice["cac:InvoiceLine"][0]["cbc:InvoicedQuantity@unitCode"]).toBe(unitCode);
     expect(document.items[1].unit).toBe(unit);
+  });
+
+  test("names units without an exact code in the line note", async () => {
+    const document = await invoiceFixture();
+    const item = document.items[1];
+    const getLineNote = (unit: string) => {
+      item.unit = unit;
+      return buildZugferdInvoiceData(document)["ubl:Invoice"]["cac:InvoiceLine"][0]["cbc:Note"];
+    };
+
+    expect(getLineNote("m²")).toBe("title1: description1");
+    expect(getLineNote("m²/Wo")).toBe("title1: description1\nEinheit: m²/Wo");
+    expect(getLineNote("p")).toBe("title1: description1\nEinheit: p");
+    document.items.shift();
+    expect(getLineNote("Seiten")).toBe("Einheit: Seiten");
   });
 
   test("rejects invoice periods with mixed VAT rates", async () => {
@@ -197,16 +223,16 @@ describe("ZUGFeRD invoices", () => {
 
   test("embeds the XML in a PDF 1.7 invoice", async () => {
     const document = await invoiceFixture();
-    document.items.push({ ...document.items[1], unit: "unknown" });
+    document.items.push({ ...document.items[1], unit: "m²/Wo" });
     const base = await renderMultiplePDF([{ kind: DocumentKind.invoice, document }], false);
     const result = await embedZugferd(base, buildZugferdInvoiceData(document), document.id);
     expect(result.subarray(0, 8).toString("ascii")).toBe("%PDF-1.7");
     expect(result.toString("latin1")).toContain("factur-x.xml");
     const xml = await embeddedXml(result);
     expect(xml).toContain(`<ram:IBANID>${COMPANY_IBAN}</ram:IBANID>`);
-    expect(xml.match(/<ram:BilledQuantity unitCode="C62">1<\/ram:BilledQuantity>/g)).toHaveLength(
-      2,
-    );
+    expect(xml).toContain('<ram:BilledQuantity unitCode="MTK">1</ram:BilledQuantity>');
+    expect(xml).toContain('<ram:BilledQuantity unitCode="C62">1</ram:BilledQuantity>');
+    expect(xml).toContain("<ram:Content>Einheit: m²/Wo</ram:Content>");
     expect(xml).toContain("<ram:LineTotalAmount>1.01</ram:LineTotalAmount>");
     expect(xml).toContain("<ram:GrandTotalAmount>2.40</ram:GrandTotalAmount>");
     expect(xml).toContain("<ram:Content>title1: description1</ram:Content>");

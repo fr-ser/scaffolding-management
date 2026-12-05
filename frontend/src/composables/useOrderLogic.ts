@@ -16,6 +16,7 @@ import type {
   OverdueNoticeUpdate,
 } from "@/global/types/dataEditTypes";
 import type { OrderItem } from "@/global/types/entities";
+import { isItemUnit } from "@/global/units";
 import { ValidationError, trimStringsAndReplaceEmptyWithNull } from "@/helpers/utils";
 
 export default function useOrderLogic() {
@@ -138,6 +139,14 @@ function validateOfferOrInvoiceItems(
     if (item.kind === ArticleKind.item && (!item.unit || !item.amount || !item.price)) {
       notifications.showNotification(
         `Position ${itemIndex + 1}: Ein Artikel muss Anzahl, Preis und Einheit haben`,
+        "error",
+      );
+      throw new ValidationError();
+    }
+
+    if (item.kind === ArticleKind.item && item.unit && !isItemUnit(item.unit)) {
+      notifications.showNotification(
+        `Position ${itemIndex + 1}: Die Einheit "${item.unit}" ist veraltet. Bitte eine Einheit aus der Liste wählen`,
         "error",
       );
       throw new ValidationError();

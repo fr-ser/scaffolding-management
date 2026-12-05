@@ -29,8 +29,9 @@ test("create, issue document for, and delete a credit note", async ({ page }) =>
   await page.getByLabel("Bezeichnung").fill("Scaffolding work description");
   const invoiceAmountSection = page.locator('[data-name="amount"]');
   await invoiceAmountSection.locator("input").nth(0).pressSequentially("10");
-  await invoiceAmountSection.locator("input").nth(1).fill("m2");
-  await invoiceAmountSection.locator("input").nth(2).pressSequentially("50");
+  await invoiceAmountSection.getByTestId("unit-select").click();
+  await page.getByRole("option", { name: "m²", exact: true }).click();
+  await invoiceAmountSection.locator("#price").pressSequentially("50");
   await page.getByRole("button", { name: "Leistungsdatum" }).click();
   await page.locator("#service-date-1 input").click();
   await page.locator('[data-p-today="true"]').click();
@@ -58,8 +59,9 @@ test("create, issue document for, and delete a credit note", async ({ page }) =>
   await creditPanel.locator("#text").fill("Scaffolding work description");
   const amountSection = creditPanel.locator('[data-name="amount"]');
   await amountSection.locator("input").nth(0).pressSequentially("10"); // quantity (InputNumber)
-  await amountSection.locator("input").nth(1).fill("m²"); // unit (InputText)
-  await amountSection.locator("input").nth(2).pressSequentially("50"); // price (InputNumber)
+  await amountSection.getByTestId("unit-select").click();
+  await page.getByRole("option", { name: "m²", exact: true }).click();
+  await amountSection.locator("#price").pressSequentially("50");
 
   // Save the credit note
   await page.getByRole("button", { name: "Gutschrift speichern" }).click();
