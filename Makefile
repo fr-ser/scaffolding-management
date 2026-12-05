@@ -98,7 +98,7 @@ deploy-read-version: ## read the deployed version from the server and the commit
 		git fetch -q origin main && \
 		echo "" && \
 		echo "Commits on main that are not deployed:" && \
-		git log --oneline "$$(echo "$$info" | sed -n 's/^commit=//p')..origin/main"
+		git --no-pager log --oneline "$$(echo "$$info" | sed -n 's/^commit=//p')..origin/main"
 
 deploy-upgrade: ## update the application on the deployment target - causes downtime
 	$(SSH_CMD) $(SSH_HOST) 'cd ~/apps/deployment && make update'
