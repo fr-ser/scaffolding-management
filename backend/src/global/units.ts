@@ -1,7 +1,14 @@
 /**
+ * The UN/ECE Recommendation 20 code "one", used in e-invoices for units without an exact code.
+ */
+export const GENERIC_UNIT_CODE = "C62";
+
+/**
  * The units a user can choose for an article or a billable line item,
  * each with its UN/ECE Recommendation 20 code used in e-invoices.
  * Units used to be free text, so older records can still hold other values.
+ * Units without an exact code use the generic code "C62" ("one"),
+ * and e-invoices name the actual unit in a line note.
  */
 export const ITEM_UNIT_CODES = {
   // "laufender Meter": metre of length, e.g. along a facade
@@ -19,15 +26,14 @@ export const ITEM_UNIT_CODES = {
   KW: "WEE",
   // lump sum
   pauschal: "LS",
-  // sides of a building; there is no specific code, so "one" is used
-  Seiten: "C62",
-  // "/Wo" ("pro Woche"): the base unit per week of rental.
-  // E-invoices have no combined codes, so they carry the base unit.
-  "lfm/Wo": "MTR",
-  "m/Wo": "MTR",
-  "m²/Wo": "MTK",
-  "Stk/Wo": "H87",
-  "stgm/Wo": "MTR",
+  // sides of a building
+  Seiten: GENERIC_UNIT_CODE,
+  // "/Wo" ("pro Woche"): the base unit times weeks of rental, e.g. 20 m for 3 weeks is 60 m/Wo
+  "lfm/Wo": GENERIC_UNIT_CODE,
+  "m/Wo": GENERIC_UNIT_CODE,
+  "m²/Wo": GENERIC_UNIT_CODE,
+  "Stk/Wo": GENERIC_UNIT_CODE,
+  "stgm/Wo": GENERIC_UNIT_CODE,
 } as const;
 
 export type ItemUnit = keyof typeof ITEM_UNIT_CODES;
@@ -60,10 +66,9 @@ export const LEGACY_ITEM_UNITS = new Map<string, ItemUnit>([
 ]);
 
 /**
- * The e-invoice unit code of a standard or legacy unit.
- * Any other unit falls back to "C62" ("one"), the generic code for a counted unit.
+ * The e-invoice unit code of a standard or legacy unit, or the generic code for any other unit.
  */
 export function getItemUnitCode(unit: string) {
   const standardUnit = isItemUnit(unit) ? unit : LEGACY_ITEM_UNITS.get(unit);
-  return standardUnit ? ITEM_UNIT_CODES[standardUnit] : "C62";
+  return standardUnit ? ITEM_UNIT_CODES[standardUnit] : GENERIC_UNIT_CODE;
 }

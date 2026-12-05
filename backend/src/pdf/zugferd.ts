@@ -19,7 +19,7 @@ import {
 import { ArticleKind } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { CreditNoteDocument, InvoiceDocument, OrderItem } from "@/global/types/entities";
-import { getItemUnitCode } from "@/global/units";
+import { GENERIC_UNIT_CODE, getItemUnitCode } from "@/global/units";
 import { ApiError } from "@/helpers/apiErrors";
 import { log } from "@/helpers/logging";
 
@@ -104,7 +104,12 @@ export function buildZugferdInvoiceData(
   }
   const lines: Invoice["ubl:Invoice"]["cac:InvoiceLine"][number][] = billableItems.map(
     (item, index) => {
-      const unitCode = getItemUnitCode(requiredText(item.unit, `Unit of item ${index + 1}`));
+      const unit = requiredText(item.unit, `Unit of item ${index + 1}`);
+      const unitCode = getItemUnitCode(unit);
+      // The generic code says nothing about the unit, so the line note names it.
+      const lineNote = [lineNotes[index], unitCode === GENERIC_UNIT_CODE && `Einheit: ${unit}`]
+        .filter(Boolean)
+        .join("\n");
       if (
         item.price == null ||
         item.amount == null ||
@@ -118,7 +123,7 @@ export function buildZugferdInvoiceData(
 
       return {
         "cbc:ID": String(index + 1),
-        ...(lineNotes[index] && { "cbc:Note": lineNotes[index] }),
+        ...(lineNote && { "cbc:Note": lineNote }),
         "cbc:InvoicedQuantity": String(item.amount),
         "cbc:InvoicedQuantity@unitCode": unitCode,
         "cbc:LineExtensionAmount": getInvoiceLineNet(item.price, item.amount).toFixed(2),
