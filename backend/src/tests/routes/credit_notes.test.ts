@@ -108,6 +108,9 @@ describe("credit note routes", () => {
       { referenced_invoice_document_ids: ["invoice-1"] },
       appDataSource,
     );
+    for (const id of ["invoice-1", "invoice-2"]) {
+      await getInvoiceDocument({ id, order_id: creditNote.order_id }, appDataSource);
+    }
     const create = await fetch(
       getRequest(server, "api/orders/credit_notes", {
         method: "POST",
@@ -141,6 +144,75 @@ describe("credit note routes", () => {
     expect(update.status).toBe(200);
     const saved = await appDataSource.manager.findOneByOrFail(CreditNote, { id: creditNote.id });
     expect(saved.referenced_invoice_document_ids).toEqual(["invoice-1", "invoice-2"]);
+  });
+
+  test("rejects references to invoice documents that are not on the order", async () => {
+    const creditNote = await getCreditNote({}, appDataSource);
+    const ownInvoice = await getInvoiceDocument(
+      { id: "own-invoice", order_id: creditNote.order_id },
+      appDataSource,
+    );
+    await appDataSource.manager.update(CreditNote, creditNote.id, {
+      referenced_invoice_document_ids: [ownInvoice.id],
+    });
+    const otherOrder = await getOrder({}, appDataSource);
+    await getInvoiceDocument({ id: "other-invoice", order_id: otherOrder.id }, appDataSource);
+    const count = await appDataSource.manager.count(CreditNote);
+
+    for (const ids of [["unknown-invoice"], ["other-invoice"], [ownInvoice.id, "other-invoice"]]) {
+      const create = await fetch(
+        getRequest(server, "api/orders/credit_notes", {
+          method: "POST",
+          body: {
+            order_id: creditNote.order_id,
+            status: creditNote.status,
+            credit_date: "2024-02-20",
+            items: [],
+            referenced_invoice_document_ids: ids,
+          },
+        }),
+      );
+      expect(create.status).toBe(400);
+      expect((await create.json()).error.code).toBe(ErrorCode.CREDIT_NOTE_INVOICE_NOT_FOUND);
+
+      const update = await fetch(
+        getRequest(server, `api/orders/credit_notes/${creditNote.id}`, {
+          method: "PATCH",
+          body: { referenced_invoice_document_ids: ids },
+        }),
+      );
+      expect(update.status).toBe(400);
+      expect((await update.json()).error.code).toBe(ErrorCode.CREDIT_NOTE_INVOICE_NOT_FOUND);
+    }
+
+    // Moving the credit note to another order would leave its stored references behind.
+    const move = await fetch(
+      getRequest(server, `api/orders/credit_notes/${creditNote.id}`, {
+        method: "PATCH",
+        body: { order_id: otherOrder.id },
+      }),
+    );
+    expect(move.status).toBe(400);
+    expect((await move.json()).error.code).toBe(ErrorCode.CREDIT_NOTE_INVOICE_NOT_FOUND);
+
+    expect(await appDataSource.manager.count(CreditNote)).toBe(count);
+    expect(
+      await appDataSource.manager.findOneByOrFail(CreditNote, { id: creditNote.id }),
+    ).toMatchObject({
+      order_id: creditNote.order_id,
+      referenced_invoice_document_ids: [ownInvoice.id],
+    });
+  });
+
+  test("allows partial updates of credit notes created without references", async () => {
+    const creditNote = await getCreditNote({ referenced_invoice_document_ids: [] }, appDataSource);
+    const update = await fetch(
+      getRequest(server, `api/orders/credit_notes/${creditNote.id}`, {
+        method: "PATCH",
+        body: { description: "Updated", order_id: creditNote.order_id },
+      }),
+    );
+    expect(update.status).toBe(200);
   });
 
   describe("documents", () => {

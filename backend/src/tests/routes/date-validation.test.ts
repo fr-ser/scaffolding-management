@@ -19,7 +19,7 @@ import {
 import { ErrorCode } from "@/global/types/backendTypes";
 import { getApp } from "@/main";
 import { getRequest } from "@/tests/api-utils";
-import { getClient, getOrder } from "@/tests/factories";
+import { getClient, getInvoiceDocument, getOrder } from "@/tests/factories";
 
 describe("date validation on create and update", () => {
   let app: Express;
@@ -32,6 +32,7 @@ describe("date validation on create and update", () => {
     dataSource = await initializeAppDataSource(path.join(temporaryDirectory, "test.db"));
     await dataSource.runMigrations({ transaction: "all" });
     orderId = (await getOrder({}, dataSource)).id;
+    await getInvoiceDocument({ id: "invoice-1", order_id: orderId }, dataSource);
     app = getApp();
     server = await new Promise((resolve) => {
       const server = app.listen(0, () => resolve(server));

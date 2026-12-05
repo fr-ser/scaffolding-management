@@ -1,5 +1,5 @@
 import express from "express";
-import { In } from "typeorm";
+import { EntityManager, In } from "typeorm";
 
 import { checkPermissionMiddleware } from "@/authorization";
 import { getAppDataSource } from "@/db";
@@ -24,6 +24,26 @@ import {
 
 export const creditNotesRouter = express.Router();
 creditNotesRouter.param("id", validateParam(numericId));
+
+/** Referenced invoice documents must exist on the order of the credit note. */
+async function checkReferencedInvoiceDocuments(
+  manager: EntityManager,
+  orderId: string,
+  invoiceDocumentIds: string[],
+) {
+  // The schema guarantees distinct IDs, so the count has to match.
+  const count = await manager.countBy(InvoiceDocument, {
+    id: In(invoiceDocumentIds),
+    order_id: orderId,
+  });
+  if (count !== invoiceDocumentIds.length) {
+    throw new ApiError(
+      ErrorCode.CREDIT_NOTE_INVOICE_NOT_FOUND,
+      400,
+      "Referenced invoices must exist on the same order.",
+    );
+  }
+}
 
 creditNotesRouter.get(
   "/:id",
@@ -55,6 +75,11 @@ creditNotesRouter.post(
 
     try {
       await dataSource.transaction(async (transactionalEntityManager) => {
+        await checkReferencedInvoiceDocuments(
+          transactionalEntityManager,
+          payload.order_id,
+          payload.referenced_invoice_document_ids,
+        );
         await transactionalEntityManager.insert(CreditNote, creditNote);
 
         await transactionalEntityManager
@@ -125,6 +150,22 @@ creditNotesRouter.patch(
 
     try {
       await dataSource.transaction(async (transactionalEntityManager) => {
+        // Check the combined state: a new order must also hold the stored references.
+        if (
+          payload.referenced_invoice_document_ids !== undefined ||
+          payload.order_id !== undefined
+        ) {
+          const stored = await transactionalEntityManager.findOneBy(CreditNote, {
+            id: creditNoteId,
+          });
+          const ids =
+            payload.referenced_invoice_document_ids ?? stored?.referenced_invoice_document_ids;
+          const orderId = payload.order_id ?? stored?.order_id;
+          // Credit notes created before references were required may still have none.
+          if (orderId !== undefined && ids?.length) {
+            await checkReferencedInvoiceDocuments(transactionalEntityManager, orderId, ids);
+          }
+        }
         await transactionalEntityManager.save(CreditNote, creditNoteWithoutItems);
 
         if (payload.items == null) return;
