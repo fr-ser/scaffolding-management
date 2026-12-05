@@ -28,7 +28,7 @@ build-all: ## build backend and frontend for production
 	cd frontend && npm run build -- $(BUILD_ARGS)
 	rm -rf backend/dist/static
 	cp -r frontend/dist backend/dist/static
-	@# Record what was built, so the deployed version can be compared with the repository (make deploy-version).
+	@# Record what was built, so the deployed version can be compared with the repository (make deploy-read-version).
 	@{ \
 		echo "commit=$$(git rev-parse HEAD)"; \
 		echo "branch=$$(git rev-parse --abbrev-ref HEAD)"; \
@@ -92,7 +92,7 @@ deploy-upload: ## upload an existing production build (see build-all) to the pro
 	$(SCP_CMD) ./backend/package*.json $(SSH_HOST):~/apps/next-scaffolding
 	$(SCP_CMD) -r ./deployment $(SSH_HOST):~/apps
 
-deploy-version: ## show the deployed version and the commits on main that are not deployed yet
+deploy-read-version: ## read the deployed version from the server and the commits on main that are not deployed yet
 	@info=$$($(SSH_CMD) $(SSH_HOST) 'cat ~/apps/scaffolding/dist/build-info.txt') && \
 		echo "$$info" && \
 		git fetch -q origin main && \
