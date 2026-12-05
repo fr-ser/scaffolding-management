@@ -115,6 +115,7 @@ const onSaveOrder = async () => {
     ...orderInfo.value,
     client_id: selectedClient.value?.id,
   });
+  if (!payload) return;
 
   if (isEditing.value) {
     await updateOrder(`${route.params.id}`, payload);

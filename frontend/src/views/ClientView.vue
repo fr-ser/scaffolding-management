@@ -115,6 +115,7 @@ const onSaveClient = async () => {
   }
 
   const cleanPayload = clientValidation.validateAndCleanPayload(requestBody);
+  if (!cleanPayload) return;
 
   try {
     if (isEditing.value) {

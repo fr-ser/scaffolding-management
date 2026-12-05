@@ -19,7 +19,7 @@ import { DocumentKind, OfferStatus } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import type { OfferItemCreate } from "@/global/types/dataEditTypes";
 import type { Offer, Order } from "@/global/types/entities";
-import { ValidationError, formatDateToIsoString } from "@/helpers/utils";
+import { formatDateToIsoString } from "@/helpers/utils";
 
 const props = defineProps<{
   existingOffer?: Offer;
@@ -82,20 +82,15 @@ async function onSaveOffer() {
     payloadItems.push(getAutomaticRentalNote(getInvoiceNetSum(offerItemsArray.value)));
   }
 
-  let payload;
-  try {
-    payload = validation.validateAndCleanPayload({
-      order_id: props.order.id,
-      status: status.value,
-      description: description.value,
-      offer_date: offerDate.value ? formatDateToIsoString(offerDate.value) : "",
-      offer_valid_until: validityDate.value ? formatDateToIsoString(validityDate.value) : "",
-      items: payloadItems,
-    });
-  } catch (err) {
-    if (err instanceof ValidationError) return;
-    else throw err;
-  }
+  const payload = validation.validateAndCleanPayload({
+    order_id: props.order.id,
+    status: status.value,
+    description: description.value,
+    offer_date: offerDate.value ? formatDateToIsoString(offerDate.value) : "",
+    offer_valid_until: validityDate.value ? formatDateToIsoString(validityDate.value) : "",
+    items: payloadItems,
+  });
+  if (!payload) return;
 
   if (finalExistingSubOrder.value != null) {
     await updateOffer(finalExistingSubOrder.value.id, payload);

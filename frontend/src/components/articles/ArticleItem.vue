@@ -32,6 +32,7 @@ const validation = useArticleValidation();
 
 const onClickSave = async () => {
   const payload = validation.validateAndCleanPayload(editableArticle.value);
+  if (!payload) return;
 
   if (props.isNew) {
     await createArticle(payload);

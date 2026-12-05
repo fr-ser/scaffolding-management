@@ -4,7 +4,6 @@ import { useArticleValidation } from "@/composables/useArticleLogic";
 import { useOfferValidation } from "@/composables/useOrderLogic";
 import { ArticleKind } from "@/global/types/appTypes";
 import type { Article } from "@/global/types/entities";
-import { ValidationError } from "@/helpers/utils";
 
 const showNotification = vi.fn();
 vi.mock("@/composables/useNotifications", () => ({
@@ -16,11 +15,9 @@ describe("unit validation", () => {
 
   it("requires a unit from the list for billable articles", () => {
     const { validateAndCleanPayload } = useArticleValidation();
-    expect(validateAndCleanPayload({ ...article, unit: "Stk" } as Article).unit).toBe("Stk");
+    expect(validateAndCleanPayload({ ...article, unit: "Stk" } as Article)?.unit).toBe("Stk");
     for (const unit of [undefined, "Stck"]) {
-      expect(() => validateAndCleanPayload({ ...article, unit } as Article)).toThrow(
-        ValidationError,
-      );
+      expect(validateAndCleanPayload({ ...article, unit } as Article)).toBeNull();
     }
   });
 
@@ -32,13 +29,13 @@ describe("unit validation", () => {
       offer_valid_until: "2024-03-01",
       items: [{ ...article, amount: 1, price: 10, unit: "Stck" }],
     };
-    expect(() => validateAndCleanPayload(offer)).toThrow(ValidationError);
+    expect(validateAndCleanPayload(offer)).toBeNull();
     expect(showNotification).toHaveBeenLastCalledWith(
       'Position 1: Die Einheit "Stck" ist veraltet. Bitte eine Einheit aus der Liste wählen',
       "error",
     );
 
     offer.items[0].unit = "Stk";
-    expect(validateAndCleanPayload(offer).items[0].unit).toBe("Stk");
+    expect(validateAndCleanPayload(offer)?.items[0].unit).toBe("Stk");
   });
 });

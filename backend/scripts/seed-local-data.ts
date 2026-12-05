@@ -545,6 +545,114 @@ async function insertData(dataSource: DataSource) {
     default_interest: overdueNotice.default_interest,
     invoice_documents: [invoiceDocument],
   });
+
+  await insertLegacyUnitData(dataSource);
+}
+
+/**
+ * Units used to be free text, so older records can hold units outside the fixed list.
+ * Everything here is named "Legacy Units" to find it easily.
+ */
+async function insertLegacyUnitData(dataSource: DataSource) {
+  const legacyItems = [
+    { unit: "qm", price: 12.5, amount: 40 },
+    { unit: "Stück", price: 3, amount: 25 },
+    { unit: "Tage", price: 80, amount: 2 },
+  ].map((item, index) => ({
+    ...item,
+    kind: ArticleKind.item,
+    title: `Legacy Units Item ${index + 1} (${item.unit})`,
+    description: `Item with the legacy unit "${item.unit}"`,
+  }));
+
+  await dataSource.manager.save(
+    Article,
+    legacyItems.map((item, index) => ({
+      id: `Art${10 + index}`,
+      kind: item.kind,
+      title: `Legacy Units Article ${index + 1} (${item.unit})`,
+      description: item.description,
+      unit: item.unit,
+      price: item.price,
+    })),
+  );
+
+  const client = await dataSource.manager.save(Client, {
+    id: "K11",
+    company_name: "Legacy Units Example",
+    street_and_number: "Legacy Street 1",
+    postal_code: "12345",
+    city: "Berlin",
+  });
+  const order = await dataSource.manager.save(Order, {
+    id: "A11",
+    client_id: client.id,
+    title: "Legacy Units Example",
+    description: "Order whose items use units from before the fixed unit list",
+    status: OrderStatus.finished,
+    can_have_cash_discount: false,
+  });
+
+  const offer = await dataSource.manager.save(Offer, {
+    order_id: order.id,
+    status: OfferStatus.created,
+    description: "Legacy Units Offer",
+    offer_date: "2024-03-01",
+    offer_valid_until: "2024-04-01",
+  });
+  await dataSource.manager.save(
+    OfferItem,
+    legacyItems.map((item) => ({ ...item, offer_id: offer.id })),
+  );
+
+  const invoice = await dataSource.manager.save(Invoice, {
+    order_id: order.id,
+    sub_id: "legacy-units",
+    service_dates: ["2024-03-10"],
+    invoice_date: "2024-03-15",
+    payment_target: "2024-03-29",
+    status: PaymentStatus.open,
+    description: "Legacy Units Invoice",
+  });
+  await dataSource.manager.save(
+    InvoiceItem,
+    legacyItems.map((item) => ({ ...item, invoice_id: invoice.id })),
+  );
+
+  const invoiceDocument = await dataSource.manager.save(InvoiceDocument, {
+    id: "R2024-03-01",
+    client_id: client.id,
+    client_company_name: client.company_name,
+    client_street_and_number: client.street_and_number,
+    client_postal_code: client.postal_code,
+    client_city: client.city,
+    order_id: order.id,
+    order_title: order.title,
+    creation_date: invoice.invoice_date,
+    invoice_id: invoice.id,
+    invoice_date: invoice.invoice_date,
+    service_dates: invoice.service_dates,
+    payment_target: invoice.payment_target,
+    can_have_cash_discount: order.can_have_cash_discount,
+  });
+  await dataSource.manager.save(
+    InvoiceDocumentItem,
+    legacyItems.map((item) => ({ ...item, invoice_document_id: invoiceDocument.id })),
+  );
+
+  const creditNote = await dataSource.manager.save(CreditNote, {
+    order_id: order.id,
+    credit_date: "2024-03-20",
+    status: PaymentStatus.open,
+    description: "Legacy Units Credit Note",
+    referenced_invoice_document_ids: [invoiceDocument.id],
+  });
+  await dataSource.manager.save(CreditNoteItem, {
+    ...legacyItems[0],
+    credit_note_id: creditNote.id,
+    price: -legacyItems[0].price,
+    amount: 4,
+  });
 }
 
 async function main() {

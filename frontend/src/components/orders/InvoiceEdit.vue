@@ -20,7 +20,7 @@ import { ErrorCode } from "@/global/types/backendTypes";
 import type { InvoiceItemCreate } from "@/global/types/dataEditTypes";
 import type { Invoice, Order } from "@/global/types/entities";
 import { getEInvoiceValidationMessage } from "@/helpers/eInvoiceValidation";
-import { ValidationError, formatDateToIsoString } from "@/helpers/utils";
+import { formatDateToIsoString } from "@/helpers/utils";
 
 const props = defineProps<{
   existingInvoice?: Invoice;
@@ -90,23 +90,18 @@ async function onSaveInvoice() {
     payloadItems.push(getAutomaticRentalNote(getInvoiceNetSum(invoiceItemsArray.value)));
   }
 
-  let payload;
-  try {
-    payload = validation.validateAndCleanPayload({
-      order_id: props.order.id,
-      status: status.value,
-      description: description.value,
-      invoice_date: invoiceDate.value ? formatDateToIsoString(invoiceDate.value) : "",
-      payment_target: paymentTarget.value ? formatDateToIsoString(paymentTarget.value) : "",
-      service_dates: serviceDates.value
-        .filter((item) => Boolean(item.date))
-        .map((element) => formatDateToIsoString(element.date as Date)),
-      items: payloadItems,
-    });
-  } catch (err) {
-    if (err instanceof ValidationError) return;
-    else throw err;
-  }
+  const payload = validation.validateAndCleanPayload({
+    order_id: props.order.id,
+    status: status.value,
+    description: description.value,
+    invoice_date: invoiceDate.value ? formatDateToIsoString(invoiceDate.value) : "",
+    payment_target: paymentTarget.value ? formatDateToIsoString(paymentTarget.value) : "",
+    service_dates: serviceDates.value
+      .filter((item) => Boolean(item.date))
+      .map((element) => formatDateToIsoString(element.date as Date)),
+    items: payloadItems,
+  });
+  if (!payload) return;
 
   let savedInvoice;
   try {

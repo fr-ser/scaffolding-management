@@ -17,7 +17,7 @@ import type {
 } from "@/global/types/dataEditTypes";
 import type { OrderItem } from "@/global/types/entities";
 import { isItemUnit } from "@/global/units";
-import { ValidationError, trimStringsAndReplaceEmptyWithNull } from "@/helpers/utils";
+import { trimStringsAndReplaceEmptyWithNull } from "@/helpers/utils";
 
 export default function useOrderLogic() {
   const notifications = useNotifications();
@@ -54,17 +54,17 @@ export function useOrderValidation() {
   const notifications = useNotifications();
 
   return {
-    validateAndCleanPayload<T extends OrderCreate | OrderUpdate>(data: T): T {
+    validateAndCleanPayload<T extends OrderCreate | OrderUpdate>(data: T): T | null {
       const cleaned = trimStringsAndReplaceEmptyWithNull(data);
 
       if (!cleaned.title) {
         notifications.showNotification("Ein Titel ist nötig", "error");
-        throw new ValidationError();
+        return null;
       }
 
       if (!cleaned.client_id) {
         notifications.showNotification("Ein Kunde ist nötig", "error");
-        throw new ValidationError();
+        return null;
       }
 
       return cleaned;
@@ -76,16 +76,16 @@ export function useOfferValidation() {
   const notifications = useNotifications();
 
   return {
-    validateAndCleanPayload<T extends OfferUpdate | OfferCreate>(data: T): T {
+    validateAndCleanPayload<T extends OfferUpdate | OfferCreate>(data: T): T | null {
       if (!data.items || data.items.length === 0) {
         notifications.showNotification("Mindestens eine Position ist nötig", "error");
-        throw new ValidationError();
+        return null;
       }
 
       const cleanedItems = data.items.map(trimStringsAndReplaceEmptyWithNull);
       const cleaned = { ...trimStringsAndReplaceEmptyWithNull(data), items: cleanedItems };
 
-      validateOfferOrInvoiceItems(cleaned.items, notifications);
+      if (!validateOfferOrInvoiceItems(cleaned.items, notifications)) return null;
 
       return cleaned;
     },
@@ -96,10 +96,10 @@ export function useInvoiceValidation() {
   const notifications = useNotifications();
 
   return {
-    validateAndCleanPayload<T extends InvoiceUpdate | InvoiceCreate>(data: T): T {
+    validateAndCleanPayload<T extends InvoiceUpdate | InvoiceCreate>(data: T): T | null {
       if (!data.items || data.items.length === 0) {
         notifications.showNotification("Mindestens eine Position ist nötig", "error");
-        throw new ValidationError();
+        return null;
       }
 
       const cleanedItems = data.items.map(trimStringsAndReplaceEmptyWithNull);
@@ -107,10 +107,10 @@ export function useInvoiceValidation() {
 
       if (!cleaned.service_dates || cleaned.service_dates.length === 0) {
         notifications.showNotification("Mindestens ein Leistungsdatum ist nötig", "error");
-        throw new ValidationError();
+        return null;
       }
 
-      validateOfferOrInvoiceItems(cleaned.items, notifications);
+      if (!validateOfferOrInvoiceItems(cleaned.items, notifications)) return null;
 
       return cleaned;
     },
@@ -120,12 +120,12 @@ export function useInvoiceValidation() {
 function validateOfferOrInvoiceItems(
   items: Omit<OrderItem, "id">[],
   notifications: ReturnType<typeof useNotifications>,
-) {
+): boolean {
   for (let itemIndex = 0; itemIndex < items.length; itemIndex++) {
     const item = items[itemIndex];
     if (!item.title) {
       notifications.showNotification(`Position ${itemIndex + 1}: Ein Titel ist nötig`, "error");
-      throw new ValidationError();
+      return false;
     }
 
     if (!item.description) {
@@ -133,7 +133,7 @@ function validateOfferOrInvoiceItems(
         `Position ${itemIndex + 1}: Eine Beschreibung ist nötig`,
         "error",
       );
-      throw new ValidationError();
+      return false;
     }
 
     if (item.kind === ArticleKind.item && (!item.unit || !item.amount || !item.price)) {
@@ -141,7 +141,7 @@ function validateOfferOrInvoiceItems(
         `Position ${itemIndex + 1}: Ein Artikel muss Anzahl, Preis und Einheit haben`,
         "error",
       );
-      throw new ValidationError();
+      return false;
     }
 
     if (item.kind === ArticleKind.item && item.unit && !isItemUnit(item.unit)) {
@@ -149,29 +149,30 @@ function validateOfferOrInvoiceItems(
         `Position ${itemIndex + 1}: Die Einheit "${item.unit}" ist veraltet. Bitte eine Einheit aus der Liste wählen`,
         "error",
       );
-      throw new ValidationError();
+      return false;
     }
   }
+  return true;
 }
 
 export function useCreditNoteValidation() {
   const notifications = useNotifications();
 
   return {
-    validateAndCleanPayload<T extends CreditNoteCreate | CreditNoteUpdate>(data: T): T {
+    validateAndCleanPayload<T extends CreditNoteCreate | CreditNoteUpdate>(data: T): T | null {
       if (!data.referenced_invoice_document_ids?.length) {
         notifications.showNotification("Mindestens eine Rechnung muss ausgewählt werden", "error");
-        throw new ValidationError();
+        return null;
       }
       if (!data.items || data.items.length === 0) {
         notifications.showNotification("Mindestens eine Position ist nötig", "error");
-        throw new ValidationError();
+        return null;
       }
 
       const cleanedItems = data.items.map(trimStringsAndReplaceEmptyWithNull);
       const cleaned = { ...trimStringsAndReplaceEmptyWithNull(data), items: cleanedItems };
 
-      validateOfferOrInvoiceItems(cleaned.items, notifications);
+      if (!validateOfferOrInvoiceItems(cleaned.items, notifications)) return null;
 
       return cleaned;
     },
@@ -182,10 +183,12 @@ export function useOverdueNoticeValidation() {
   const notifications = useNotifications();
 
   return {
-    validateAndCleanPayload<T extends OverdueNoticeCreate | OverdueNoticeUpdate>(data: T): T {
+    validateAndCleanPayload<T extends OverdueNoticeCreate | OverdueNoticeUpdate>(
+      data: T,
+    ): T | null {
       if (!data.invoice_documents || data.invoice_documents.length === 0) {
         notifications.showNotification("Mindestens ein Rechnungsdokument ist nötig", "error");
-        throw new ValidationError();
+        return null;
       }
 
       const cleaned = trimStringsAndReplaceEmptyWithNull(data);
