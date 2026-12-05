@@ -19,10 +19,9 @@ The PNGs in `frontend/public/` (`logo_pdf.png` for the PDF header, `favicon.png`
 Production builds leave them out (test and development builds keep them); the real images only exist on the server in `~/apps/scaffolding/dist/static/`.
 
 - Each upgrade copies every `*.png` from the live install into the new one; it stops before any downtime if there are none
-- In production (`REQUIRE_REAL_IMAGES=true`, set in `pm2.config.js`) the backend refuses to start if a required image is missing or still a placeholder (checked by hash in `backend/src/helpers/brandingImages.ts`)
+- With `REQUIRE_IMAGES=true` in the production `.env` the backend refuses to start if one of the images is missing
 - To change a production image, replace the file in `~/apps/scaffolding/dist/static/` (no deployment needed, PDFs read it at render time)
 - On a fresh install, copy the real PNGs there by hand
-- When adding or changing a placeholder, update its hash in `brandingImages.ts` (a unit test fails otherwise)
 - UAT runs a development build and keeps the placeholders
 
 ## Release via CI

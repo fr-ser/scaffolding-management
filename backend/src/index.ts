@@ -9,19 +9,19 @@ import {
   HTTPS_KEY_PATH,
   HTTPS_PORT,
   HTTP_PORT,
-  REQUIRE_REAL_IMAGES,
+  REQUIRE_IMAGES,
   STATIC_FILE_ROOT,
   USE_HTTPS,
 } from "@/config";
 import { closeDatabase, initializeAppDataSource } from "@/db";
-import { assertRealImages } from "@/helpers/brandingImages";
 import { log } from "@/helpers/logging";
+import { assertRequiredImages } from "@/helpers/requiredImages";
 import { getApp } from "@/main";
 
 async function main() {
   log("Starting application");
-  if (REQUIRE_REAL_IMAGES) {
-    assertRealImages(STATIC_FILE_ROOT);
+  if (REQUIRE_IMAGES) {
+    assertRequiredImages(STATIC_FILE_ROOT);
   }
 
   const app = getApp({ requestLogging: true });
