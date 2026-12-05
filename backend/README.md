@@ -1,6 +1,6 @@
 # Backend
 
-Common commands are listed in the root `README.md` and `AGENTS.md`, all Make targets via `make help`.
+Common commands are listed in the root `README.md`, all Make targets via `make help`.
 Local commands use the root `.env.development`.
 Users and their passwords for the basic auth are defined there too.
 
