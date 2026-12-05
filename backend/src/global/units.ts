@@ -6,6 +6,7 @@
 export const ITEM_UNIT_CODES = {
   // "laufender Meter": metre of length, e.g. along a facade
   lfm: "MTR",
+  m: "MTR",
   "m²": "MTK",
   "m³": "MTQ",
   // "Steigmeter": metre of height, e.g. of a stair tower
@@ -40,7 +41,6 @@ export function isItemUnit(value: string): value is ItemUnit {
  * Free-text units found in issued documents, which stay unchanged, mapped to the standard unit.
  */
 export const LEGACY_ITEM_UNITS = new Map<string, ItemUnit>([
-  ["m", "lfm"],
   ["Stck", "Stk"],
   ["St", "Stk"],
   ["kw", "KW"],

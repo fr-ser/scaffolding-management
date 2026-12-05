@@ -134,6 +134,7 @@ describe("ZUGFeRD invoices", () => {
 
   test.each([
     ["m²", "MTK"],
+    ["m", "MTR"],
     ["Stk", "H87"],
     ["KW", "WEE"],
     ["pauschal", "LS"],

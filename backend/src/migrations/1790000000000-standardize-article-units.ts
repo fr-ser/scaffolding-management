@@ -6,7 +6,6 @@ import { MigrationInterface, QueryRunner } from "typeorm";
  * Line items and issued documents keep their units.
  */
 const ARTICLE_UNITS: Record<string, string[]> = {
-  lfm: ["m"],
   Stk: ["Stck", "St"],
   KW: ["kw"],
   pauschal: ["Pauschal", "psch", "Puschal", "Pausschal", "Paushal", "Pauchal"],
