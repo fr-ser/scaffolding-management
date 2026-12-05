@@ -9,14 +9,18 @@ import {
   HTTPS_KEY_PATH,
   HTTPS_PORT,
   HTTP_PORT,
+  STATIC_FILE_ROOT,
   USE_HTTPS,
 } from "@/config";
 import { closeDatabase, initializeAppDataSource } from "@/db";
 import { log } from "@/helpers/logging";
+import { assertRequiredImages } from "@/helpers/requiredImages";
 import { getApp } from "@/main";
 
 async function main() {
   log("Starting application");
+  assertRequiredImages(STATIC_FILE_ROOT);
+
   const app = getApp({ requestLogging: true });
 
   await initializeAppDataSource(DB_PATH);
@@ -46,5 +50,6 @@ async function main() {
 
 main().catch((err) => {
   log(`Closing due to error: ${err}`);
+  process.exitCode = 1;
   return closeDatabase();
 });

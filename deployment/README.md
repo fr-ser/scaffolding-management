@@ -13,6 +13,17 @@ When the environment files need to be updated it has to be done in two places:
   - This needs to be done on the remote before restarting the backend
   - Each upgrade carries it over from the previous install
 
+## Images (Logo and Favicon)
+
+The PNGs in `frontend/public/` (`logo_pdf.png` for the PDF header, `favicon.png`) are placeholders, so the real branding stays out of git and CI.
+Production builds leave them out (test and development builds keep them); the real images only exist on the server in `~/apps/scaffolding/dist/static/`.
+
+- Each upgrade copies every `*.png` from the live install into the new one; it stops before any downtime if there are none
+- The backend refuses to start if one of the images is missing from `STATIC_FILE_ROOT`
+- To change a production image, replace the file in `~/apps/scaffolding/dist/static/` (no deployment needed, PDFs read it at render time)
+- On a fresh install, copy the real PNGs there by hand
+- UAT runs a development build and keeps the placeholders
+
 ## Release via CI
 
 The `deploy` workflow (`.github/workflows/deploy.yml`) is started manually from the GitHub Actions tab and only runs on `main`.
@@ -72,62 +83,22 @@ To revoke the deploy key, remove its line from `~/.ssh/authorized_keys` on the p
 
 ## Release from a local machine
 
-To build, test, and upload a new version to the server:
+This needs SSH access to the server and the `SSH_USER`, `SSH_ADDRESS`, and `SSH_PORT` environment variables.
 
-```bash
-make deploy-build
-```
-
-To activate the uploaded version on the server (causes brief downtime), run `make deploy-upgrade`, or `make deploy-upgrade-with-migrations` for releases with migrations.
-To roll back to the previous version, run `make deploy-revert`.
+- `make deploy-build` runs all tests, builds, and uploads the new version
+- `make deploy-upgrade` (or `make deploy-upgrade-with-migrations`) activates it (causes brief downtime)
+- `make deploy-revert` rolls back to the previous version
 
 ## Database Migrations
 
-Application startup does not run database migrations automatically.
-When a release contains a new TypeORM migration, run it explicitly on the deployment target.
+Migrations never run on application startup.
+For a release with a migration, use the `-with-migrations` variant of the CI action or the Makefile target.
+It stops production, backs up the database to a timestamped copy, activates the new version, runs pending migrations, and only then starts the app again.
 
-Test the migration on UAT before running it on production:
+Test the migration on UAT first: `cd ~/apps/deployment && make migrate-uat`.
 
-```bash
-cd ~/apps/deployment && make migrate-uat
-```
-
-For production, take a fresh database backup before running the migration.
-The application should be stopped while the production database is copied or migrated, so there are no concurrent writes.
-
-For a production release that includes migrations, use the migration-aware upgrade command from the repository root:
-
-```bash
-make deploy-upgrade-with-migrations
-```
-
-This invokes the deployment target:
-
-```bash
-cd ~/apps/deployment && make update-with-migrations
-```
-
-That target stops the production PM2 app, creates a timestamped database backup, copies the existing production database and log files into the new app directory, switches `next-scaffolding` into `scaffolding`, runs pending migrations, and only then starts production again.
-
-To create only the backup against the currently active production app directory:
-
-```bash
-cd ~/apps/deployment && make backup-database
-```
-
-To run only the migration step against the currently active production app directory:
-
-```bash
-cd ~/apps/deployment && make migrate
-```
-
-The migration step runs the deployed JavaScript datasource:
-
-```bash
-cd ~/apps/scaffolding && CONFIG_PATH=.env ./node_modules/.bin/typeorm migration:run --dataSource ./dist/src/db/dataSource.js
-```
-
-Do not use the backend development migration command for deployed production data, because production only deploys the compiled `dist/` output.
+On the server, `cd ~/apps/deployment && make backup-database` or `make migrate` run a single step against the active install.
+They use the compiled datasource in `dist/`, as production has no TypeScript sources: never use the backend development migration command on deployed data.
 
 ## CRON
 
@@ -169,34 +140,18 @@ The hook script itself is checked into [`deployment/certbot-restart-app.sh`](./c
 
 ## UAT Environment
 
-The UAT environment is a parallel instance of the application used for testing. It lives in `~/apps/uat-scaffolding` and is managed by its own PM2 configuration.
+UAT is a parallel instance on the same server for testing, in `~/apps/uat-scaffolding` with its own PM2 config, `.env`, and database (both kept across updates).
 
-### Management
+From the repository root:
 
-- **Start**: `cd ~/apps/deployment && make start-uat`
-- **Stop**: `cd ~/apps/deployment && make stop-uat`
-- **Update**: Managed via the root Makefile's `make uat-deploy` target, which invokes `make update-uat` on the server.
+- `make uat-deploy` builds and uploads a new version and restarts UAT
+- `make uat-start` / `make uat-stop` start or stop it
 
-### Configuration
+One-time setup:
 
-UAT uses its own `.env` file and `data.db` database, which are persistent across updates.
+```bash
+ssh -p ${SSH_PORT} ${SSH_USER}@${SSH_ADDRESS} 'mkdir -p ~/apps/uat-scaffolding'
+scp -P ${SSH_PORT} .env.development ${SSH_USER}@${SSH_ADDRESS}:~/apps/uat-scaffolding/.env
+```
 
-#### One-Time Setup
-
-To initialize the UAT environment for the first time:
-
-1. Create the directory on the remote machine:
-
-   ```bash
-   ssh -p ${SSH_PORT} ${SSH_USER}@${SSH_ADDRESS} 'mkdir -p ~/apps/uat-scaffolding'
-   ```
-
-2. Upload the development configuration as the initial UAT config:
-
-   ```bash
-   scp -P ${SSH_PORT} .env.development ${SSH_USER}@${SSH_ADDRESS}:~/apps/uat-scaffolding/.env
-   ```
-
-3. You can now edit `~/apps/uat-scaffolding/.env` on the server to change the port or database name if needed.
-
-   Changing the `STATIC_FILE_ROOT` to `./dist/static` makes sense for example.
+Then edit that `.env` on the server: set `STATIC_FILE_ROOT=./dist/static` and adjust the port and database name if needed.
