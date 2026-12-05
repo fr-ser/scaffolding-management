@@ -11,6 +11,8 @@ function getRequired(envKey: string): string {
 
 export const HTTP_PORT = process.env.HTTP_PORT || 3001;
 export const STATIC_FILE_ROOT = process.env.STATIC_FILE_ROOT || "static";
+// refuse to start with missing or placeholder images (set in the production PM2 config)
+export const REQUIRE_REAL_IMAGES = process.env.REQUIRE_REAL_IMAGES === "true";
 // HTTPS
 export const USE_HTTPS = process.env.USE_HTTPS === "true";
 export const HTTPS_KEY_PATH = process.env.HTTPS_KEY_PATH;

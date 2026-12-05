@@ -1,13 +1,37 @@
 import tailwindcss from "@tailwindcss/vite";
 import vue from "@vitejs/plugin-vue";
+import fs from "node:fs";
+import path from "node:path";
 import { URL, fileURLToPath } from "node:url";
-import { defineConfig } from "vite";
+import { type Plugin, type ResolvedConfig, defineConfig } from "vite";
+
+// The PNGs in public/ are placeholders: production builds leave them out and the server keeps
+// the real ones (see deployment/README.md, "Images"). Other modes (test, development) keep them.
+function excludePlaceholderImages(): Plugin {
+  let config: ResolvedConfig;
+  return {
+    name: "exclude-placeholder-images",
+    apply: "build",
+    configResolved(resolvedConfig) {
+      config = resolvedConfig;
+    },
+    closeBundle() {
+      if (config.mode !== "production" || !config.publicDir) return;
+      const outDir = path.resolve(config.root, config.build.outDir);
+      for (const fileName of fs.readdirSync(config.publicDir)) {
+        if (fileName.endsWith(".png")) {
+          fs.rmSync(path.join(outDir, fileName), { force: true });
+        }
+      }
+    },
+  };
+}
 
 // <https://vitejs.dev/config/>
 export default defineConfig(() => {
   return {
     envDir: "../",
-    plugins: [vue(), tailwindcss()],
+    plugins: [vue(), tailwindcss(), excludePlaceholderImages()],
     resolve: {
       alias: {
         "@/global": fileURLToPath(new URL("../backend/src/global", import.meta.url)),

@@ -7,6 +7,9 @@ module.exports = {
       cwd: "../scaffolding/",
       error_file: "~/apps/scaffolding/app.log",
       out_file: "~/apps/scaffolding/app.log",
+      env: {
+        REQUIRE_REAL_IMAGES: "true",
+      },
     },
   ],
 };

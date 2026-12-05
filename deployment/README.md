@@ -16,13 +16,14 @@ When the environment files need to be updated it has to be done in two places:
 ## Images (Logo and Favicon)
 
 The PNGs in `frontend/public/` (`logo_pdf.png` for the PDF header, `favicon.png`) are placeholders, so the real branding stays out of git and CI.
-Builds (local, CI, tests) ship the placeholders; the real images only exist on the server in `~/apps/scaffolding/dist/static/`.
+Production builds leave them out (test and development builds keep them); the real images only exist on the server in `~/apps/scaffolding/dist/static/`.
 
-- Each upgrade copies every `*.png` from the live install over the freshly uploaded ones, so production PNGs always win over the repository
+- Each upgrade copies every `*.png` from the live install into the new one; it stops before any downtime if there are none
+- In production (`REQUIRE_REAL_IMAGES=true`, set in `pm2.config.js`) the backend refuses to start if a required image is missing or still a placeholder (checked by hash in `backend/src/helpers/brandingImages.ts`)
 - To change a production image, replace the file in `~/apps/scaffolding/dist/static/` (no deployment needed, PDFs read it at render time)
 - On a fresh install, copy the real PNGs there by hand
-- Only `*.png` is carried over: other image formats ship as they are in the repository
-- UAT is not handled: each `make uat-deploy` overwrites its images with the placeholders
+- When adding or changing a placeholder, update its hash in `brandingImages.ts` (a unit test fails otherwise)
+- UAT is not handled: it runs a development build with the placeholders
 
 ## Release via CI
 
