@@ -9,7 +9,8 @@ const ARTICLE_UNITS: Record<string, string[]> = {
   Stk: ["Stck", "St"],
   KW: ["kw"],
   pauschal: ["Pauschal", "psch", "Puschal", "Pausschal", "Paushal", "Pauchal"],
-  "lfm/Wo": ["mWo", "lfmWo", "lfm/w"],
+  "lfm/Wo": ["lfmWo", "lfm/w"],
+  "m/Wo": ["mWo"],
   "m²/Wo": ["m²Wo"],
   "Stk/Wo": ["Stck/W", "StWo"],
 };

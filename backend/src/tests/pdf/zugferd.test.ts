@@ -144,6 +144,7 @@ describe("ZUGFeRD invoices", () => {
     ["Stck", "H87"],
     ["psch", "LS"],
     ["m²Wo", "MTK"],
+    ["mWo", "MTR"],
     // any other unit
     ["p", "C62"],
   ])("uses the unit code of unit %s", async (unit, unitCode) => {

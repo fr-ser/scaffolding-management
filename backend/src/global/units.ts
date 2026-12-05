@@ -24,6 +24,7 @@ export const ITEM_UNIT_CODES = {
   // "/Wo" ("pro Woche"): the base unit per week of rental.
   // E-invoices have no combined codes, so they carry the base unit.
   "lfm/Wo": "MTR",
+  "m/Wo": "MTR",
   "m²/Wo": "MTK",
   "Stk/Wo": "H87",
   "stgm/Wo": "MTR",
@@ -50,7 +51,7 @@ export const LEGACY_ITEM_UNITS = new Map<string, ItemUnit>([
   ["Pausschal", "pauschal"],
   ["Paushal", "pauschal"],
   ["Pauchal", "pauschal"],
-  ["mWo", "lfm/Wo"],
+  ["mWo", "m/Wo"],
   ["lfmWo", "lfm/Wo"],
   ["lfm/w", "lfm/Wo"],
   ["m²Wo", "m²/Wo"],

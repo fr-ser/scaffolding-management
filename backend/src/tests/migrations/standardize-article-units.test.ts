@@ -47,7 +47,7 @@ describe("standardize article units migration", () => {
       "pauschal",
       "pauschal",
       "m",
-      "lfm/Wo",
+      "m/Wo",
       "m²/Wo",
       "lfm",
       "Seiten",
