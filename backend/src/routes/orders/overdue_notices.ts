@@ -5,13 +5,20 @@ import { getAppDataSource } from "@/db";
 import { OverdueNoticeDocument } from "@/db/entities/documents";
 import { OverdueNotice } from "@/db/entities/overdue_notice";
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
-import { OverdueNoticeCreate, OverdueNoticeUpdate } from "@/global/types/dataEditTypes";
 import { ApiError, isSQLiteConstraintErrorOnColumn } from "@/helpers/apiErrors";
 import { getBusinessDate } from "@/helpers/dates";
 import { findFirstUnusedNumber } from "@/helpers/findFirstUnusedNumber";
-import { validateDateFields } from "@/helpers/validateDates";
+import { validateParam, validateRequest } from "@/helpers/validateRequest";
+import { numericId } from "@/schemas/common";
+import {
+  OverdueNoticeCreatePayload,
+  OverdueNoticeUpdatePayload,
+  overdueNoticeCreatePayload,
+  overdueNoticeUpdatePayload,
+} from "@/schemas/orders";
 
 export const overdueNoticesRouter = express.Router();
+overdueNoticesRouter.param("id", validateParam(numericId));
 
 overdueNoticesRouter.get(
   "/:id",
@@ -30,19 +37,13 @@ overdueNoticesRouter.get(
 
 overdueNoticesRouter.post(
   "",
-  [checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT)],
+  [
+    checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT),
+    validateRequest({ body: overdueNoticeCreatePayload }),
+  ],
   async (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const dataSource = getAppDataSource();
-    const payload = req.body as OverdueNoticeCreate;
-    validateDateFields(
-      payload,
-      {
-        notice_date: "Notice date",
-        payments_until: "Payments until",
-        payment_target: "Payment due date",
-      },
-      true,
-    );
+    const payload = req.body as OverdueNoticeCreatePayload;
     const payloadWitDocuments = {
       ...payload,
       invoice_documents: payload.invoice_documents.map((id) => ({ id })),
@@ -70,22 +71,16 @@ overdueNoticesRouter.post(
 
 overdueNoticesRouter.patch(
   "/:id",
-  [checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT)],
+  [
+    checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT),
+    validateRequest({ body: overdueNoticeUpdatePayload }),
+  ],
   async (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
-    const payload = req.body as OverdueNoticeUpdate;
+    const payload = req.body as OverdueNoticeUpdatePayload;
     let overdueNotice: OverdueNotice | null;
 
-    validateDateFields(
-      payload,
-      {
-        notice_date: "Notice date",
-        payments_until: "Payments until",
-        payment_target: "Payment due date",
-      },
-      false,
-    );
     let invoiceDocumentUpdates = undefined;
     if (payload.invoice_documents) {
       invoiceDocumentUpdates = payload.invoice_documents.map((docId) => ({ id: docId }));

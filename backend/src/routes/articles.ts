@@ -4,23 +4,25 @@ import { FindOneOptions, ILike } from "typeorm";
 import { checkPermissionMiddleware } from "@/authorization";
 import { getAppDataSource } from "@/db";
 import { Article } from "@/db/entities/article";
-import {
-  ErrorCode,
-  PaginationQueryParameters,
-  PaginationResponse,
-  UserPermissions,
-} from "@/global/types/backendTypes";
+import { ErrorCode, PaginationResponse, UserPermissions } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import { validateItemUnit } from "@/helpers/validateItems";
+import { validateRequest } from "@/helpers/validateRequest";
+import {
+  ArticleCreatePayload,
+  ArticleUpdatePayload,
+  articleCreatePayload,
+  articleUpdatePayload,
+} from "@/schemas/articles";
+import { ListQuery, listQuery } from "@/schemas/common";
 
 export const articlesRouter = express.Router();
 
 articlesRouter.get(
   "",
-  [checkPermissionMiddleware(UserPermissions.ARTICLES_VIEW)],
-  async (req: express.Request, res: express.Response) => {
-    const { skip = 0, take = 100 } = req.query as PaginationQueryParameters;
-    const { search } = req.query as { search?: string };
+  [checkPermissionMiddleware(UserPermissions.ARTICLES_VIEW), validateRequest({ query: listQuery })],
+  async (req: express.Request<object, unknown, unknown, ListQuery>, res: express.Response) => {
+    const { skip, take, search } = req.query;
     const dataSource = getAppDataSource();
 
     let whereClause: FindOneOptions<Article>["where"] = undefined;
@@ -46,21 +48,25 @@ articlesRouter.get(
 
 articlesRouter.patch(
   "/:id",
-  [checkPermissionMiddleware(UserPermissions.ARTICLES_EDIT)],
+  [
+    checkPermissionMiddleware(UserPermissions.ARTICLES_EDIT),
+    validateRequest({ body: articleUpdatePayload }),
+  ],
   async (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
+    const payload = req.body as ArticleUpdatePayload;
 
     const storedArticle = await dataSource.manager.findOneBy(Article, { id });
     if (storedArticle == null) {
       next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
       return;
     }
-    validateItemUnit({ ...storedArticle, ...req.body }, "Article");
+    validateItemUnit({ ...storedArticle, ...payload }, "Article");
 
     let article: Article | null;
     try {
-      await dataSource.manager.update(Article, id, req.body);
+      if (Object.keys(payload).length > 0) await dataSource.manager.update(Article, id, payload);
       article = await dataSource.manager.findOneBy(Article, { id });
     } catch (error) {
       next(error);
@@ -74,10 +80,14 @@ articlesRouter.patch(
 
 articlesRouter.post(
   "/",
-  [checkPermissionMiddleware(UserPermissions.ARTICLES_EDIT)],
+  [
+    checkPermissionMiddleware(UserPermissions.ARTICLES_EDIT),
+    validateRequest({ body: articleCreatePayload }),
+  ],
   async (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const dataSource = getAppDataSource();
-    validateItemUnit(req.body, "Article");
+    const payload = req.body as ArticleCreatePayload;
+    validateItemUnit(payload, "Article");
     try {
       const maxId =
         (
@@ -87,7 +97,7 @@ articlesRouter.post(
         )[0].max_id || 0;
 
       const article = dataSource.manager.create(Article, {
-        ...req.body,
+        ...payload,
         id: `Art${maxId + 1}`,
       });
       const results = await dataSource.manager.save(Article, article);

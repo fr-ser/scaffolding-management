@@ -35,7 +35,9 @@ const onClickSave = async () => {
   if (!payload) return;
 
   if (props.isNew) {
-    await createArticle(payload);
+    // The placeholder article also holds frontend state (e.g. isNew), which the backend rejects.
+    const { kind, title, description, unit, price } = payload;
+    await createArticle({ kind, title, description, unit, price });
     notifications.showNotification("Ein neuer Artikel wurde erstellt");
     emit("reloadArticleView");
   } else {

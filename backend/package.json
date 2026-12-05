@@ -40,7 +40,8 @@
     "pdfkit": "^0.18.0",
     "qrcode": "^1.5.4",
     "source-map-support": "^0.5.21",
-    "typeorm": "^0.3.20"
+    "typeorm": "^0.3.20",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@cantoo/pdf-lib": "^2.11.1",

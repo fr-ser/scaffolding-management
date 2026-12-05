@@ -8,35 +8,22 @@ import { CreditNoteDocumentItem } from "@/db/entities/document_items";
 import { CreditNoteDocument, InvoiceDocument } from "@/db/entities/documents";
 import { CreditNoteItem } from "@/db/entities/order_items";
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
-import { CreditNoteCreate, CreditNoteUpdate } from "@/global/types/dataEditTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import { getBusinessDate } from "@/helpers/dates";
 import { findFirstUnusedNumber } from "@/helpers/findFirstUnusedNumber";
-import { validateDateFields } from "@/helpers/validateDates";
 import { validateItemUnits } from "@/helpers/validateItems";
+import { validateParam, validateRequest } from "@/helpers/validateRequest";
 import { CreditNoteValidationError, buildZugferdCreditNoteData } from "@/pdf/zugferd";
+import { numericId } from "@/schemas/common";
+import {
+  CreditNoteCreatePayload,
+  CreditNoteUpdatePayload,
+  creditNoteCreatePayload,
+  creditNoteUpdatePayload,
+} from "@/schemas/orders";
 
 export const creditNotesRouter = express.Router();
-
-/**
- * Requires at least one distinct, non-empty invoice document ID.
- * @param isUpdate For partial updates, an omitted field keeps the stored value and is not validated.
- * Credit notes created before this check may still have no references until their references are updated.
- */
-function validateReferencedInvoiceDocumentIds(payload: CreditNoteUpdate, isUpdate: boolean) {
-  if (isUpdate && payload.referenced_invoice_document_ids === undefined) return;
-  const ids: unknown = payload.referenced_invoice_document_ids;
-  if (
-    !Array.isArray(ids) ||
-    !ids.length ||
-    new Set(ids).size !== ids.length ||
-    ids.some((id) => typeof id !== "string" || !id)
-  ) {
-    throw new CreditNoteValidationError(
-      "At least one referenced invoice document ID is required, and all IDs must be distinct and non-empty.",
-    );
-  }
-}
+creditNotesRouter.param("id", validateParam(numericId));
 
 creditNotesRouter.get(
   "/:id",
@@ -55,13 +42,14 @@ creditNotesRouter.get(
 
 creditNotesRouter.post(
   "",
-  [checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT)],
+  [
+    checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT),
+    validateRequest({ body: creditNoteCreatePayload }),
+  ],
   async (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const dataSource = getAppDataSource();
-    const payload = req.body as CreditNoteCreate;
+    const payload = req.body as CreditNoteCreatePayload;
 
-    validateDateFields(payload, { credit_date: "Credit note date" }, true);
-    validateReferencedInvoiceDocumentIds(payload, false);
     validateItemUnits(payload.items);
     const creditNote = dataSource.manager.create(CreditNote, { ...payload });
 
@@ -122,15 +110,16 @@ creditNotesRouter.delete(
 
 creditNotesRouter.patch(
   "/:id",
-  [checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT)],
+  [
+    checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT),
+    validateRequest({ body: creditNoteUpdatePayload }),
+  ],
   async (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const { id } = req.params as Record<string, string>;
     const creditNoteId = parseInt(id);
-    const payload = req.body as CreditNoteUpdate;
+    const payload = req.body as CreditNoteUpdatePayload;
     const dataSource = getAppDataSource();
 
-    validateDateFields(payload, { credit_date: "Credit note date" }, false);
-    validateReferencedInvoiceDocumentIds(payload, true);
     validateItemUnits(payload.items);
     const creditNoteWithoutItems = { ...payload, items: undefined, id: creditNoteId };
 

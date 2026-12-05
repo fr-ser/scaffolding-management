@@ -9,19 +9,20 @@ import {
   OverdueNoticePaymentStatus,
   PaymentStatus,
 } from "@/global/types/appTypes";
-import {
-  PaginationQueryParameters,
-  PaginationResponse,
-  UserPermissions,
-} from "@/global/types/backendTypes";
+import { PaginationResponse, UserPermissions } from "@/global/types/backendTypes";
+import { validateRequest } from "@/helpers/validateRequest";
+import { ReportQuery, reportQuery } from "@/schemas/orders";
 
 export const reportRouter = express.Router();
 
 reportRouter.get(
   "/overdue-orders",
-  [checkPermissionMiddleware(UserPermissions.SUB_ORDERS_VIEW)],
-  async (req: express.Request, res: express.Response) => {
-    const { skip = 0, take = 100 } = req.query as PaginationQueryParameters;
+  [
+    checkPermissionMiddleware(UserPermissions.SUB_ORDERS_VIEW),
+    validateRequest({ query: reportQuery }),
+  ],
+  async (req: express.Request<object, unknown, unknown, ReportQuery>, res: express.Response) => {
+    const { skip, take } = req.query;
 
     const dataSource = getAppDataSource();
 
@@ -70,21 +71,25 @@ reportRouter.get(
   },
 );
 
-reportRouter.get("/prepared-orders", async (req: express.Request, res: express.Response) => {
-  const { skip = 0, take = 100 } = req.query as PaginationQueryParameters;
+reportRouter.get(
+  "/prepared-orders",
+  [validateRequest({ query: reportQuery })],
+  async (req: express.Request<object, unknown, unknown, ReportQuery>, res: express.Response) => {
+    const { skip, take } = req.query;
 
-  const dataSource = getAppDataSource();
+    const dataSource = getAppDataSource();
 
-  const databaseQuery = dataSource
-    .getRepository(Order)
-    .createQueryBuilder("order")
-    .leftJoinAndSelect("order.client", "client")
-    .where("order.status = :isPrepared", { isPrepared: OrderStatus.preparation })
-    .orderBy("order.created_at", "DESC")
-    .limit(take)
-    .offset(skip);
+    const databaseQuery = dataSource
+      .getRepository(Order)
+      .createQueryBuilder("order")
+      .leftJoinAndSelect("order.client", "client")
+      .where("order.status = :isPrepared", { isPrepared: OrderStatus.preparation })
+      .orderBy("order.created_at", "DESC")
+      .limit(take)
+      .offset(skip);
 
-  const result = await databaseQuery.getManyAndCount();
+    const result = await databaseQuery.getManyAndCount();
 
-  res.json({ data: result[0], totalCount: result[1] } as PaginationResponse<Order>);
-});
+    res.json({ data: result[0], totalCount: result[1] } as PaginationResponse<Order>);
+  },
+);
