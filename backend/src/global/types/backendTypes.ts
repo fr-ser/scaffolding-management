@@ -20,11 +20,6 @@ export enum UserPermissions {
   SUB_ORDERS_VIEW = "SUB_ORDERS_VIEW",
 }
 
-export interface PaginationQueryParameters {
-  skip?: number;
-  take?: number;
-}
-
 export interface PaginationResponse<T> {
   data: T[];
   totalCount: number;

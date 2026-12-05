@@ -61,8 +61,7 @@ clientsRouter.post(
   ],
   async (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const dataSource = getAppDataSource();
-    // The entity types leave out null for nullable columns, which a payload uses to clear a value.
-    const payload = req.body as ClientPayload as Partial<Client>;
+    const payload = req.body as ClientPayload;
     try {
       validateClientTaxData({
         reverse_vat: payload.reverse_vat ?? false,
@@ -117,8 +116,7 @@ clientsRouter.patch(
   async (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
-    // The entity types leave out null for nullable columns, which a payload uses to clear a value.
-    const payload = req.body as ClientPayload as Partial<Client>;
+    const payload = req.body as ClientPayload;
 
     let client: Client;
     try {

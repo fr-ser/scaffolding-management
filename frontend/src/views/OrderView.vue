@@ -111,9 +111,16 @@ type SubOrderTabData = {
 const directTabThreshold = 4;
 
 const onSaveOrder = async () => {
-  const payload = validation.validateAndCleanPayload({
-    ...orderInfo.value,
-    client_id: selectedClient.value?.id,
+  // Only the order fields: orderInfo also holds the loaded client and sub-orders.
+  const order = orderInfo.value;
+  const payload = validation.validateAndCleanPayload<OrderCreate>({
+    client_id: selectedClient.value?.id ?? "",
+    status: order.status,
+    title: order.title,
+    description: order.description,
+    can_have_cash_discount: order.can_have_cash_discount,
+    discount_duration: order.discount_duration,
+    discount_percentage: order.discount_percentage,
   });
   if (!payload) return;
 
@@ -121,7 +128,7 @@ const onSaveOrder = async () => {
     await updateOrder(`${route.params.id}`, payload);
     notifications.showNotification("Der Auftrag wurde gespeichert");
   } else {
-    await createOrder(payload as OrderCreate);
+    await createOrder(payload);
     router.push(getOrderListPath());
     notifications.showNotification("Ein neuer Auftrag wurde erstellt");
   }

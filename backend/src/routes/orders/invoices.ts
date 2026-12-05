@@ -7,28 +7,22 @@ import { InvoiceDocument } from "@/db/entities/documents";
 import { Invoice } from "@/db/entities/invoice";
 import { InvoiceItem } from "@/db/entities/order_items";
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
-import { InvoiceCreate, InvoiceUpdate } from "@/global/types/dataEditTypes";
 import { ApiError, isSQLiteConstraintErrorOnColumn } from "@/helpers/apiErrors";
 import { getBusinessDate } from "@/helpers/dates";
 import { findFirstUnusedNumber } from "@/helpers/findFirstUnusedNumber";
-import { validateDate, validateDateFields } from "@/helpers/validateDates";
 import { validateItemUnits } from "@/helpers/validateItems";
+import { validateParam, validateRequest } from "@/helpers/validateRequest";
 import { buildZugferdInvoiceData, validateZugferdInvoiceData } from "@/pdf/zugferd";
+import { numericId } from "@/schemas/common";
+import {
+  InvoiceCreatePayload,
+  InvoiceUpdatePayload,
+  invoiceCreatePayload,
+  invoiceUpdatePayload,
+} from "@/schemas/orders";
 
 export const invoicesRouter = express.Router();
-
-function validateInvoiceDates(payload: InvoiceUpdate, isCreate: boolean) {
-  validateDateFields(
-    payload,
-    { invoice_date: "Invoice date", payment_target: "Payment due date" },
-    isCreate,
-  );
-  if (isCreate || payload.service_dates !== undefined) {
-    if (!Array.isArray(payload.service_dates) || !payload.service_dates.length)
-      throw new ApiError(ErrorCode.INVALID_DATE, 400, "At least one service date is required.");
-    payload.service_dates.forEach((date) => validateDate(date, "Service date"));
-  }
-}
+invoicesRouter.param("id", validateParam(numericId));
 
 invoicesRouter.get(
   "/:id",
@@ -47,12 +41,14 @@ invoicesRouter.get(
 
 invoicesRouter.post(
   "",
-  [checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT)],
+  [
+    checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT),
+    validateRequest({ body: invoiceCreatePayload }),
+  ],
   async (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const dataSource = getAppDataSource();
-    const payload = req.body as InvoiceCreate;
+    const payload = req.body as InvoiceCreatePayload;
 
-    validateInvoiceDates(payload, true);
     validateItemUnits(payload.items);
     const invoice = dataSource.manager.create(Invoice, { ...payload });
 
@@ -113,14 +109,16 @@ invoicesRouter.delete(
 
 invoicesRouter.patch(
   "/:id",
-  [checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT)],
+  [
+    checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT),
+    validateRequest({ body: invoiceUpdatePayload }),
+  ],
   async (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const { id } = req.params as Record<string, string>;
     const invoiceId = parseInt(id);
-    const payload = req.body as InvoiceUpdate;
+    const payload = req.body as InvoiceUpdatePayload;
     const dataSource = getAppDataSource();
 
-    validateInvoiceDates(payload, false);
     validateItemUnits(payload.items);
     const invoiceWithoutItems = { ...payload, items: undefined, id: invoiceId };
 

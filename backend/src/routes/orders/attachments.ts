@@ -8,9 +8,13 @@ import { DROPBOX_PATH_PREFIX } from "@/config";
 import { DropboxFile, ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import { log } from "@/helpers/logging";
+import { parsePayload, validateParam } from "@/helpers/validateRequest";
+import { pathSegment } from "@/schemas/documents";
 import { deleteFile, getFileDownloadLink, getFilesInFolder, uploadFile } from "@/services/dropbox";
 
 export const attachmentsRouter = express.Router({ mergeParams: true });
+// The order ID (checked in the orders router) and the file name end up in Dropbox paths.
+attachmentsRouter.param("fileName", validateParam(pathSegment));
 
 attachmentsRouter.get(
   "/",
@@ -59,9 +63,16 @@ attachmentsRouter.post(
       return;
     }
 
+    const fileName = parsePayload(pathSegment, file.originalFilename, "file.name");
+    if (fileName.error) {
+      await fs.unlink(file.filepath);
+      next(fileName.error);
+      return;
+    }
+
     try {
       await uploadFile(
-        `${DROPBOX_PATH_PREFIX}/attachments/${req.params.orderId}/${file.originalFilename}`,
+        `${DROPBOX_PATH_PREFIX}/attachments/${req.params.orderId}/${fileName.data}`,
         file.filepath,
       );
     } catch (error) {
@@ -72,9 +83,9 @@ attachmentsRouter.post(
     }
 
     res.send({
-      name: file.originalFilename as string,
+      name: fileName.data,
       link: await getFileDownloadLink(
-        `${DROPBOX_PATH_PREFIX}/attachments/${req.params.orderId}/${file.originalFilename as string}`,
+        `${DROPBOX_PATH_PREFIX}/attachments/${req.params.orderId}/${fileName.data}`,
       ),
     } as DropboxFile);
   },

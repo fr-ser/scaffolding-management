@@ -18,34 +18,43 @@ import {
   AnyDocument,
   ErrorCode,
   PaginationResponse,
-  SaveDocumentsAsPdfPayload,
-  SendDocumentsAsEMail,
   UserPermissions,
 } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import { log } from "@/helpers/logging";
 import { mergeSortedDocuments, sanitizeFilename } from "@/helpers/utils";
+import { parsePayload, validateRequest } from "@/helpers/validateRequest";
 import { renderSinglePDF } from "@/pdf/documentPDF";
 import { renderMultiplePDF } from "@/pdf/renderPDF";
 import { creditNoteDocumentsRouter } from "@/routes/documents/credit_note_documents";
 import { invoiceDocumentsRouter } from "@/routes/documents/invoice_documents";
 import { offerDocumentsRouter } from "@/routes/documents/offer_documents";
 import { overdueNoticeDocumentsRouter } from "@/routes/documents/overdue_notice_documents";
+import {
+  DocumentListQuery,
+  PdfDownloadPayload,
+  SendEmailPayload,
+  documentListQuery,
+  pdfDownloadPayload,
+  sendEmailPayload,
+} from "@/schemas/documents";
 import { AttachmentInterface, sendMail } from "@/services/email";
 
 export const documentsRouter = express.Router();
 
 documentsRouter.get(
   "",
-  [checkPermissionMiddleware(UserPermissions.DOCUMENTS_VIEW)],
-  async (req: express.Request, res: express.Response) => {
+  [
+    checkPermissionMiddleware(UserPermissions.DOCUMENTS_VIEW),
+    validateRequest({ query: documentListQuery }),
+  ],
+  async (
+    req: express.Request<object, unknown, unknown, DocumentListQuery>,
+    res: express.Response,
+  ) => {
     // "regular" pagination will not work with this endpoint that returns data from
     // multiple tables.
-    interface QueryParams {
-      take?: number;
-      search?: string;
-    }
-    const { take = 300, search } = req.query as QueryParams;
+    const { take, search } = req.query;
 
     let baseInvoiceQuery: SelectQueryBuilder<InvoiceDocument>;
     let baseOfferQuery: SelectQueryBuilder<OfferDocument>;
@@ -122,9 +131,12 @@ documentsRouter.get(
 
 documentsRouter.post(
   "/pdf-download",
-  [checkPermissionMiddleware(UserPermissions.DOCUMENTS_VIEW)],
+  [
+    checkPermissionMiddleware(UserPermissions.DOCUMENTS_VIEW),
+    validateRequest({ body: pdfDownloadPayload }),
+  ],
   async (req: express.Request, res: express.Response, next: express.NextFunction) => {
-    const payload = req.body as SaveDocumentsAsPdfPayload;
+    const payload = req.body as PdfDownloadPayload;
 
     if (payload.length === 0) {
       next(new ApiError(ErrorCode.PDF_NO_DOCUMENTS_SELECTED));
@@ -238,17 +250,24 @@ documentsRouter.post(
   [checkPermissionMiddleware(UserPermissions.DOCUMENTS_SEND_EMAIL)],
   async (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const form = formidable({});
-    let payload: SendDocumentsAsEMail;
+    let rawPayload: unknown;
     let additionalAttachments: formidable.File[];
     try {
       const [fields, files] = await form.parse(req);
-      payload = JSON.parse(fields.payload as unknown as string) as SendDocumentsAsEMail;
+      rawPayload = fields.payload?.[0];
       additionalAttachments = files["additional-attachments"] || [];
     } catch (error) {
       log("Error getting data from request", error);
       next(error);
       return;
     }
+
+    const parsed = parsePayload(sendEmailPayload, rawPayload, "body.payload");
+    if (parsed.error) {
+      next(parsed.error);
+      return;
+    }
+    const payload: SendEmailPayload = parsed.data;
 
     const dataSource = getAppDataSource();
 

@@ -55,8 +55,7 @@ articlesRouter.patch(
   async (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
-    // The entity types leave out null for nullable columns, which a payload uses to clear a value.
-    const payload = req.body as ArticleUpdatePayload as Partial<Article>;
+    const payload = req.body as ArticleUpdatePayload;
 
     const storedArticle = await dataSource.manager.findOneBy(Article, { id });
     if (storedArticle == null) {
@@ -87,10 +86,7 @@ articlesRouter.post(
   ],
   async (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const dataSource = getAppDataSource();
-    const payload = req.body as ArticleCreatePayload as Omit<
-      Article,
-      "id" | "created_at" | "updated_at"
-    >;
+    const payload = req.body as ArticleCreatePayload;
     validateItemUnit(payload, "Article");
     try {
       const maxId =

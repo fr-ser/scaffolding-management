@@ -2,7 +2,13 @@ import { z } from "zod";
 
 import { ClientSalutation } from "@/global/types/appTypes";
 
-import { isoDate, omitServerManagedFields, optionalText, serverManagedFields } from "./common";
+import {
+  Payload,
+  isoDate,
+  omitServerManagedFields,
+  optionalText,
+  serverManagedFields,
+} from "./common";
 
 /** Used for both creation and partial updates: every client field is optional. */
 export const clientPayload = z
@@ -25,4 +31,4 @@ export const clientPayload = z
     vat_id: optionalText,
   })
   .transform(omitServerManagedFields);
-export type ClientPayload = z.infer<typeof clientPayload>;
+export type ClientPayload = Payload<typeof clientPayload>;

@@ -14,7 +14,7 @@ export function getRequest(
     params?: {
       [key: string]: string;
     };
-    body?: Record<string, unknown>;
+    body?: Record<string, unknown> | unknown[];
   } = {},
 ): Request {
   const defaultOptions = { userName: USER_ADMIN_NAME, method: "GET", params: {} };
