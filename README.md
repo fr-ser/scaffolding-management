@@ -28,43 +28,18 @@ Then run `cd backend && make db-seed` to create a local database with seed data.
 Then run `make start-be` and `make start-fe` in different terminals.
 Now you can visit the URL shown in the frontend command to visit the page.
 
-For the credentials see the backend README.
+The login credentials are the `USER_*` values in `.env.development`.
 
 ### Testing
 
-The backend and frontend have independent tests.
+Run `make test-all` to run the backend, frontend, and e2e tests.
+The e2e tests live in the root workspace:
 
-The root workspace contains the e2e tests.
-
-Run `make test-all` to run all available tests across all levels.
-Run `npm run lint` from the root to lint the e2e tests.
-
-#### E2E Tests
-
-The following hints can help running e2e tests:
-
-- in order to run the tests against an isolated test database use:
-  `npm run test:e2e`
-  - the isolated test database is regenerated from seed data for each Playwright run.
-- in order to run tests with a UI against the running development instance on port 3001 use:
-  `make test-e2e-dev`
+- `npm run test:e2e` runs them against an isolated test database, regenerated from seed data for each run
+- `make test-e2e-dev` runs them with a UI against the running development instance on port 3001
 
 ## Deployment
 
-The application is deployed either via the manually started `deploy` GitHub Actions workflow or locally via the `make deploy-build` command.
-See [`deployment/README.md`](./deployment/README.md) for details.
-
-Local deployments require SSH access to the target environment and these environment variables:
-
-- SSH_USER
-- SSH_ADDRESS
-- SSH_PORT
-
-### UAT Environment
-
-The project includes a User Acceptance Testing (UAT) environment hosted on the same server as production but on a different port (default 3001).
-It uses the development configuration and is isolated from production data.
-
-- `make uat-deploy`: Build and deploy to the UAT environment.
-- `make uat-start`: Start the UAT service on the server.
-- `make uat-stop`: Stop the UAT service on the server.
+Production is deployed via the manually started `deploy` GitHub Actions workflow or locally via `make deploy-build`.
+A UAT instance runs on the same server.
+See [`deployment/README.md`](./deployment/README.md) for both.

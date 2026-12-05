@@ -1,31 +1,15 @@
 # Backend
 
-## Development
-
-Run `make db-seed` to get a local database with some data.
-Run `make db-seed-overwrite` to reseed and overwrite existing data.
-
-Run `npm run dev` to start the backend.
-
-Run `npm run test` to run all tests.
-
-### Authorization
-
-The backend uses basic auth and the users and their passwords are defined in the environment file.
+Common commands are listed in the root `README.md` and `AGENTS.md`, all Make targets via `make help`.
+Local commands use the root `.env.development`.
+Users and their passwords for the basic auth are defined there too.
 
 ## Tasks
 
-The backend contains a "main" service, which is the backend server.
+Besides the server, the backend contains tasks that run as cron jobs (see `deployment/README.md`).
+Run them locally with the `make task-*` targets.
 
-However, there are also "tasks", which are executed as cron jobs in this repository.
-
-### Configuration variables
-
-The required configuration is provided by the `local.env` file.
-
-If, however, for development purposes you want to use different ones (i.e. to send a real email when working on the email task), you can use environment variables.
-
-A very nice tool for that is [direnv](https://direnv.net/).
+To use different configuration values while working on a task (e.g. to send a real email), override them with environment variables, for example via [direnv](https://direnv.net/).
 
 ## E-invoices
 
@@ -52,8 +36,16 @@ cd backend && npm run build && CONFIG_PATH=../.env.development npx ts-node --req
 
 ## Migrations
 
-In order to create migrations use the following command:
-`CONFIG_PATH=local.env NODE_OPTIONS='--require tsconfig-paths/register' npx typeorm-ts-node-commonjs migration:generate ./src/migrations/update-post-table --dataSource ./src/db/dataSource.ts`.
+To create a migration (replace `update-post-table` with a descriptive name):
 
-In order to run migrations use:
-`CONFIG_PATH=local.env NODE_OPTIONS='--require tsconfig-paths/register' npx typeorm-ts-node-commonjs migration:run --dataSource ./src/db/dataSource.ts`.
+```bash
+CONFIG_PATH=../.env.development NODE_OPTIONS='--require tsconfig-paths/register' npx typeorm-ts-node-commonjs migration:generate ./src/migrations/update-post-table --dataSource ./src/db/dataSource.ts
+```
+
+To run migrations against the development database:
+
+```bash
+CONFIG_PATH=../.env.development NODE_OPTIONS='--require tsconfig-paths/register' npx typeorm-ts-node-commonjs migration:run --dataSource ./src/db/dataSource.ts
+```
+
+For deployed environments see `deployment/README.md`.

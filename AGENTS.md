@@ -10,64 +10,33 @@ Frontend: Vue 3/TypeScript/Vite/PrimeVue/TailwindCSS.
 
 ## Tooling Conventions
 
-**Make** is for three things:
+**npm run** is only for the classic per-package commands: `dev`, `build`, `test`, `lint`, `format`.
+They stay in `package.json` because CI, editors, and developers expect them there.
 
-- Cross-workspace commands that span multiple packages (`build-all`, `test-all`, `lint-all`, `format-all`, `install-all`)
-- Multi-step or complex commands that benefit from Makefile's sequential syntax (deployment targets)
-- Custom dev commands specific to this project (`start-be`/`start-fe`, `test-e2e-dev`)
-- Package-level custom commands live in that package's own `Makefile` (e.g. `backend/Makefile`)
+Everything else goes in a **Makefile**:
 
-**npm run** is for the classic per-package commands only: `dev`, `build`, `test`, `lint`, `format`.
-These stay in `package.json` for familiarity — CI, editors, and developers expect them there.
+- Root `Makefile`: commands spanning packages (`*-all`), multi-step commands (deployment), and project-specific dev commands (`start-be`, `test-e2e-dev`)
+- Package `Makefile` (e.g. `backend/Makefile`): package-specific commands
 
-When adding a new command: if it is `dev/build/test/lint/format`, add it to the relevant `package.json`.
-Everything else goes in the `Makefile`.
+## Commands
 
-## Common Commands
+Run `make help` (in the root or `backend/`) to list all Make targets.
 
 ```bash
-make build-all        # Build both frontend and backend for production
-make test-all         # Run backend, frontend, and e2e tests
-npm run test:e2e      # Run Playwright tests against an isolated test database
-make test-e2e-dev     # Run Playwright tests with UI (against dev instance on :3001)
-make lint-all         # Lint across root, backend, and frontend
-make format-all       # Format across root, backend, and frontend
+make install-all      # Install dependencies of root, backend, and frontend
+make build-all        # Production build of backend and frontend
+make test-all         # Backend, frontend, and e2e tests
+make lint-all         # Lint root, backend, and frontend (also: make format-all)
+npm run test:e2e      # Playwright tests against an isolated test database
+make test-e2e-dev     # Playwright with UI against the running dev instance on :3001
+cd backend && npx vitest run src/tests/someFile.test.ts  # Single backend test file
 ```
 
-**Backend (in `backend/`):**
+In `backend/` and `frontend/`, `npm run test` includes linting (and type checking in the frontend), `npm run format` auto-fixes ESLint and Prettier issues.
+The root `npm run lint` covers the e2e tests in `tests/`.
+Backend Make targets: `db-seed`, `db-seed-overwrite`, `generate-pdf-snapshots`, and `task-*` to run a cron task locally.
 
-```bash
-npm run build              # Compile TypeScript (tsc + tsc-alias)
-npm run test               # Lint + unit tests
-make db-seed               # Seed the development database
-make db-seed-overwrite     # Seed the development database, overwriting existing data
-make task-backup           # Run the backup task
-make task-overdue-email    # Run the overdue email task
-make task-prepared-orders-email  # Run the prepared orders email task
-make generate-pdf-snapshots      # Regenerate PDF test snapshots
-```
-
-**Frontend (in `frontend/`):**
-
-```bash
-npm run build          # Production build
-npm run test           # Lint + type check + unit tests
-npm run format         # Auto-fix ESLint + Prettier
-```
-
-**Tests (from root):**
-
-```bash
-make test-all          # Run all tests across the project
-npm run lint           # Lint root-level e2e tests
-npm run test:e2e       # Playwright E2E tests against an isolated test database
-make test-e2e-dev      # E2E tests with UI (against dev instance on :3001)
-# Run single test file:
-cd backend && npx vitest run src/tests/someFile.test.ts
-```
-
-Automated Playwright e2e tests use `.env.test` and regenerate `backend/test.db` from seed data before each run.
-`make test-e2e-dev` is the exception and runs with the UI against the already-running development instance on `:3001`.
+`npm run test:e2e` uses `.env.test` and regenerates `backend/test.db` from seed data before each run.
 
 ## Architecture
 
@@ -75,7 +44,7 @@ Automated Playwright e2e tests use `.env.test` and regenerate `backend/test.db` 
 
 Frontend (Vue SPA on :5173) → Vite proxy `/api` → Backend (Express on :3001) → SQLite via TypeORM
 
-In production, the backend serves the built frontend as static files from `backend/dist/static/`.
+In production, the frontend build is copied into `backend/dist/static/` and served by the backend.
 
 ### Backend Structure (`backend/src/`)
 
@@ -158,8 +127,9 @@ Each document type mirrors the data of its source entity (Offer / Invoice / Over
 
 - **Admin** and **Partner** have full access
 - **Invoicing** can manage documents and update orders but not edit clients/articles
-- **Employee** is read-only.
-  Users/passwords configured via environment variables.
+- **Employee** is read-only
+
+Users and passwords are configured via environment variables.
 
 ## Environment Configuration
 
@@ -217,13 +187,11 @@ In tests, UI selector strings (e.g. `getByRole("button", { name: "Speichern" })`
 
 ## Deployment
 
-- Target: Remote, manually managed VPC via SSH.
-- Process managed by PM2 (`deployment/pm2.config.js`).
-- Deployed via the manually started `deploy` GitHub Actions workflow (`.github/workflows/deploy.yml`), or locally with the `deploy-*` Makefile targets.
-  Both call the same root Makefile targets, which run the targets in `deployment/Makefile` on the server.
-- Frontend build is copied into `backend/dist/static/` and served as static files.
-- The PNGs in `frontend/public/` are placeholders: production builds leave them out, the server keeps the real ones and the backend refuses to start without them (see `deployment/README.md`, "Images").
+See `deployment/README.md`.
+The app runs under PM2 on a manually managed server and is deployed via the manually started `deploy` GitHub Actions workflow or the root `deploy-*` Makefile targets.
+Both paths use the same root Makefile targets, which run the targets in `deployment/Makefile` on the server, so change deployment steps there.
+The PNGs in `frontend/public/` are placeholders: production builds leave them out and the backend refuses to start in production without the real ones.
 
 **IMPORTANT: Never run deployment commands.**
-Do not execute `make deploy`, `make sync-db`, any `scp` transfers, or any SSH commands targeting the production server.
+Do not run the `deploy-*` or `uat-*` Makefile targets, the targets in `deployment/Makefile`, `scp` transfers, or SSH commands targeting the server.
 Deployment must always be done manually by the user.
