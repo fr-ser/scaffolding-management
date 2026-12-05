@@ -31,13 +31,6 @@ export function formatDateToIsoString(dateToIsoString: Date) {
   return format(dateToIsoString, "yyyy-MM-dd");
 }
 
-export class ValidationError extends Error {
-  constructor(message?: string) {
-    super(message || "ValidationError");
-    this.name = "ValidationError";
-  }
-}
-
 /**
  * Trims string properties and replaces empty strings with null.
  * The primary use of this is to clean up data before sending it to the backend.

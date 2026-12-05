@@ -36,7 +36,7 @@ import {
 } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import type { InvoiceDocument, Order, OverdueNotice } from "@/global/types/entities";
-import { ValidationError, formatDateToIsoString } from "@/helpers/utils";
+import { formatDateToIsoString } from "@/helpers/utils";
 
 const props = defineProps<{
   existingOverdueNotice?: OverdueNotice;
@@ -142,24 +142,19 @@ async function onClickedDelete() {
 const validation = useOverdueNoticeValidation();
 
 async function onClickSave() {
-  let payload;
-  try {
-    payload = validation.validateAndCleanPayload({
-      order_id: props.order.id,
-      payments_until: paymentsUntil.value ? formatDateToIsoString(paymentsUntil.value) : "",
-      notice_date: noticeDate.value ? formatDateToIsoString(noticeDate.value) : "",
-      notice_level: noticeLevel.value,
-      payment_target: paymentTarget.value ? formatDateToIsoString(paymentTarget.value) : "",
-      payment_status: paymentStatus.value,
-      notice_costs: noticeCosts.value,
-      default_interest: defaultInterest.value,
-      description: description.value,
-      invoice_documents: itemsArray.value.map((item) => item.id),
-    });
-  } catch (err) {
-    if (err instanceof ValidationError) return;
-    else throw err;
-  }
+  const payload = validation.validateAndCleanPayload({
+    order_id: props.order.id,
+    payments_until: paymentsUntil.value ? formatDateToIsoString(paymentsUntil.value) : "",
+    notice_date: noticeDate.value ? formatDateToIsoString(noticeDate.value) : "",
+    notice_level: noticeLevel.value,
+    payment_target: paymentTarget.value ? formatDateToIsoString(paymentTarget.value) : "",
+    payment_status: paymentStatus.value,
+    notice_costs: noticeCosts.value,
+    default_interest: defaultInterest.value,
+    description: description.value,
+    invoice_documents: itemsArray.value.map((item) => item.id),
+  });
+  if (!payload) return;
 
   if (finalExistingSubOrder.value != null) {
     await updateOverdueNotice(finalExistingSubOrder.value.id, payload);

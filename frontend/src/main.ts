@@ -9,7 +9,6 @@ import { createApp } from "vue";
 import App from "@/App.vue";
 import "@/assets/main.css";
 import { showGlobalErrorToast } from "@/composables/useNotifications";
-import { ValidationError } from "@/helpers/utils";
 import router from "@/router";
 
 const app = createApp(App);
@@ -36,8 +35,6 @@ app.use(router);
 app.directive("tooltip", Tooltip);
 
 function errorHandler(err: unknown) {
-  // validation errors have already shown their own message to the user
-  if (err instanceof ValidationError) return;
   showGlobalErrorToast("Ein Fehler ist aufgetreten: " + String(err));
 }
 

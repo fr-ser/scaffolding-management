@@ -25,7 +25,7 @@ import { DocumentKind, PaymentStatus } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import type { CreditNoteItemCreate } from "@/global/types/dataEditTypes";
 import type { CreditNote, InvoiceDocument, Order } from "@/global/types/entities";
-import { ValidationError, formatDateToIsoString } from "@/helpers/utils";
+import { formatDateToIsoString } from "@/helpers/utils";
 
 const props = defineProps<{
   existingCreditNote?: CreditNote;
@@ -92,24 +92,19 @@ async function onDeleteCreditNote() {
 const validation = useCreditNoteValidation();
 
 async function onSaveCreditNote() {
-  let payload;
-  try {
-    payload = validation.validateAndCleanPayload({
-      order_id: props.order.id,
-      status: status.value,
-      description: description.value,
-      credit_date: creditDate.value ? formatDateToIsoString(creditDate.value) : "",
-      items: [...creditNoteItemsArray.value],
-      referenced_invoice_document_ids: selectedInvoiceDocumentIds.value,
-    });
-  } catch (err) {
-    if (err instanceof ValidationError) return;
-    else throw err;
-  }
+  const validated = validation.validateAndCleanPayload({
+    order_id: props.order.id,
+    status: status.value,
+    description: description.value,
+    credit_date: creditDate.value ? formatDateToIsoString(creditDate.value) : "",
+    items: [...creditNoteItemsArray.value],
+    referenced_invoice_document_ids: selectedInvoiceDocumentIds.value,
+  });
+  if (!validated) return;
 
-  payload = {
-    ...payload,
-    items: payload.items.map((item) => ({
+  const payload = {
+    ...validated,
+    items: validated.items.map((item) => ({
       ...item,
       price: item.price != null ? -Math.abs(item.price) : item.price,
     })),
