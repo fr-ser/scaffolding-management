@@ -89,6 +89,12 @@ This needs SSH access to the server and the `SSH_USER`, `SSH_ADDRESS`, and `SSH_
 - `make deploy-upgrade` (or `make deploy-upgrade-with-migrations`) activates it (causes brief downtime)
 - `make deploy-revert` rolls back to the previous version
 
+## Deployed Version
+
+Every build records its commit, branch, uncommitted changes, and build time in `dist/build-info.txt`.
+`make deploy-version` prints it for the active version on the server and lists the commits on `main` that are not deployed yet.
+On the server, the file is `~/apps/scaffolding/dist/build-info.txt` (and `~/apps/next-scaffolding/dist/build-info.txt` for an uploaded but not yet activated version).
+
 ## Database Migrations
 
 Migrations never run on application startup.
