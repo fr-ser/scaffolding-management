@@ -36,6 +36,7 @@ const options = computed(() => {
     filter
     autoFilterFocus
     resetFilterOnHide
+    emptyFilterMessage="Keine Ergebnisse gefunden"
     showClear
     class="w-full"
     data-testid="unit-select"
