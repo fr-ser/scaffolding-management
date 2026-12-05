@@ -5,14 +5,11 @@ import { checkPermissionMiddleware } from "@/authorization";
 import { getAppDataSource } from "@/db";
 import { Client } from "@/db/entities/client";
 import { Order } from "@/db/entities/order";
-import {
-  ErrorCode,
-  PaginationQueryParameters,
-  PaginationResponse,
-  UserPermissions,
-} from "@/global/types/backendTypes";
+import { ErrorCode, PaginationResponse, UserPermissions } from "@/global/types/backendTypes";
 import { ApiError, isSQLiteConstraintError } from "@/helpers/apiErrors";
-import { validateDate } from "@/helpers/validateDates";
+import { validateRequest } from "@/helpers/validateRequest";
+import { ClientPayload, clientPayload } from "@/schemas/clients";
+import { ListQuery, listQuery } from "@/schemas/common";
 
 export const clientsRouter = express.Router();
 
@@ -22,53 +19,60 @@ function validateClientTaxData(client: { reverse_vat?: unknown; vat_id?: unknown
   }
 }
 
-clientsRouter.get("/", async (req: express.Request, res: express.Response) => {
-  const { skip = 0, take = 100 } = req.query as PaginationQueryParameters;
-  const { search } = req.query as { search?: string };
+clientsRouter.get(
+  "/",
+  [validateRequest({ query: listQuery })],
+  async (req: express.Request<object, unknown, unknown, ListQuery>, res: express.Response) => {
+    const { skip, take, search } = req.query;
 
-  const dataSource = getAppDataSource();
+    const dataSource = getAppDataSource();
 
-  let baseQuery: SelectQueryBuilder<Client>;
+    let baseQuery: SelectQueryBuilder<Client>;
 
-  if (!search) {
-    baseQuery = dataSource.manager.createQueryBuilder(Client, "client");
-  } else {
-    baseQuery = dataSource.manager
-      .createQueryBuilder(Client, "client")
-      .where(
-        "first_name || ' ' || last_name LIKE '%' || :nameSearch || '%' " +
-          "OR company_name LIKE '%' || :nameSearch || '%'",
-        {
-          nameSearch: search,
-          companySearch: search,
-        },
-      );
-  }
+    if (!search) {
+      baseQuery = dataSource.manager.createQueryBuilder(Client, "client");
+    } else {
+      baseQuery = dataSource.manager
+        .createQueryBuilder(Client, "client")
+        .where(
+          "first_name || ' ' || last_name LIKE '%' || :nameSearch || '%' " +
+            "OR company_name LIKE '%' || :nameSearch || '%'",
+          {
+            nameSearch: search,
+            companySearch: search,
+          },
+        );
+    }
 
-  const result = await Promise.all([
-    baseQuery.take(take).skip(skip).orderBy("created_at", "DESC").getMany(),
-    baseQuery.getCount(),
-  ]);
+    const result = await Promise.all([
+      baseQuery.take(take).skip(skip).orderBy("created_at", "DESC").getMany(),
+      baseQuery.getCount(),
+    ]);
 
-  res.json({ data: result[0], totalCount: result[1] } as PaginationResponse<Client>);
-});
+    res.json({ data: result[0], totalCount: result[1] } as PaginationResponse<Client>);
+  },
+);
 
 clientsRouter.post(
   "/",
-  [checkPermissionMiddleware(UserPermissions.CLIENTS_EDIT)],
+  [
+    checkPermissionMiddleware(UserPermissions.CLIENTS_EDIT),
+    validateRequest({ body: clientPayload }),
+  ],
   async (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const dataSource = getAppDataSource();
-    if (req.body.birthday != null) validateDate(req.body.birthday, "Birthday");
+    // The entity types leave out null for nullable columns, which a payload uses to clear a value.
+    const payload = req.body as ClientPayload as Partial<Client>;
     try {
       validateClientTaxData({
-        reverse_vat: req.body.reverse_vat === undefined ? false : req.body.reverse_vat,
-        vat_id: req.body.vat_id,
+        reverse_vat: payload.reverse_vat ?? false,
+        vat_id: payload.vat_id,
       });
       const maxId = await dataSource.manager.query(
         "SELECT max(cast(substr(id,2) as integer)) as max_id from client",
       );
       const client = dataSource.manager.create(Client, {
-        ...req.body,
+        ...payload,
         id: `K${maxId[0].max_id + 1}`,
       });
       const results = await dataSource.manager.save(Client, client);
@@ -106,16 +110,20 @@ clientsRouter.delete(
 
 clientsRouter.patch(
   "/:id",
-  [checkPermissionMiddleware(UserPermissions.CLIENTS_EDIT)],
+  [
+    checkPermissionMiddleware(UserPermissions.CLIENTS_EDIT),
+    validateRequest({ body: clientPayload }),
+  ],
   async (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
+    // The entity types leave out null for nullable columns, which a payload uses to clear a value.
+    const payload = req.body as ClientPayload as Partial<Client>;
 
-    if (req.body.birthday != null) validateDate(req.body.birthday, "Birthday");
     let client: Client;
     try {
       client = await dataSource.transaction(async (manager) => {
-        await manager.update(Client, id, req.body);
+        if (Object.keys(payload).length > 0) await manager.update(Client, id, payload);
         const updatedClient = await manager.findOneBy(Client, { id });
         if (!updatedClient) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
         validateClientTaxData(updatedClient);

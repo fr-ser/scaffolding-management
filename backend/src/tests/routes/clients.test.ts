@@ -154,4 +154,69 @@ describe("Clients routes", () => {
     expect(response.status).toBe(400);
     expect((await response.json()).error.code).toBe(ErrorCode.ENTITY_NOT_FOUND);
   });
+
+  test("rejects payloads that do not match the client schema", async () => {
+    const client = getClient();
+    await appDataSource.manager.save(Client, client);
+    for (const body of [
+      { first_name: 1 },
+      { salutation: "Sir" },
+      { reverse_vat: "yes" },
+      { country: null },
+      { unknown_field: "value" },
+      { orders: [] },
+    ]) {
+      const create = await fetch(getRequest(server, "api/clients", { method: "POST", body }));
+      expect(create.status).toBe(400);
+      expect((await create.json()).error.code).toBe(ErrorCode.INVALID_PAYLOAD);
+
+      const update = await fetch(
+        getRequest(server, `api/clients/${client.id}`, { method: "PATCH", body }),
+      );
+      expect(update.status).toBe(400);
+      expect((await update.json()).error.code).toBe(ErrorCode.INVALID_PAYLOAD);
+    }
+    expect(await appDataSource.manager.findOneByOrFail(Client, { id: client.id })).toMatchObject({
+      first_name: client.first_name,
+      salutation: client.salutation,
+    });
+  });
+
+  test("ignores server-managed fields sent back by the frontend", async () => {
+    const client = getClient();
+    await appDataSource.manager.save(Client, client);
+    const stored = await appDataSource.manager.findOneByOrFail(Client, { id: client.id });
+
+    const response = await fetch(
+      getRequest(server, `api/clients/${client.id}`, {
+        method: "PATCH",
+        body: { ...stored, id: "K-other", created_at: 5, first_name: "Changed" },
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      id: client.id,
+      created_at: stored.created_at,
+      first_name: "Changed",
+    });
+    expect(await appDataSource.manager.findOneBy(Client, { id: "K-other" })).toBeNull();
+  });
+
+  test("validates the list query", async () => {
+    await appDataSource.getRepository(Client).save([getClient(), getClient()]);
+    const page = await fetch(getRequest(server, "api/clients", { params: { take: "1" } }));
+    expect(page.status).toBe(200);
+    expect((await page.json()).data).toHaveLength(1);
+
+    const invalidQueries: Record<string, string>[] = [
+      { take: "abc" },
+      { skip: "-1" },
+      { unknown: "1" },
+    ];
+    for (const params of invalidQueries) {
+      const response = await fetch(getRequest(server, "api/clients", { params }));
+      expect(response.status).toBe(400);
+      expect((await response.json()).error.code).toBe(ErrorCode.INVALID_PAYLOAD);
+    }
+  });
 });

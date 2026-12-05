@@ -54,6 +54,7 @@ In production, the frontend build is copied into `backend/dist/static/` and serv
 - `authorization.ts` — Basic Auth middleware + 4-role permission system (Admin, Partner, Invoicing, Employee)
 - `db/dataSource.ts` — TypeORM SQLite datasource; entities in `db/entities/`
 - `routes/` — Express routers per domain: `clients.ts`, `articles.ts`, `users.ts`, `orders/`, `documents/`
+- `schemas/` — zod schemas for request bodies, query and route parameters, applied with the `validateRequest` middleware
 - `pdf/` — PDFKit-based PDF generation (invoice, offer, reminder)
 - `services/` — `email.ts` (Nodemailer), `dropbox.ts` (cloud backup)
 - `tasks/` — Standalone cron job scripts: `backup/`, `overdue_email/`, `prepared_orders_mail/`
@@ -165,6 +166,11 @@ In tests, UI selector strings (e.g. `getByRole("button", { name: "Speichern" })`
 - Data already in the database should be considered correct.
   SQLite's column types are loose, so where that is not enough we rely on backend validation at write time instead.
 - If we find a case where stored data needs to be correct but the write path lacks validation for it, add the missing validation there rather than re-checking or type-guarding the value every time it is read.
+- Request bodies, query and route parameters are parsed with zod schemas from `schemas/` via the `validateRequest` middleware (`helpers/validateRequest.ts`).
+  Body schemas are strict: unknown fields are rejected with `INVALID_PAYLOAD`, except the server-managed `id`, `created_at` and `updated_at`, which are accepted and dropped because the frontend sends entities back as it received them.
+  Handlers use the parsed values (e.g. numbers in the query), never the raw request.
+  Checks that need stored data or span several fields (e.g. reverse-charge VAT ID, item units on partial updates) stay in the route after the schema.
+  So far only the clients and articles routes are covered (issue #162).
 - Stored strings are never blank: a missing value is stored as `null`.
   The API rejects empty or whitespace-only strings in request bodies (`rejectBlankStrings` middleware), so code reading the data must not trim or check for empty strings.
 
