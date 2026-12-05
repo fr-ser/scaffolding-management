@@ -185,6 +185,7 @@ In tests, UI selector strings (e.g. `getByRole("button", { name: "Speichern" })`
 ### Markdown / Documentation
 
 - Use one sentence per line in prose paragraphs (applies to this file and any other markdown docs in this repo).
+- This file is only for agents: the READMEs are for humans and must not refer to it, so put anything humans need there instead.
 
 ## Deployment
 
