@@ -13,6 +13,7 @@ import { ApiError } from "@/helpers/apiErrors";
 import { getBusinessDate } from "@/helpers/dates";
 import { findFirstUnusedNumber } from "@/helpers/findFirstUnusedNumber";
 import { validateDateFields } from "@/helpers/validateDates";
+import { validateItemUnits } from "@/helpers/validateItems";
 import { CreditNoteValidationError, buildZugferdCreditNoteData } from "@/pdf/zugferd";
 
 export const creditNotesRouter = express.Router();
@@ -61,6 +62,7 @@ creditNotesRouter.post(
 
     validateDateFields(payload, { credit_date: "Credit note date" }, true);
     validateReferencedInvoiceDocumentIds(payload, false);
+    validateItemUnits(payload.items);
     const creditNote = dataSource.manager.create(CreditNote, { ...payload });
 
     try {
@@ -129,6 +131,7 @@ creditNotesRouter.patch(
 
     validateDateFields(payload, { credit_date: "Credit note date" }, false);
     validateReferencedInvoiceDocumentIds(payload, true);
+    validateItemUnits(payload.items);
     const creditNoteWithoutItems = { ...payload, items: undefined, id: creditNoteId };
 
     try {

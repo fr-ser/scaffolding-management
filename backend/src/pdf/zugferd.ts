@@ -19,6 +19,7 @@ import {
 import { ArticleKind } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { CreditNoteDocument, InvoiceDocument, OrderItem } from "@/global/types/entities";
+import { getItemUnitCode } from "@/global/units";
 import { ApiError } from "@/helpers/apiErrors";
 import { log } from "@/helpers/logging";
 
@@ -103,7 +104,8 @@ export function buildZugferdInvoiceData(
   }
   const lines: Invoice["ubl:Invoice"]["cac:InvoiceLine"][number][] = billableItems.map(
     (item, index) => {
-      requiredText(item.unit, `Unit of item ${index + 1}`);
+      const unitCode = getItemUnitCode(requiredText(item.unit, `Unit of item ${index + 1}`));
+      if (!unitCode) throw new InvoiceValidationError(`Unit of item ${index + 1} is unknown.`);
       if (
         item.price == null ||
         item.amount == null ||
@@ -119,7 +121,7 @@ export function buildZugferdInvoiceData(
         "cbc:ID": String(index + 1),
         ...(lineNotes[index] && { "cbc:Note": lineNotes[index] }),
         "cbc:InvoicedQuantity": String(item.amount),
-        "cbc:InvoicedQuantity@unitCode": "C62",
+        "cbc:InvoicedQuantity@unitCode": unitCode,
         "cbc:LineExtensionAmount": getInvoiceLineNet(item.price, item.amount).toFixed(2),
         "cbc:LineExtensionAmount@currencyID": "EUR",
         "cac:Item": {
