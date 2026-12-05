@@ -13,6 +13,17 @@ When the environment files need to be updated it has to be done in two places:
   - This needs to be done on the remote before restarting the backend
   - Each upgrade carries it over from the previous install
 
+## Images (Logo and Favicon)
+
+The PNGs in `frontend/public/` (`logo_pdf.png` for the PDF header, `favicon.png`) are placeholders, so the real branding stays out of git and CI.
+Builds (local, CI, tests) ship the placeholders; the real images only exist on the server in `~/apps/scaffolding/dist/static/`.
+
+- Each upgrade copies every `*.png` from the live install over the freshly uploaded ones, so production PNGs always win over the repository
+- To change a production image, replace the file in `~/apps/scaffolding/dist/static/` (no deployment needed, PDFs read it at render time)
+- On a fresh install, copy the real PNGs there by hand
+- Only `*.png` is carried over: other image formats ship as they are in the repository
+- UAT is not handled: each `make uat-deploy` overwrites its images with the placeholders
+
 ## Release via CI
 
 The `deploy` workflow (`.github/workflows/deploy.yml`) is started manually from the GitHub Actions tab and only runs on `main`.

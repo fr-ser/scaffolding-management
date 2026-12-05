@@ -222,6 +222,7 @@ In tests, UI selector strings (e.g. `getByRole("button", { name: "Speichern" })`
 - Deployed via the manually started `deploy` GitHub Actions workflow (`.github/workflows/deploy.yml`), or locally with the `deploy-*` Makefile targets.
   Both call the same root Makefile targets, which run the targets in `deployment/Makefile` on the server.
 - Frontend build is copied into `backend/dist/static/` and served as static files.
+- The PNGs in `frontend/public/` are placeholders; production keeps the real ones on the server (see `deployment/README.md`, "Images").
 
 **IMPORTANT: Never run deployment commands.**
 Do not execute `make deploy`, `make sync-db`, any `scp` transfers, or any SSH commands targeting the production server.
