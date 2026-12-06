@@ -7,7 +7,7 @@ import { z } from "zod";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { apiErrorHandler } from "@/helpers/middleware";
 import { validateRequest } from "@/helpers/validateRequest";
-import { isoDate, listQuery } from "@/schemas/common";
+import { isoDate, listQuery, optionalText, text } from "@/schemas/common";
 
 let server: Server;
 let baseUrl: string;
@@ -25,6 +25,19 @@ beforeAll(async () => {
   app.post(
     "/body",
     validateRequest({ body: z.strictObject({ title: z.string(), date: isoDate.optional() }) }),
+    (req, res) => {
+      res.json(req.body);
+    },
+  );
+  app.post(
+    "/text",
+    validateRequest({
+      body: z.strictObject({
+        title: text,
+        city: optionalText,
+        items: z.array(z.strictObject({ unit: optionalText })).optional(),
+      }),
+    }),
     (req, res) => {
       res.json(req.body);
     },
@@ -103,4 +116,32 @@ test("passes valid bodies on", async () => {
   const response = await post({ title: "Title", date: "2024-02-29" });
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ title: "Title", date: "2024-02-29" });
+});
+
+test("rejects blank strings anywhere in the body", async () => {
+  for (const [body, path] of [
+    [{ title: "" }, "body.title"],
+    [{ title: "Title", items: [{ unit: " \n " }] }, "body.items.0.unit"],
+  ] as const) {
+    const response = await fetch(`${baseUrl}/text`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toEqual({
+      code: ErrorCode.BLANK_STRING,
+      detail: `${path}: must not be blank`,
+    });
+  }
+});
+
+test("accepts null values and non-blank strings", async () => {
+  const response = await fetch(`${baseUrl}/text`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title: " Title ", city: null, items: [{ unit: null }] }),
+  });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ title: " Title ", city: null, items: [{ unit: null }] });
 });

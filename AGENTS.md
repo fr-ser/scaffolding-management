@@ -174,7 +174,8 @@ In tests, UI selector strings (e.g. `getByRole("button", { name: "Speichern" })`
   Checks that need stored data or span several fields (e.g. reverse-charge VAT ID, item units on partial updates) stay in the route after the schema.
   The frontend sends only the fields an endpoint accepts, not its UI state or loaded relations.
 - Stored strings are never blank: a missing value is stored as `null`.
-  The API rejects empty or whitespace-only strings in request bodies (`rejectBlankStrings` middleware), so code reading the data must not trim or check for empty strings.
+  The API rejects empty or whitespace-only strings in request bodies (`BLANK_STRING`): body schemas use `text` / `optionalText` from `schemas/common.ts` instead of `z.string()`, which `tests/schemas.test.ts` enforces.
+  Code reading the data must not trim or check for empty strings.
 
 ### Dates and Timestamps
 

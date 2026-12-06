@@ -2,13 +2,13 @@ import { z } from "zod";
 
 import { ArticleKind } from "@/global/types/appTypes";
 
-import { Payload, omitServerManagedFields, serverManagedFields } from "./common";
+import { Payload, omitServerManagedFields, serverManagedFields, text } from "./common";
 
 const articleFields = {
   kind: z.enum(ArticleKind),
-  title: z.string(),
-  description: z.string(),
-  unit: z.string().nullable().optional(),
+  title: text,
+  description: text,
+  unit: text.nullable().optional(),
   price: z.number().nullable().optional(),
 };
 

@@ -20,6 +20,7 @@ import {
   optionalText,
   queryBoolean,
   serverManagedFields,
+  text,
 } from "./common";
 
 export const reportQuery = listQuery.omit({ search: true });
@@ -39,9 +40,9 @@ export const orderDocumentsQuery = z.strictObject({
 export type OrderDocumentsQuery = Payload<typeof orderDocumentsQuery>;
 
 const orderFields = {
-  client_id: z.string(),
+  client_id: text,
   status: z.enum(OrderStatus),
-  title: z.string(),
+  title: text,
   description: optionalText,
   can_have_cash_discount: z.boolean(),
   discount_duration: z.number().nullable().optional(),
@@ -69,9 +70,9 @@ const itemPayload = z
     invoice_id: z.number().optional(),
     credit_note_id: z.number().optional(),
     kind: z.enum(ArticleKind),
-    title: z.string(),
-    description: z.string(),
-    unit: z.string().nullable().optional(),
+    title: text,
+    description: text,
+    unit: text.nullable().optional(),
     price: z.number().nullable().optional(),
     amount: z.number().nullable().optional(),
   })
@@ -95,7 +96,7 @@ function subOrderPayloads<Shape extends z.ZodRawShape>(shape: Shape) {
 }
 
 const offerPayloads = subOrderPayloads({
-  order_id: z.string(),
+  order_id: text,
   status: z.enum(OfferStatus),
   description: optionalText,
   offer_date: isoDate,
@@ -116,7 +117,7 @@ const serviceDates = z.custom<string[]>(
 );
 
 const invoicePayloads = subOrderPayloads({
-  order_id: z.string(),
+  order_id: text,
   status: z.enum(PaymentStatus),
   description: optionalText,
   invoice_date: isoDate,
@@ -147,7 +148,7 @@ const referencedInvoiceDocumentIds = z.custom<string[]>(
 );
 
 const creditNotePayloads = subOrderPayloads({
-  order_id: z.string(),
+  order_id: text,
   status: z.enum(PaymentStatus),
   description: optionalText,
   credit_date: isoDate,
@@ -160,7 +161,7 @@ export const creditNoteUpdatePayload = creditNotePayloads.update;
 export type CreditNoteUpdatePayload = Payload<typeof creditNoteUpdatePayload>;
 
 const overdueNoticePayloads = subOrderPayloads({
-  order_id: z.string(),
+  order_id: text,
   description: optionalText,
   notice_date: isoDate,
   payments_until: isoDate,
@@ -169,7 +170,7 @@ const overdueNoticePayloads = subOrderPayloads({
   payment_status: z.enum(OverdueNoticePaymentStatus),
   notice_costs: z.number(),
   default_interest: z.number().nullable().optional(),
-  invoice_documents: z.array(z.string()),
+  invoice_documents: z.array(text),
 });
 export const overdueNoticeCreatePayload = overdueNoticePayloads.create;
 export type OverdueNoticeCreatePayload = Payload<typeof overdueNoticeCreatePayload>;

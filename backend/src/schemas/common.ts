@@ -21,15 +21,24 @@ export const isoDate = z.custom<string>(isIsoDate, {
   params: { errorCode: ErrorCode.INVALID_DATE },
 });
 
-/** An optional text field: null clears it, and blank strings are rejected by `rejectBlankStrings`. */
-export const optionalText = z.string().nullable().optional();
+/**
+ * Every string in a request body: stored strings are never blank, a missing value is null.
+ * Body schemas use this instead of `z.string()`, which a test enforces.
+ */
+export const text = z.string().refine((value) => value.trim() !== "", {
+  message: "must not be blank",
+  params: { errorCode: ErrorCode.BLANK_STRING },
+});
+
+/** An optional text field: null clears it. */
+export const optionalText = text.nullable().optional();
 
 /**
  * Fields the database manages.
  * The frontend sends entities back as it received them, so these are accepted but dropped.
  */
 export const serverManagedFields = {
-  id: z.union([z.string(), z.number()]).optional(),
+  id: z.union([text, z.number()]).optional(),
   created_at: z.number().optional(),
   updated_at: z.number().optional(),
 };

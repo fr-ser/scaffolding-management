@@ -8,6 +8,7 @@ import {
   omitServerManagedFields,
   optionalText,
   serverManagedFields,
+  text,
 } from "./common";
 
 /** Used for both creation and partial updates: every client field is optional. */
@@ -26,7 +27,7 @@ export const clientPayload = z
     postal_code: optionalText,
     city: optionalText,
     street_and_number: optionalText,
-    country: z.string().optional(),
+    country: text.optional(),
     reverse_vat: z.boolean().optional(),
     vat_id: optionalText,
   })

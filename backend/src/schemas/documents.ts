@@ -3,7 +3,7 @@ import { z } from "zod";
 import { DocumentKind } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 
-import { Payload, listQuery } from "./common";
+import { Payload, listQuery, text } from "./common";
 
 /**
  * The list merges documents from several tables, so it cannot skip and shows more by default.
@@ -13,18 +13,16 @@ export const documentListQuery = listQuery.omit({ skip: true }).extend({
 });
 export type DocumentListQuery = Payload<typeof documentListQuery>;
 
-export const pdfDownloadPayload = z.array(
-  z.strictObject({ kind: z.enum(DocumentKind), id: z.string() }),
-);
+export const pdfDownloadPayload = z.array(z.strictObject({ kind: z.enum(DocumentKind), id: text }));
 export type PdfDownloadPayload = Payload<typeof pdfDownloadPayload>;
 
 const sendEmailFields = z.strictObject({
   kind: z.enum(DocumentKind),
-  id: z.string(),
-  recipient: z.string(),
-  subject: z.string(),
-  message: z.string(),
-  attachmentName: z.string(),
+  id: text,
+  recipient: text,
+  subject: text,
+  message: text,
+  attachmentName: text,
 });
 
 /** The send-email form sends its payload as a JSON string next to the attached files. */
