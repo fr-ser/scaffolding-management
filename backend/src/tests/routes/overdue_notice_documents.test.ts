@@ -13,7 +13,7 @@ import { ErrorCode } from "@/global/types/backendTypes";
 import { getApp } from "@/main";
 import { getRequest } from "@/tests/api-utils";
 
-import { getOverdueNotice, getOverdueNoticeDocument } from "../factories";
+import { getInvoiceDocument, getOverdueNotice, getOverdueNoticeDocument } from "../factories";
 
 describe("overdue notice document routes", () => {
   let app: Express;
@@ -39,7 +39,18 @@ describe("overdue notice document routes", () => {
     // given
     await appDataSource.manager.clear(OverdueNoticeDocument);
     await getOverdueNoticeDocument({ id: "M2025-11-01" }, appDataSource);
-    const offer = await getOverdueNotice({ notice_date: "2025-11-12" }, appDataSource);
+    const invoiceDocument = await getInvoiceDocument(
+      { id: "overdue-document-invoice" },
+      appDataSource,
+    );
+    const offer = await getOverdueNotice(
+      {
+        notice_date: "2025-11-12",
+        order_id: invoiceDocument.order_id,
+        invoice_documents: [invoiceDocument],
+      },
+      appDataSource,
+    );
 
     // when
     const response = await fetch(
@@ -55,7 +66,18 @@ describe("overdue notice document routes", () => {
   });
 
   test("returns conflict when creating a second document for the same overdue notice", async () => {
-    const overdueNoticeDocument = await getOverdueNoticeDocument({}, appDataSource);
+    const invoiceDocument = await getInvoiceDocument(
+      { id: "duplicate-document-invoice" },
+      appDataSource,
+    );
+    const overdueNotice = await getOverdueNotice(
+      { order_id: invoiceDocument.order_id, invoice_documents: [invoiceDocument] },
+      appDataSource,
+    );
+    const overdueNoticeDocument = await getOverdueNoticeDocument(
+      { overdue_notice_id: overdueNotice.id, invoice_documents: [invoiceDocument] },
+      appDataSource,
+    );
 
     const response = await fetch(
       getRequest(
@@ -69,5 +91,24 @@ describe("overdue notice document routes", () => {
 
     expect(response.status).toBe(409);
     expect((await response.json()).error.code).toBe(ErrorCode.DUPLICATE_DOCUMENT);
+  });
+
+  test("refuses to issue a document for an overdue notice without invoice documents", async () => {
+    // Overdue notices created before invoice documents were required may have none.
+    const overdueNotice = await getOverdueNotice({ invoice_documents: [] }, appDataSource);
+
+    const response = await fetch(
+      getRequest(server, `api/orders/overdue_notices/${overdueNotice.id}/documents`, {
+        method: "POST",
+      }),
+    );
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.code).toBe(ErrorCode.INVALID_OVERDUE_NOTICE);
+    expect(
+      await appDataSource.manager.countBy(OverdueNoticeDocument, {
+        overdue_notice_id: overdueNotice.id,
+      }),
+    ).toBe(0);
   });
 });

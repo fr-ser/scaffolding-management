@@ -134,27 +134,30 @@ export type InvoiceUpdatePayload = Payload<typeof invoiceUpdatePayload>;
 
 /**
  * Requires at least one distinct, non-empty invoice document ID.
- * Credit notes created before this check may still have no references until their references are updated.
+ * Credit notes and overdue notices created before this check may still have no references
+ * until their references are updated.
  */
-const referencedInvoiceDocumentIds = z.custom<string[]>(
-  (value) =>
-    Array.isArray(value) &&
-    value.length > 0 &&
-    new Set(value).size === value.length &&
-    value.every((id) => typeof id === "string" && id.length > 0),
-  {
-    message:
-      "At least one referenced invoice document ID is required, and all IDs must be distinct and non-empty.",
-    params: { errorCode: ErrorCode.INVALID_CREDIT_NOTE },
-  },
-);
+function invoiceDocumentIds(errorCode: ErrorCode) {
+  return z.custom<string[]>(
+    (value) =>
+      Array.isArray(value) &&
+      value.length > 0 &&
+      new Set(value).size === value.length &&
+      value.every((id) => typeof id === "string" && id.length > 0),
+    {
+      message:
+        "At least one referenced invoice document ID is required, and all IDs must be distinct and non-empty.",
+      params: { errorCode },
+    },
+  );
+}
 
 const creditNotePayloads = subOrderPayloads({
   order_id: text,
   status: z.enum(PaymentStatus),
   description: optionalText,
   credit_date: isoDate,
-  referenced_invoice_document_ids: referencedInvoiceDocumentIds,
+  referenced_invoice_document_ids: invoiceDocumentIds(ErrorCode.INVALID_CREDIT_NOTE),
   items: z.array(itemPayload),
 });
 export const creditNoteCreatePayload = creditNotePayloads.create;
@@ -172,7 +175,7 @@ const overdueNoticePayloads = subOrderPayloads({
   payment_status: z.enum(OverdueNoticePaymentStatus),
   notice_costs: z.number(),
   default_interest: z.number().nullable().optional(),
-  invoice_documents: z.array(text),
+  invoice_documents: invoiceDocumentIds(ErrorCode.INVALID_OVERDUE_NOTICE),
 });
 export const overdueNoticeCreatePayload = overdueNoticePayloads.create;
 export type OverdueNoticeCreatePayload = Payload<typeof overdueNoticeCreatePayload>;

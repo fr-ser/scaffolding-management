@@ -1,8 +1,9 @@
 import express from "express";
+import { EntityManager, In } from "typeorm";
 
 import { checkPermissionMiddleware } from "@/authorization";
 import { getAppDataSource } from "@/db";
-import { OverdueNoticeDocument } from "@/db/entities/documents";
+import { InvoiceDocument, OverdueNoticeDocument } from "@/db/entities/documents";
 import { OverdueNotice } from "@/db/entities/overdue_notice";
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { ApiError, isSQLiteConstraintErrorOnColumn } from "@/helpers/apiErrors";
@@ -19,6 +20,26 @@ import {
 
 export const overdueNoticesRouter = express.Router();
 overdueNoticesRouter.param("id", validateParam(numericId));
+
+/** Referenced invoice documents must exist on the order of the overdue notice. */
+async function checkInvoiceDocuments(
+  manager: EntityManager,
+  orderId: string,
+  invoiceDocumentIds: string[],
+) {
+  // The schema guarantees distinct IDs, so the count has to match.
+  const count = await manager.countBy(InvoiceDocument, {
+    id: In(invoiceDocumentIds),
+    order_id: orderId,
+  });
+  if (count !== invoiceDocumentIds.length) {
+    throw new ApiError(
+      ErrorCode.OVERDUE_NOTICE_INVOICE_NOT_FOUND,
+      400,
+      "Referenced invoices must exist on the same order.",
+    );
+  }
+}
 
 overdueNoticesRouter.get(
   "/:id",
@@ -53,6 +74,11 @@ overdueNoticesRouter.post(
 
     try {
       await dataSource.transaction(async (transactionalEntityManager) => {
+        await checkInvoiceDocuments(
+          transactionalEntityManager,
+          payload.order_id,
+          payload.invoice_documents,
+        );
         await transactionalEntityManager.insert(OverdueNotice, overdueNotice);
         await transactionalEntityManager
           .createQueryBuilder()
@@ -81,26 +107,48 @@ overdueNoticesRouter.patch(
     const payload = req.body as OverdueNoticeUpdatePayload;
     let overdueNotice: OverdueNotice | null;
 
-    let invoiceDocumentUpdates = undefined;
-    if (payload.invoice_documents) {
-      invoiceDocumentUpdates = payload.invoice_documents.map((docId) => ({ id: docId }));
-    }
-    const payloadWithoutID = { ...payload, invoice_documents: undefined };
+    const { invoice_documents: invoiceDocuments, ...payloadWithoutDocuments } = payload;
 
     try {
-      await dataSource.manager.update(OverdueNotice, id, payloadWithoutID);
-      overdueNotice = await dataSource.manager.findOne(OverdueNotice, {
-        where: { id: parseInt(id) },
-        relations: { invoice_documents: true },
-      });
+      overdueNotice = await dataSource.transaction(async (transactionalEntityManager) => {
+        const stored = await transactionalEntityManager.findOne(OverdueNotice, {
+          where: { id: parseInt(id) },
+          relations: { invoice_documents: true },
+        });
+        if (!stored) return null;
 
-      if (overdueNotice && invoiceDocumentUpdates != undefined) {
-        await dataSource.manager
-          .createQueryBuilder()
-          .relation(OverdueNotice, "invoice_documents")
-          .of(overdueNotice)
-          .addAndRemove(invoiceDocumentUpdates, overdueNotice.invoice_documents);
-      }
+        // Check the combined state: a new order must also hold the stored invoice documents.
+        if (invoiceDocuments !== undefined || payload.order_id !== undefined) {
+          const invoiceDocumentIds =
+            invoiceDocuments ?? stored.invoice_documents.map((document) => document.id);
+          // Overdue notices created before invoice documents were required may still have none.
+          if (invoiceDocumentIds.length > 0) {
+            await checkInvoiceDocuments(
+              transactionalEntityManager,
+              payload.order_id ?? stored.order_id,
+              invoiceDocumentIds,
+            );
+          }
+        }
+
+        if (Object.keys(payloadWithoutDocuments).length > 0) {
+          await transactionalEntityManager.update(OverdueNotice, id, payloadWithoutDocuments);
+        }
+        if (invoiceDocuments !== undefined) {
+          await transactionalEntityManager
+            .createQueryBuilder()
+            .relation(OverdueNotice, "invoice_documents")
+            .of(stored)
+            .addAndRemove(
+              invoiceDocuments.map((documentId) => ({ id: documentId })),
+              stored.invoice_documents,
+            );
+        }
+        return transactionalEntityManager.findOne(OverdueNotice, {
+          where: { id: parseInt(id) },
+          relations: { invoice_documents: true },
+        });
+      });
     } catch (error) {
       next(error);
       return;
@@ -161,6 +209,17 @@ overdueNoticesRouter.post(
     });
     if (!overdueNotice) {
       next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
+      return;
+    }
+    // Overdue notices created before invoice documents were required may still have none.
+    if (overdueNotice.invoice_documents.length === 0) {
+      next(
+        new ApiError(
+          ErrorCode.INVALID_OVERDUE_NOTICE,
+          400,
+          "At least one invoice document is required to issue an overdue notice.",
+        ),
+      );
       return;
     }
 

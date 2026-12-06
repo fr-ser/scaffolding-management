@@ -79,7 +79,7 @@ describe("date validation on create and update", () => {
         payment_status: OverdueNoticePaymentStatus.initial,
         notice_level: OverdueNoticeLevel.first,
         notice_costs: 1,
-        invoice_documents: [],
+        invoice_documents: ["invoice-1"],
       },
     },
   ];
