@@ -1,0 +1,41 @@
+import { readFile } from "node:fs/promises";
+
+import express from "express";
+
+import { filterLog } from "@/helpers/logFilter";
+import { validateRequest } from "@/helpers/validateRequest";
+import { LogsQuery, logsQuery } from "@/schemas/logs";
+
+async function readLogFile(logFilePath: string): Promise<string> {
+  try {
+    return await readFile(logFilePath, "utf-8");
+  } catch (error) {
+    // nothing has been logged yet
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return "";
+    throw error;
+  }
+}
+
+/** Serves the application log as plain text, so developers can read it without SSH. */
+export function getLogsRouter(logFilePath: string) {
+  const logsRouter = express.Router();
+
+  logsRouter.get(
+    "",
+    [validateRequest({ query: logsQuery })],
+    async (req: express.Request<object, unknown, unknown, LogsQuery>, res: express.Response) => {
+      const { download, ...filter } = req.query;
+      const text = filterLog(await readLogFile(logFilePath), filter);
+
+      res.setHeader("Content-Type", "text/plain; charset=utf-8");
+      res.setHeader("Cache-Control", "no-store");
+      if (download) {
+        const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+        res.setHeader("Content-Disposition", `attachment; filename="scaffolding-${timestamp}.log"`);
+      }
+      res.send(text);
+    },
+  );
+
+  return logsRouter;
+}

@@ -2,6 +2,7 @@ import express from "express";
 import basicAuth from "express-basic-auth";
 
 import {
+  READONLY_USER,
   USER_ADMIN_NAME,
   USER_ADMIN_PASSWORD,
   USER_EMPLOYEE_NAME,
@@ -27,7 +28,14 @@ const adminPermissions = [
   UserPermissions.SUB_ORDERS_VIEW,
 ];
 
-export const USERS = {
+interface User {
+  password: string;
+  permissions: UserPermissions[];
+  /** A read-only user may only use GET and HEAD, see `readOnlyGuard`. */
+  readOnly?: boolean;
+}
+
+export const USERS: Record<string, User> = {
   [USER_ADMIN_NAME]: {
     password: USER_ADMIN_PASSWORD,
     permissions: adminPermissions,
@@ -51,6 +59,17 @@ export const USERS = {
     password: USER_EMPLOYEE_PASSWORD,
     permissions: [],
   },
+  ...(READONLY_USER && {
+    [READONLY_USER.name]: {
+      password: READONLY_USER.password,
+      permissions: [
+        UserPermissions.ARTICLES_VIEW,
+        UserPermissions.DOCUMENTS_VIEW,
+        UserPermissions.SUB_ORDERS_VIEW,
+      ],
+      readOnly: true,
+    },
+  }),
 };
 
 export function getPermissionsForUser(user: string) {
@@ -66,4 +85,39 @@ export function checkPermissionMiddleware(requiredPermission: UserPermissions) {
       res.status(403).send("Forbidden");
     } else next();
   };
+}
+
+const READ_ONLY_METHODS = ["GET", "HEAD"];
+
+/**
+ * Endpoints with another method than GET that only read data, so the read-only user may use them.
+ * Express has no handler metadata, so this list is the counterpart of an `@AllowReadOnly()` decorator.
+ * Each entry is the full path, and its handler carries a comment pointing here.
+ */
+export const READ_ONLY_ALLOWED_ENDPOINTS = [
+  { method: "POST", path: "/api/documents/pdf-download" },
+];
+
+function isReadOnlyAllowed(req: express.Request) {
+  if (READ_ONLY_METHODS.includes(req.method)) return true;
+  // Express routing ignores a trailing slash
+  const path = req.path.replace(/(?<=.)\/$/, "");
+  return READ_ONLY_ALLOWED_ENDPOINTS.some(
+    (endpoint) => endpoint.method === req.method && endpoint.path === path,
+  );
+}
+
+/**
+ * Allows the read-only user only GET and HEAD requests and the `READ_ONLY_ALLOWED_ENDPOINTS`.
+ * It runs after the basic auth, which sets the user; requests without a user pass through.
+ */
+export function readOnlyGuard(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction,
+) {
+  const user = (req as Partial<basicAuth.IBasicAuthedRequest>).auth?.user;
+  if (user !== undefined && USERS[user]?.readOnly && !isReadOnlyAllowed(req)) {
+    res.status(403).send("Forbidden");
+  } else next();
 }

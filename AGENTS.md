@@ -40,6 +40,9 @@ Backend Make targets: `db-seed`, `db-seed-overwrite`, `generate-pdf-snapshots`, 
 
 `npm run test:e2e` uses `.env.test` and regenerates `backend/test.db` from seed data before each run.
 
+`make start-be` also appends the backend output to `backend/dev.log` (`DEV_LOG_FILE` in the root Makefile), which must match `LOG_FILE_PATH` in `.env.development`.
+In production PM2 writes the log file instead.
+
 ## Architecture
 
 ### Request Flow
@@ -53,9 +56,10 @@ In production, the frontend build is copied into `backend/dist/static/` and serv
 - `index.ts` — HTTP/HTTPS server setup
 - `main.ts` — Express app, middleware wiring, route mounting
 - `config.ts` — All config loaded from `.env` file (see `CONFIG_PATH` env var)
-- `authorization.ts` — Basic Auth middleware + 4-role permission system (Admin, Partner, Invoicing, Employee)
+- `authorization.ts` — Basic Auth middleware + 4-role permission system (Admin, Partner, Invoicing, Employee) + optional read-only user (`readOnlyGuard`)
 - `db/dataSource.ts` — TypeORM SQLite datasource; entities in `db/entities/`
-- `routes/` — Express routers per domain: `clients.ts`, `articles.ts`, `users.ts`, `orders/`, `documents/`
+- `routes/` — Express routers per domain: `clients.ts`, `articles.ts`, `users.ts`, `logs.ts`, `orders/`, `documents/`
+- `routes/logs.ts` — `GET /api/logs` serves the application log file (`LOG_FILE_PATH`) as plain text, filtered by the pure `filterLog` in `helpers/logFilter.ts` (grep, exclude, ignoreCase, context, tail)
 - `schemas/` — zod schemas for request bodies, query and route parameters, applied with the `validateRequest` middleware
 - `pdf/` — PDFKit-based PDF generation (invoice, offer, reminder)
 - `services/` — `email.ts` (Nodemailer), `dropbox.ts` (cloud backup)
@@ -71,7 +75,8 @@ The frontend aliases `@/global/*` to `backend/src/global/*`.
 - `router.ts` — Vue Router; all routes require auth
 - `store.ts` — Pinia stores
 - `backendClient.ts` — Axios instance with Basic Auth headers
-- `views/` — 8 page components (ClientList, Client, OrderList, Order, DocumentList, Document, Article, Reporting)
+- `views/` — 9 page components (ClientList, Client, OrderList, Order, DocumentList, Document, Article, Reporting, Debug)
+- `views/DebugView.vue` — hidden `/debug` page to read the backend logs; a double click or double tap on the title in the `NavigationBar` toggles its menu item
 - `components/` — UI components organized by domain (documents/, orders/, articles/, NavigationBar)
 - `composables/` — Reusable Vue composables
 - `helpers/` — Utility functions
@@ -134,6 +139,15 @@ Each document type mirrors the data of its source entity (Offer / Invoice / Over
 
 Users and passwords are configured via environment variables.
 
+An optional read-only user (`READONLY_USERNAME` / `READONLY_PASSWORD`) lets developers read production data and logs.
+The global `readOnlyGuard` allows it only GET and HEAD requests and the endpoints in `READ_ONLY_ALLOWED_ENDPOINTS` (`authorization.ts`).
+Rules for every endpoint:
+
+- A GET endpoint must never change data (nor send emails or upload files).
+- An endpoint with another method that only reads data (e.g. `POST /api/documents/pdf-download`) must be added to `READ_ONLY_ALLOWED_ENDPOINTS`, the counterpart of an `@AllowReadOnly()` decorator, with a comment at its handler.
+
+Read-only credentials belong in `.env.development` and `.env.test`, never in production env files.
+
 ## Environment Configuration
 
 Config loaded from `.env` (or path specified by `CONFIG_PATH`).
@@ -143,6 +157,8 @@ Key variables:
 - `DB_PATH` — SQLite file path
 - `STATIC_FILE_ROOT` — served frontend build and PDF logo; startup fails if its images are missing
 - `USER_*_NAME` / `USER_*_PASSWORD` — credentials for 4 roles
+- `READONLY_USERNAME` / `READONLY_PASSWORD` — optional read-only user (both or neither, name distinct from the other users)
+- `LOG_FILE_PATH` — application log served by `/api/logs` (default `app.log` in the working directory, where PM2 writes it)
 - `DROPBOX_*` — Dropbox backup credentials
 - `APP_MAIL_*` — SMTP email config
 - `VITE_COMPANY_*` — Company branding used in PDFs and frontend

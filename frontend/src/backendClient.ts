@@ -304,6 +304,47 @@ export async function getUserData() {
   return response.data as UserData;
 }
 
+export interface LogFilter {
+  grep?: string;
+  exclude?: string;
+  ignoreCase?: boolean;
+  context?: number;
+  tail?: number;
+}
+
+/** URL of the application log, filtered on the server (see the `/api/logs` route). */
+export function getLogsUrl(filter: LogFilter, options: { download?: boolean } = {}): string {
+  const params = new URLSearchParams();
+  if (filter.grep) params.set("grep", filter.grep);
+  if (filter.exclude) params.set("exclude", filter.exclude);
+  if (filter.ignoreCase) params.set("ignoreCase", "true");
+  if (filter.context !== undefined) params.set("context", String(filter.context));
+  if (filter.tail !== undefined) params.set("tail", String(filter.tail));
+  if (options.download) params.set("download", "true");
+  const query = params.toString();
+  return query ? `/api/logs?${query}` : "/api/logs";
+}
+
+export async function getLogs(filter: LogFilter): Promise<string> {
+  // as text: a log that looks like JSON must not be parsed
+  const response = await axiosInstance.get(getLogsUrl(filter), { responseType: "text" });
+  return response.data;
+}
+
+/** The error detail of a failed request, e.g. which regular expression is invalid. */
+export function getErrorDetail(error: unknown): string | undefined {
+  if (!axios.isAxiosError(error)) return undefined;
+  let data = error.response?.data;
+  if (typeof data === "string") {
+    try {
+      data = JSON.parse(data);
+    } catch {
+      return undefined;
+    }
+  }
+  return (data as { error?: { detail?: string } } | undefined)?.error?.detail;
+}
+
 export function isAppErrorCode(error: unknown, code: ErrorCode): boolean {
   if (axios.isAxiosError(error)) {
     const response = error.response?.data as { error: { code: ErrorCode } };

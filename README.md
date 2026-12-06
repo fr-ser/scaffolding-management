@@ -28,7 +28,8 @@ Then run `cd backend && make db-seed` to create a local database with seed data.
 Then run `make start-be` and `make start-fe` in different terminals.
 Now you can visit the URL shown in the frontend command to visit the page.
 
-The login credentials are the `USER_*` values in `.env.development`.
+The login credentials are the `USER_*` values in `.env.development`; `READONLY_*` is a user that may only read data.
+`make start-be` also writes the backend output to `backend/dev.log`, which the hidden debug page and `/api/logs` show (see [`deployment/README.md`](./deployment/README.md#logs-and-data-without-ssh)).
 
 ### Testing
 

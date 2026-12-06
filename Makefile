@@ -17,8 +17,12 @@ install-all: ## install all the dependencies for both BE and FE
 	cd backend && npm install
 	cd frontend && npm install
 
+# The dev server output is also appended to this file, so /api/logs has something to show locally.
+# The path is relative to backend/ and must match LOG_FILE_PATH in .env.development.
+DEV_LOG_FILE := dev.log
+
 start-be: ## start BE locally
-	cd backend && npm run dev
+	cd backend && npm run dev 2>&1 | tee -a $(DEV_LOG_FILE)
 
 start-fe: ## start FE locally
 	cd frontend && npm run dev

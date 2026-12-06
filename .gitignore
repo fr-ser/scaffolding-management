@@ -30,6 +30,7 @@ deployment/production
 
 # app artifacts
 *.pdf
+*.log
 
 # database
 *.db

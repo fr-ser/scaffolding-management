@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import Menubar from "primevue/menubar";
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 
 import { UserPermissions } from "@/global/types/backendTypes";
@@ -9,6 +9,33 @@ import { useUserStore } from "@/store";
 
 const route = useRoute();
 const userStore = useUserStore();
+const VITE_COMPANY_NAME = import.meta.env.VITE_COMPANY_NAME;
+
+// A double click or double tap on the title toggles the hidden debug item.
+// Clicks are counted by hand, as mobile browsers do not reliably fire `dblclick` on a double tap.
+const DOUBLE_CLICK_MS = 500;
+const showDebugItem = ref(false);
+// -Infinity: a first click right after loading the page is no double click
+let lastTitleClick = -Infinity;
+
+function onTitleClick() {
+  const now = Date.now();
+  if (now - lastTitleClick <= DOUBLE_CLICK_MS) {
+    showDebugItem.value = !showDebugItem.value;
+    lastTitleClick = -Infinity;
+  } else {
+    lastTitleClick = now;
+  }
+}
+
+// the item is shown when the page is opened on (or navigated to) the debug page
+watch(
+  () => route.path,
+  (path) => {
+    if (path === routes.getDebugPath()) showDebugItem.value = true;
+  },
+  { immediate: true },
+);
 
 const items = computed(() => {
   const baseRoutes = [
@@ -48,12 +75,20 @@ const items = computed(() => {
     });
   }
 
+  if (showDebugItem.value) {
+    baseRoutes.push({
+      label: "Debug",
+      icon: "pi pi-wrench",
+      route: routes.getDebugPath(),
+    });
+  }
+
   return baseRoutes;
 });
 
-function isSubRoute(path: string) {
-  if (route.path === "/") return false;
-  else return route.path.startsWith(path);
+/** Derived from the router, so it stays correct after back/forward and links elsewhere. */
+function isActive(link: string) {
+  return route.path === link || route.path.startsWith(link + "/");
 }
 </script>
 
@@ -69,22 +104,41 @@ function isSubRoute(path: string) {
     }"
   >
     <template #item="{ item, props }">
-      <RouterLink v-slot="{ href, navigate, isActive }" :to="item.route" custom>
+      <RouterLink v-slot="{ href, navigate }" :to="item.route" custom>
         <a
           :href="href"
           v-bind="props.action"
           @click="navigate"
-          :class="{ 'menu-item-active': isActive || isSubRoute(item.route) }"
+          :class="{ 'menu-item-active': isActive(item.route) }"
         >
           <span :class="item.icon" />
           <span>{{ item.label }}</span>
         </a>
       </RouterLink>
     </template>
+    <template #end>
+      <span class="app-title" data-testid="app-title" @click="onTitleClick">
+        {{ VITE_COMPANY_NAME }}
+      </span>
+    </template>
   </Menubar>
 </template>
 
 <style scoped lang="scss">
+.app-title {
+  display: block;
+  max-width: 40vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 0 0.5rem 0 0.75rem;
+  font-weight: 600;
+  cursor: default;
+  // a double tap must neither select the text nor zoom
+  user-select: none;
+  touch-action: manipulation;
+}
+
 .menu-item-active {
   background-color: var(--p-surface-50);
   color: var(--p-primary-700);
