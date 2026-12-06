@@ -18,7 +18,7 @@ export async function getBlockedOrders(dataSource: DataSource) {
 
 export async function getOverdueOffers(dataSource: DataSource) {
   return await dataSource.manager.find(Offer, {
-    relations: ["order"],
+    relations: { order: true },
     where: {
       status: OfferStatus.created,
       offer_valid_until: LessThan(getBusinessDate()),
@@ -28,7 +28,7 @@ export async function getOverdueOffers(dataSource: DataSource) {
 
 export async function getOverdueInvoices(dataSource: DataSource) {
   return await dataSource.manager.find(Invoice, {
-    relations: ["order"],
+    relations: { order: true },
     where: {
       status: PaymentStatus.open,
       payment_target: LessThan(getBusinessDate()),
@@ -38,7 +38,7 @@ export async function getOverdueInvoices(dataSource: DataSource) {
 
 export async function getOverdueOverdueNotices(dataSource: DataSource) {
   return await dataSource.manager.find(OverdueNotice, {
-    relations: ["order"],
+    relations: { order: true },
     where: {
       payment_target: LessThan(getBusinessDate()),
       payment_status: In([

@@ -6,10 +6,7 @@ import {
 } from "@/global/types/entities";
 
 type AnyDocumentRecord =
-  | OfferDocument
-  | InvoiceDocument
-  | OverdueNoticeDocument
-  | CreditNoteDocument;
+  OfferDocument | InvoiceDocument | OverdueNoticeDocument | CreditNoteDocument;
 
 export function mergeSortedDocuments(
   ...args: [...AnyDocumentRecord[][], { isAscending: boolean; maxItems: number }]
