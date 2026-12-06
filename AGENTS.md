@@ -18,6 +18,8 @@ Everything else goes in a **Makefile**:
 - Root `Makefile`: commands spanning packages (`*-all`), multi-step commands (deployment), and project-specific dev commands (`start-be`, `test-e2e-dev`)
 - Package `Makefile` (e.g. `backend/Makefile`): package-specific commands
 
+When updating dependencies, keep PrimeVue on version 4, `@primeuix/themes` on 2 and `primeicons` on 7 (see `frontend/README.md` for why).
+
 ## Commands
 
 Run `make help` (in the root or `backend/`) to list all Make targets.

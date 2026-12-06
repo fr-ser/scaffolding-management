@@ -12,6 +12,11 @@ export default defineConfig((configEnv) =>
         root: fileURLToPath(new URL("./", import.meta.url)),
         setupFiles: ["src/__tests__/vitest.setup.ts"],
         clearMocks: true,
+        onConsoleLog(log) {
+          // shallowMount stubs render props onto `<x-stub>` custom elements and Vue tries to set
+          // read-only DOM properties like `scrollHeight` or `prefix` on them. Pure test-utils noise.
+          if (/Failed setting prop "\w+" on <[\w-]+-stub>/.test(log)) return false;
+        },
       },
     }),
   ),

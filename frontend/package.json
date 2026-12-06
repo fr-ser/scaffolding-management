@@ -14,15 +14,15 @@
     "format": "npm run lint -- --fix && prettier --write src/"
   },
   "dependencies": {
-    "@primeuix/themes": "^3.1.1",
+    "@primeuix/themes": "^2.0.3",
     "@tailwindcss/vite": "^4.3.5",
     "axios": "^1.22.0",
     "date-fns": "^4.4.0",
     "decimal.js": "^10.6.0",
     "file-saver": "^2.0.5",
     "pinia": "^4.1.0",
-    "primeicons": "^8.1.0",
-    "primevue": "^5.0.6",
+    "primeicons": "^7.0.0",
+    "primevue": "^4.5.5",
     "tailwindcss": "^4.3.5",
     "tailwindcss-primeui": "^0.6.1",
     "vue": "^3.5.47",

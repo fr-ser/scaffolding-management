@@ -1,4 +1,5 @@
 import { mount } from "@vue/test-utils";
+import PrimeVue from "primevue/config";
 import { describe, expect, it } from "vitest";
 
 import CreateDocumentButton from "@/components/orders/CreateDocumentButton.vue";
@@ -8,6 +9,7 @@ function mountComponent(props: { id: number; kind: DocumentKind; hasExistingDocu
   return mount(CreateDocumentButton, {
     props,
     global: {
+      plugins: [PrimeVue],
       stubs: ["router-link"],
       directives: {
         tooltip(element, binding: { value?: string }) {
