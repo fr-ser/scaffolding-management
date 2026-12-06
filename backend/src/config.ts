@@ -45,7 +45,7 @@ export const APP_MAIL_PASSWORD = getRequired("APP_MAIL_PASSWORD");
 export const APP_MAIL_HOST = getRequired("APP_MAIL_HOST");
 // this is the email to contact the owner by
 export const OWNER_EMAIL = getRequired("OWNER_EMAIL");
-// this is the email to contact the technical support by
+// this is the email to contact the technical support by, it also receives backup failures
 export const TECH_EMAIL = getRequired("TECH_EMAIL");
 export const APP_MAIL_FROM = getRequired("APP_MAIL_FROM");
 export const APP_MAIL_INVOICE_FROM = getRequired("APP_MAIL_INVOICE_FROM");
