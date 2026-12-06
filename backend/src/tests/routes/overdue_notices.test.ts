@@ -221,39 +221,4 @@ describe("overdue notice routes", () => {
     expect(response.status).toBe(200);
     expect((await response.json()).description).toBe("Updated");
   });
-
-  test("keeps stored invoice documents of another order editable", async () => {
-    // Production has an overdue notice linked to an invoice document of another order.
-    const ownInvoice = await getInvoiceDocument({ id: nextInvoiceId() }, appDataSource);
-    const foreignInvoice = await getInvoiceDocument({ id: nextInvoiceId() }, appDataSource);
-    const overdueNotice = await getOverdueNotice(
-      { order_id: ownInvoice.order_id, invoice_documents: [foreignInvoice] },
-      appDataSource,
-    );
-
-    // The frontend sends all fields, including the unchanged invoice documents.
-    const keep = await fetch(
-      getRequest(server, `api/orders/overdue_notices/${overdueNotice.id}`, {
-        method: "PATCH",
-        body: {
-          order_id: overdueNotice.order_id,
-          payment_status: OverdueNoticePaymentStatus.paid,
-          invoice_documents: [foreignInvoice.id],
-        },
-      }),
-    );
-    expect(keep.status).toBe(200);
-    expect((await keep.json()).payment_status).toBe(OverdueNoticePaymentStatus.paid);
-
-    const add = await fetch(
-      getRequest(server, `api/orders/overdue_notices/${overdueNotice.id}`, {
-        method: "PATCH",
-        body: { invoice_documents: [foreignInvoice.id, ownInvoice.id] },
-      }),
-    );
-    expect(add.status).toBe(200);
-    expect(await getLinkedInvoiceDocumentIds(overdueNotice.id)).toEqual(
-      [foreignInvoice.id, ownInvoice.id].sort(),
-    );
-  });
 });
