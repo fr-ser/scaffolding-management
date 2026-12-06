@@ -3,7 +3,7 @@ import Button from "primevue/button";
 import Card from "primevue/card";
 import Dialog from "primevue/dialog";
 import FileUpload, { type FileUploadUploadEvent } from "primevue/fileupload";
-import InlineMessage from "primevue/inlinemessage";
+import Message from "primevue/message";
 import ProgressSpinner from "primevue/progressspinner";
 import { ref } from "vue";
 
@@ -89,9 +89,7 @@ async function onDeleteClick(fileName: string) {
     <div v-if="!areAttachmentsLoaded" class="flex justify-center">
       <ProgressSpinner />
     </div>
-    <InlineMessage v-else-if="attachments.length === 0" severity="info"
-      >Keine Anlagen vorhanden</InlineMessage
-    >
+    <Message v-else-if="attachments.length === 0" severity="info">Keine Anlagen vorhanden</Message>
     <div v-else>
       <Card v-for="attachment in attachments" :key="attachment.name" pt:content:class="py-0">
         <template #content>

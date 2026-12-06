@@ -245,7 +245,7 @@ ordersRouter.get(
             offer: { order_id: id },
           },
           order: { id: "ASC" },
-          relations: withItems ? ["items"] : [],
+          relations: { items: withItems },
         }),
       );
     }
@@ -255,11 +255,11 @@ ordersRouter.get(
           where: {
             invoice: {
               order_id: id,
-              status: unpaid ? Not(PaymentStatus.paid) : undefined,
+              ...(unpaid && { status: Not(PaymentStatus.paid) }),
             },
           },
           order: { id: "ASC" },
-          relations: withItems ? ["items"] : [],
+          relations: { items: withItems },
         }),
       );
     }
@@ -270,7 +270,7 @@ ordersRouter.get(
             credit_note: { order_id: id },
           },
           order: { id: "ASC" },
-          relations: withItems ? ["items"] : [],
+          relations: { items: withItems },
         }),
       );
     }
@@ -280,11 +280,11 @@ ordersRouter.get(
           where: {
             overdue_notice: {
               order_id: id,
-              payment_status: unpaid ? Not(OverdueNoticePaymentStatus.paid) : undefined,
+              ...(unpaid && { payment_status: Not(OverdueNoticePaymentStatus.paid) }),
             },
           },
           order: { id: "ASC" },
-          relations: withItems ? ["invoice_documents"] : [],
+          relations: { invoice_documents: withItems },
         }),
       );
     }
