@@ -3,11 +3,13 @@ import { z } from "zod";
 import { DocumentKind } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 
-import { Payload } from "./common";
+import { Payload, listQuery } from "./common";
 
-export const documentListQuery = z.strictObject({
-  take: z.coerce.number().int().min(1).default(300),
-  search: z.string().optional(),
+/**
+ * The list merges documents from several tables, so it cannot skip and shows more by default.
+ */
+export const documentListQuery = listQuery.omit({ skip: true }).extend({
+  take: listQuery.shape.take.default(300),
 });
 export type DocumentListQuery = Payload<typeof documentListQuery>;
 
