@@ -6,16 +6,11 @@ BACKUP_DIR := $(HOME)/apps/database-backups
 # Number of copies to keep: deploying several times in a row must not push out the copy from before a migration.
 BACKUP_KEEP := 10
 
+# Pending migrations run on the copied database in the next install, before it is activated.
 # Every step between stopping production and activate-next leaves the live install untouched,
 # so on failure the previous version is started again and production keeps its database.
 update: prepare-next stop-production
-	@$(MAKE) backup-database copy-production-state || $(MAKE) restart-after-failure
-	$(MAKE) activate-next
-	$(MAKE) start-production
-
-# Migrations run on the copied database in the next install, before it is activated.
-update-with-migrations: prepare-next stop-production
-	@$(MAKE) backup-database copy-production-state migrate-next check-next-database || $(MAKE) restart-after-failure
+	@$(MAKE) backup-database copy-production-state migrate-next || $(MAKE) restart-after-failure
 	$(MAKE) activate-next
 	$(MAKE) start-production
 
@@ -62,8 +57,18 @@ update-uat:
 migrate:
 	cd ~/apps/scaffolding && CONFIG_PATH=.env ./node_modules/.bin/typeorm migration:run --dataSource ./dist/src/db/dataSource.js
 
+# migration:run does nothing without pending migrations; the database is only checked if it applied any.
 migrate-next:
-	cd ~/apps/next-scaffolding && CONFIG_PATH=.env ./node_modules/.bin/typeorm migration:run --dataSource ./dist/src/db/dataSource.js
+	cd ~/apps/next-scaffolding && \
+		before=$$(node ../deployment/database.js migration-count) && \
+		CONFIG_PATH=.env ./node_modules/.bin/typeorm migration:run --dataSource ./dist/src/db/dataSource.js && \
+		after=$$(node ../deployment/database.js migration-count) && \
+		if [ "$$before" = "$$after" ]; then \
+			echo "No pending migrations"; \
+		else \
+			echo "Applied $$((after - before)) migration(s), checking the database" && \
+			node ../deployment/database.js check; \
+		fi
 
 migrate-uat:
 	cd ~/apps/uat-scaffolding && CONFIG_PATH=.env ./node_modules/.bin/typeorm migration:run --dataSource ./dist/src/db/dataSource.js
@@ -81,9 +86,6 @@ list-database-backups:
 
 check-database:
 	cd ~/apps/scaffolding && node ../deployment/database.js check
-
-check-next-database:
-	cd ~/apps/next-scaffolding && node ../deployment/database.js check
 
 start-uat:
 	pm2 start pm2.uat.config.js

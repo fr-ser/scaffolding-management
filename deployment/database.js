@@ -6,6 +6,7 @@
 //   node ~/apps/deployment/database.js path             print the absolute database path
 //   node ~/apps/deployment/database.js backup <target>  write a consistent copy of the database to <target>
 //   node ~/apps/deployment/database.js check            fail if the integrity or foreign key check finds problems
+//   node ~/apps/deployment/database.js migration-count  print the number of migrations applied to the database
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -57,6 +58,22 @@ function check() {
   console.log(`Database check passed for ${database.name}`);
 }
 
+function migrationCount() {
+  const database = openDatabase({ readonly: true });
+  try {
+    // TypeORM records each applied migration as a row in its "migrations" table.
+    const table = database
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'migrations'")
+      .get();
+    const count = table
+      ? database.prepare('SELECT COUNT(*) AS count FROM "migrations"').get().count
+      : 0;
+    process.stdout.write(String(count));
+  } finally {
+    database.close();
+  }
+}
+
 async function main() {
   const [command, argument] = process.argv.slice(2);
   switch (command) {
@@ -69,8 +86,11 @@ async function main() {
     case "check":
       check();
       break;
+    case "migration-count":
+      migrationCount();
+      break;
     default:
-      throw new Error("Usage: database.js path | backup <target> | check");
+      throw new Error("Usage: database.js path | backup <target> | check | migration-count");
   }
 }
 
