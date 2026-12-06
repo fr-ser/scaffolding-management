@@ -135,15 +135,13 @@ documentsRouter.post(
     checkPermissionMiddleware(UserPermissions.DOCUMENTS_VIEW),
     validateRequest({ body: pdfDownloadPayload }),
   ],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const payload = req.body as PdfDownloadPayload;
 
     if (payload.length === 0) {
-      next(new ApiError(ErrorCode.PDF_NO_DOCUMENTS_SELECTED));
-      return;
+      throw new ApiError(ErrorCode.PDF_NO_DOCUMENTS_SELECTED);
     } else if (payload.length > 50) {
-      next(new ApiError(ErrorCode.PDF_TOO_MANY_DOCUMENTS_SELECTED));
-      return;
+      throw new ApiError(ErrorCode.PDF_TOO_MANY_DOCUMENTS_SELECTED);
     }
 
     const dataSource = getAppDataSource();
@@ -213,8 +211,7 @@ documentsRouter.post(
     ).flat();
 
     if (allDocuments.length !== payload.length) {
-      next(new ApiError(ErrorCode.PDF_NOT_ALL_DOCUMENTS_FOUND));
-      return;
+      throw new ApiError(ErrorCode.PDF_NOT_ALL_DOCUMENTS_FOUND);
     }
 
     try {
@@ -240,7 +237,7 @@ documentsRouter.post(
       res.send(pdf);
     } catch (error) {
       log(`Could not generate a PDF for: ${payload.map((item) => item.id)}`, error);
-      next(error);
+      throw error;
     }
   },
 );
@@ -248,7 +245,7 @@ documentsRouter.post(
 documentsRouter.post(
   "/send-email",
   [checkPermissionMiddleware(UserPermissions.DOCUMENTS_SEND_EMAIL)],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const form = formidable({});
     let rawPayload: unknown;
     let additionalAttachments: formidable.File[];
@@ -258,15 +255,11 @@ documentsRouter.post(
       additionalAttachments = files["additional-attachments"] || [];
     } catch (error) {
       log("Error getting data from request", error);
-      next(error);
-      return;
+      throw error;
     }
 
     const parsed = parsePayload(sendEmailPayload, rawPayload, "body.payload");
-    if (parsed.error) {
-      next(parsed.error);
-      return;
-    }
+    if (parsed.error) throw parsed.error;
     const payload: SendEmailPayload = parsed.data;
 
     const dataSource = getAppDataSource();
@@ -300,8 +293,7 @@ documentsRouter.post(
     } else neverFunction(payload.kind);
 
     if (dataForPdfGeneration.document == null) {
-      next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
-      return;
+      throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
     }
 
     let pdfAsString: string;
@@ -310,8 +302,7 @@ documentsRouter.post(
       pdfAsString = (await renderSinglePDF(dataForPdfGeneration as AnyDocument)).toString("base64");
     } catch (error) {
       log(`Could not generate a PDF for ${payload.kind} - ${payload.id}`, error);
-      next(error);
-      return;
+      throw error;
     }
 
     const emailAttachments: AttachmentInterface[] = [

@@ -47,15 +47,15 @@ async function checkReferencedInvoiceDocuments(
 creditNotesRouter.get(
   "/:id",
   [checkPermissionMiddleware(UserPermissions.SUB_ORDERS_VIEW)],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
     const creditNote = await dataSource.manager.findOne(CreditNote, {
       where: { id: parseInt(id) },
     });
 
-    if (!creditNote) next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
-    else res.json(creditNote);
+    if (!creditNote) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+    res.json(creditNote);
   },
 );
 
@@ -65,53 +65,48 @@ creditNotesRouter.post(
     checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT),
     validateRequest({ body: creditNoteCreatePayload }),
   ],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const dataSource = getAppDataSource();
     const payload = req.body as CreditNoteCreatePayload;
 
     const creditNote = dataSource.manager.create(CreditNote, { ...payload });
 
-    try {
-      await dataSource.transaction(async (transactionalEntityManager) => {
-        await checkReferencedInvoiceDocuments(
-          transactionalEntityManager,
-          payload.order_id,
-          payload.referenced_invoice_document_ids,
-        );
-        await transactionalEntityManager.insert(CreditNote, creditNote);
+    await dataSource.transaction(async (transactionalEntityManager) => {
+      await checkReferencedInvoiceDocuments(
+        transactionalEntityManager,
+        payload.order_id,
+        payload.referenced_invoice_document_ids,
+      );
+      await transactionalEntityManager.insert(CreditNote, creditNote);
 
-        await transactionalEntityManager
-          .createQueryBuilder()
-          .insert()
-          .into(CreditNoteItem)
-          .values(
-            payload.items.map((item) => {
-              return {
-                kind: item.kind,
-                title: item.title,
-                description: item.description,
-                unit: item.unit,
-                price: item.price,
-                amount: item.amount,
-                credit_note_id: creditNote.id,
-              };
-            }),
-          )
-          .execute();
-      });
+      await transactionalEntityManager
+        .createQueryBuilder()
+        .insert()
+        .into(CreditNoteItem)
+        .values(
+          payload.items.map((item) => {
+            return {
+              kind: item.kind,
+              title: item.title,
+              description: item.description,
+              unit: item.unit,
+              price: item.price,
+              amount: item.amount,
+              credit_note_id: creditNote.id,
+            };
+          }),
+        )
+        .execute();
+    });
 
-      res.json(creditNote);
-    } catch (error) {
-      next(error);
-      return;
-    }
+    res.json(creditNote);
   },
 );
 
 creditNotesRouter.delete(
   "/:id",
   [checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT)],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
 
@@ -119,15 +114,10 @@ creditNotesRouter.delete(
       credit_note_id: parseInt(id),
     });
     if (documentCount > 0) {
-      next(new ApiError(ErrorCode.FK_CONSTRAINT_DOCUMENT));
-      return;
+      throw new ApiError(ErrorCode.FK_CONSTRAINT_DOCUMENT);
     }
 
-    try {
-      res.json(await dataSource.manager.delete(CreditNote, { id }));
-    } catch (error) {
-      next(error);
-    }
+    res.json(await dataSource.manager.delete(CreditNote, { id }));
   },
 );
 
@@ -137,7 +127,7 @@ creditNotesRouter.patch(
     checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT),
     validateRequest({ body: creditNoteUpdatePayload }),
   ],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
     const creditNoteId = parseInt(id);
     const payload = req.body as CreditNoteUpdatePayload;
@@ -145,62 +135,54 @@ creditNotesRouter.patch(
 
     const creditNoteWithoutItems = { ...payload, items: undefined, id: creditNoteId };
 
-    try {
-      await dataSource.transaction(async (transactionalEntityManager) => {
-        // Check the combined state: a new order must also hold the stored references.
-        if (
-          payload.referenced_invoice_document_ids !== undefined ||
-          payload.order_id !== undefined
-        ) {
-          const stored = await transactionalEntityManager.findOneBy(CreditNote, {
-            id: creditNoteId,
-          });
-          const ids =
-            payload.referenced_invoice_document_ids ?? stored?.referenced_invoice_document_ids;
-          const orderId = payload.order_id ?? stored?.order_id;
-          // Credit notes created before references were required may still have none.
-          if (orderId !== undefined && ids?.length) {
-            await checkReferencedInvoiceDocuments(transactionalEntityManager, orderId, ids);
-          }
-        }
-        await transactionalEntityManager.save(CreditNote, creditNoteWithoutItems);
-
-        if (payload.items == null) return;
-
-        await transactionalEntityManager.delete(CreditNoteItem, {
-          credit_note_id: creditNoteWithoutItems.id,
+    await dataSource.transaction(async (transactionalEntityManager) => {
+      // Check the combined state: a new order must also hold the stored references.
+      if (payload.referenced_invoice_document_ids !== undefined || payload.order_id !== undefined) {
+        const stored = await transactionalEntityManager.findOneBy(CreditNote, {
+          id: creditNoteId,
         });
+        const ids =
+          payload.referenced_invoice_document_ids ?? stored?.referenced_invoice_document_ids;
+        const orderId = payload.order_id ?? stored?.order_id;
+        // Credit notes created before references were required may still have none.
+        if (orderId !== undefined && ids?.length) {
+          await checkReferencedInvoiceDocuments(transactionalEntityManager, orderId, ids);
+        }
+      }
+      await transactionalEntityManager.save(CreditNote, creditNoteWithoutItems);
 
-        await transactionalEntityManager
-          .createQueryBuilder()
-          .insert()
-          .into(CreditNoteItem)
-          .values(
-            payload.items.map((item) => {
-              return {
-                kind: item.kind,
-                title: item.title,
-                description: item.description,
-                unit: item.unit,
-                price: item.price,
-                amount: item.amount,
-                credit_note_id: creditNoteId,
-              };
-            }),
-          )
-          .execute();
+      if (payload.items == null) return;
+
+      await transactionalEntityManager.delete(CreditNoteItem, {
+        credit_note_id: creditNoteWithoutItems.id,
       });
-    } catch (error) {
-      next(error);
-      return;
-    }
+
+      await transactionalEntityManager
+        .createQueryBuilder()
+        .insert()
+        .into(CreditNoteItem)
+        .values(
+          payload.items.map((item) => {
+            return {
+              kind: item.kind,
+              title: item.title,
+              description: item.description,
+              unit: item.unit,
+              price: item.price,
+              amount: item.amount,
+              credit_note_id: creditNoteId,
+            };
+          }),
+        )
+        .execute();
+    });
 
     const creditNote = await dataSource.manager.findOne(CreditNote, {
       where: { id: creditNoteId },
     });
 
-    if (creditNote == null) next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
-    else res.json(creditNote);
+    if (creditNote == null) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+    res.json(creditNote);
   },
 );
 
@@ -220,7 +202,7 @@ creditNotesRouter.get(
 creditNotesRouter.post(
   "/:id/documents",
   [checkPermissionMiddleware(UserPermissions.DOCUMENTS_EDIT)],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
     const creditNote = await dataSource.manager.findOne(CreditNote, {
@@ -228,8 +210,7 @@ creditNotesRouter.post(
       relations: { order: { client: true }, items: true },
     });
     if (!creditNote) {
-      next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
-      return;
+      throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
     }
 
     const documentsOfTheMonth = await dataSource.manager.query(`
@@ -259,62 +240,53 @@ creditNotesRouter.post(
       credit_date: creditNote.credit_date,
     });
 
-    try {
-      await dataSource.transaction(async (transactionalEntityManager) => {
-        const ids = creditNote.referenced_invoice_document_ids;
-        if (!ids?.length) {
-          throw new CreditNoteValidationError(
-            "At least one distinct invoice reference is required.",
-          );
-        }
-        const invoices = await transactionalEntityManager.find(InvoiceDocument, {
-          where: { id: In(ids), order_id: creditNote.order_id },
-        });
-        if (invoices.length !== ids.length) {
-          throw new ApiError(
-            ErrorCode.CREDIT_NOTE_INVOICE_NOT_FOUND,
-            400,
-            "Referenced invoices must exist on the same order.",
-          );
-        }
-        for (const invoice of invoices) {
-          if (invoice.client_reverse_vat !== document.client_reverse_vat) {
-            throw new CreditNoteValidationError(
-              "The invoice and credit note VAT categories differ.",
-            );
-          }
-        }
-        const orderedInvoices = ids.map((id) => invoices.find((item) => item.id === id)!);
-        document.invoice_references = orderedInvoices.map((invoice) => {
-          return { invoice_document_id: invoice.id, invoice_date: invoice.invoice_date };
-        });
-        buildZugferdCreditNoteData({ ...document, items: creditNote.items });
-        await transactionalEntityManager.insert(CreditNoteDocument, document);
-
-        await transactionalEntityManager
-          .createQueryBuilder()
-          .insert()
-          .into(CreditNoteDocumentItem)
-          .values(
-            creditNote.items.map((item) => {
-              return {
-                credit_note_document_id: document.id,
-                kind: item.kind,
-                title: item.title,
-                description: item.description,
-                unit: item.unit,
-                price: item.price,
-                amount: item.amount,
-              };
-            }),
-          )
-          .execute();
+    await dataSource.transaction(async (transactionalEntityManager) => {
+      const ids = creditNote.referenced_invoice_document_ids;
+      if (!ids?.length) {
+        throw new CreditNoteValidationError("At least one distinct invoice reference is required.");
+      }
+      const invoices = await transactionalEntityManager.find(InvoiceDocument, {
+        where: { id: In(ids), order_id: creditNote.order_id },
       });
+      if (invoices.length !== ids.length) {
+        throw new ApiError(
+          ErrorCode.CREDIT_NOTE_INVOICE_NOT_FOUND,
+          400,
+          "Referenced invoices must exist on the same order.",
+        );
+      }
+      for (const invoice of invoices) {
+        if (invoice.client_reverse_vat !== document.client_reverse_vat) {
+          throw new CreditNoteValidationError("The invoice and credit note VAT categories differ.");
+        }
+      }
+      const orderedInvoices = ids.map((id) => invoices.find((item) => item.id === id)!);
+      document.invoice_references = orderedInvoices.map((invoice) => {
+        return { invoice_document_id: invoice.id, invoice_date: invoice.invoice_date };
+      });
+      buildZugferdCreditNoteData({ ...document, items: creditNote.items });
+      await transactionalEntityManager.insert(CreditNoteDocument, document);
 
-      res.json(document);
-    } catch (error) {
-      next(error);
-      return;
-    }
+      await transactionalEntityManager
+        .createQueryBuilder()
+        .insert()
+        .into(CreditNoteDocumentItem)
+        .values(
+          creditNote.items.map((item) => {
+            return {
+              credit_note_document_id: document.id,
+              kind: item.kind,
+              title: item.title,
+              description: item.description,
+              unit: item.unit,
+              price: item.price,
+              amount: item.amount,
+            };
+          }),
+        )
+        .execute();
+    });
+
+    res.json(document);
   },
 );

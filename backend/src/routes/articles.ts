@@ -51,33 +51,25 @@ articlesRouter.patch(
     checkPermissionMiddleware(UserPermissions.ARTICLES_EDIT),
     validateRequest({ body: articleUpdatePayload }),
   ],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
     const payload = req.body as ArticleUpdatePayload;
 
     const storedArticle = await dataSource.manager.findOneBy(Article, { id });
     if (storedArticle == null) {
-      next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
-      return;
+      throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
     }
     const unitProblem = getItemUnitProblem({ ...storedArticle, ...payload });
     if (unitProblem !== undefined) {
-      next(new ApiError(ErrorCode.INVALID_ITEM, 400, `Article: ${unitProblem.message}.`));
-      return;
+      throw new ApiError(ErrorCode.INVALID_ITEM, 400, `Article: ${unitProblem.message}.`);
     }
 
-    let article: Article | null;
-    try {
-      if (Object.keys(payload).length > 0) await dataSource.manager.update(Article, id, payload);
-      article = await dataSource.manager.findOneBy(Article, { id });
-    } catch (error) {
-      next(error);
-      return;
-    }
+    if (Object.keys(payload).length > 0) await dataSource.manager.update(Article, id, payload);
+    const article = await dataSource.manager.findOneBy(Article, { id });
 
-    if (article != null) res.json(article);
-    else next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
+    if (article == null) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+    res.json(article);
   },
 );
 
@@ -87,39 +79,31 @@ articlesRouter.post(
     checkPermissionMiddleware(UserPermissions.ARTICLES_EDIT),
     validateRequest({ body: articleCreatePayload }),
   ],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const dataSource = getAppDataSource();
     const payload = req.body as ArticleCreatePayload;
-    try {
-      const maxId =
-        (
-          await dataSource.manager.query(
-            "SELECT max(cast(substr(id,4) as integer)) as max_id from article",
-          )
-        )[0].max_id || 0;
+    const maxId =
+      (
+        await dataSource.manager.query(
+          "SELECT max(cast(substr(id,4) as integer)) as max_id from article",
+        )
+      )[0].max_id || 0;
 
-      const article = dataSource.manager.create(Article, {
-        ...payload,
-        id: `Art${maxId + 1}`,
-      });
-      const results = await dataSource.manager.save(Article, article);
-      res.json(results);
-    } catch (error) {
-      next(error);
-    }
+    const article = dataSource.manager.create(Article, {
+      ...payload,
+      id: `Art${maxId + 1}`,
+    });
+    const results = await dataSource.manager.save(Article, article);
+    res.json(results);
   },
 );
 
 articlesRouter.delete(
   "/:id",
   [checkPermissionMiddleware(UserPermissions.ARTICLES_EDIT)],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
-    try {
-      res.json(await dataSource.manager.delete(Article, { id }));
-    } catch (error) {
-      next(error);
-    }
+    res.json(await dataSource.manager.delete(Article, { id }));
   },
 );

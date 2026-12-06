@@ -25,15 +25,15 @@ offersRouter.param("id", validateParam(numericId));
 offersRouter.get(
   "/:id",
   [checkPermissionMiddleware(UserPermissions.SUB_ORDERS_VIEW)],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
     const offer = await dataSource.manager.findOne(Offer, {
       where: { id: parseInt(id) },
     });
 
-    if (!offer) next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
-    else res.json(offer);
+    if (!offer) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+    res.json(offer);
   },
 );
 
@@ -43,41 +43,36 @@ offersRouter.post(
     checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT),
     validateRequest({ body: offerCreatePayload }),
   ],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const dataSource = getAppDataSource();
     const payload = req.body as OfferCreatePayload;
 
     const offer = dataSource.manager.create(Offer, { ...payload });
 
-    try {
-      await dataSource.transaction(async (transactionalEntityManager) => {
-        await transactionalEntityManager.insert(Offer, offer);
+    await dataSource.transaction(async (transactionalEntityManager) => {
+      await transactionalEntityManager.insert(Offer, offer);
 
-        await transactionalEntityManager
-          .createQueryBuilder()
-          .insert()
-          .into(OfferItem)
-          .values(
-            payload.items.map((item) => {
-              return {
-                kind: item.kind,
-                title: item.title,
-                description: item.description,
-                unit: item.unit,
-                price: item.price,
-                amount: item.amount,
-                offer_id: offer.id,
-              };
-            }),
-          )
-          .execute();
-      });
+      await transactionalEntityManager
+        .createQueryBuilder()
+        .insert()
+        .into(OfferItem)
+        .values(
+          payload.items.map((item) => {
+            return {
+              kind: item.kind,
+              title: item.title,
+              description: item.description,
+              unit: item.unit,
+              price: item.price,
+              amount: item.amount,
+              offer_id: offer.id,
+            };
+          }),
+        )
+        .execute();
+    });
 
-      res.json(offer);
-    } catch (error) {
-      next(error);
-      return;
-    }
+    res.json(offer);
   },
 );
 
@@ -87,7 +82,7 @@ offersRouter.patch(
     checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT),
     validateRequest({ body: offerUpdatePayload }),
   ],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
     const offerId = parseInt(id);
     const payload = req.body as OfferUpdatePayload;
@@ -95,53 +90,48 @@ offersRouter.patch(
 
     const payloadWithoutItems = { ...payload, items: undefined, id: offerId };
 
-    try {
-      await dataSource.transaction(async (transactionalEntityManager) => {
-        await transactionalEntityManager.save(Offer, payloadWithoutItems);
+    await dataSource.transaction(async (transactionalEntityManager) => {
+      await transactionalEntityManager.save(Offer, payloadWithoutItems);
 
-        if (payload.items == null) return;
+      if (payload.items == null) return;
 
-        await transactionalEntityManager.delete(OfferItem, {
-          offer_id: payloadWithoutItems.id,
-        });
-
-        await transactionalEntityManager
-          .createQueryBuilder()
-          .insert()
-          .into(OfferItem)
-          .values(
-            payload.items.map((item) => {
-              return {
-                kind: item.kind,
-                title: item.title,
-                description: item.description,
-                unit: item.unit,
-                price: item.price,
-                amount: item.amount,
-                offer_id: offerId,
-              };
-            }),
-          )
-          .execute();
+      await transactionalEntityManager.delete(OfferItem, {
+        offer_id: payloadWithoutItems.id,
       });
-    } catch (error) {
-      next(error);
-      return;
-    }
+
+      await transactionalEntityManager
+        .createQueryBuilder()
+        .insert()
+        .into(OfferItem)
+        .values(
+          payload.items.map((item) => {
+            return {
+              kind: item.kind,
+              title: item.title,
+              description: item.description,
+              unit: item.unit,
+              price: item.price,
+              amount: item.amount,
+              offer_id: offerId,
+            };
+          }),
+        )
+        .execute();
+    });
 
     const offer = await dataSource.manager.findOne(Offer, {
       where: { id: offerId },
     });
 
-    if (offer == null) next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
-    else res.json(offer);
+    if (offer == null) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+    res.json(offer);
   },
 );
 
 offersRouter.delete(
   "/:id",
   [checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT)],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
 
@@ -149,15 +139,10 @@ offersRouter.delete(
       offer_id: parseInt(id),
     });
     if (documentCount > 0) {
-      next(new ApiError(ErrorCode.FK_CONSTRAINT_DOCUMENT));
-      return;
+      throw new ApiError(ErrorCode.FK_CONSTRAINT_DOCUMENT);
     }
 
-    try {
-      res.json(await dataSource.manager.delete(Offer, { id }));
-    } catch (error) {
-      next(error);
-    }
+    res.json(await dataSource.manager.delete(Offer, { id }));
   },
 );
 
@@ -178,7 +163,7 @@ offersRouter.get(
 offersRouter.post(
   "/:id/documents",
   [checkPermissionMiddleware(UserPermissions.DOCUMENTS_EDIT)],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
     const offer = await dataSource.manager.findOne(Offer, {
@@ -186,8 +171,7 @@ offersRouter.post(
       relations: { order: { client: true }, items: true },
     });
     if (!offer) {
-      next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
-      return;
+      throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
     }
 
     const documentsOfTheMonth = await dataSource.manager.query(`
@@ -197,55 +181,50 @@ offersRouter.post(
       documentsOfTheMonth.map((doc: { id: string }) => doc.id),
     );
 
-    try {
-      const document = dataSource.manager.create(OfferDocument, {
-        id: `A${offer.offer_date.substring(0, 7)}-${String(firstUnusedNumber).padStart(2, "0")}`,
-        order_id: offer.order_id,
-        creation_date: getBusinessDate(),
-        client_id: offer.order.client_id,
-        client_email: offer.order.client.email,
-        client_company_name: offer.order.client.company_name,
-        client_first_name: offer.order.client.first_name,
-        client_last_name: offer.order.client.last_name,
-        client_street_and_number: offer.order.client.street_and_number,
-        client_postal_code: offer.order.client.postal_code,
-        client_city: offer.order.client.city,
-        client_country: offer.order.client.country || "DE",
-        client_vat_id: offer.order.client.vat_id,
-        client_reverse_vat: offer.order.client.reverse_vat ?? false,
-        order_title: offer.order.title,
-        offer_id: offer.id,
-        offer_date: offer.offer_date,
-        offer_valid_until: offer.offer_valid_until,
-      });
+    const document = dataSource.manager.create(OfferDocument, {
+      id: `A${offer.offer_date.substring(0, 7)}-${String(firstUnusedNumber).padStart(2, "0")}`,
+      order_id: offer.order_id,
+      creation_date: getBusinessDate(),
+      client_id: offer.order.client_id,
+      client_email: offer.order.client.email,
+      client_company_name: offer.order.client.company_name,
+      client_first_name: offer.order.client.first_name,
+      client_last_name: offer.order.client.last_name,
+      client_street_and_number: offer.order.client.street_and_number,
+      client_postal_code: offer.order.client.postal_code,
+      client_city: offer.order.client.city,
+      client_country: offer.order.client.country || "DE",
+      client_vat_id: offer.order.client.vat_id,
+      client_reverse_vat: offer.order.client.reverse_vat ?? false,
+      order_title: offer.order.title,
+      offer_id: offer.id,
+      offer_date: offer.offer_date,
+      offer_valid_until: offer.offer_valid_until,
+    });
 
-      await dataSource.transaction(async (transactionalEntityManager) => {
-        await transactionalEntityManager.insert(OfferDocument, document);
+    await dataSource.transaction(async (transactionalEntityManager) => {
+      await transactionalEntityManager.insert(OfferDocument, document);
 
-        await transactionalEntityManager
-          .createQueryBuilder()
-          .insert()
-          .into(OfferDocumentItem)
-          .values(
-            offer.items.map((item) => {
-              return {
-                offer_document_id: document.id,
-                kind: item.kind,
-                title: item.title,
-                description: item.description,
-                unit: item.unit,
-                price: item.price,
-                amount: item.amount,
-              };
-            }),
-          )
-          .execute();
-      });
+      await transactionalEntityManager
+        .createQueryBuilder()
+        .insert()
+        .into(OfferDocumentItem)
+        .values(
+          offer.items.map((item) => {
+            return {
+              offer_document_id: document.id,
+              kind: item.kind,
+              title: item.title,
+              description: item.description,
+              unit: item.unit,
+              price: item.price,
+              amount: item.amount,
+            };
+          }),
+        )
+        .execute();
+    });
 
-      res.json(document);
-    } catch (error) {
-      next(error);
-      return;
-    }
+    res.json(document);
   },
 );
