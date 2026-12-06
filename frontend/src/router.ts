@@ -5,6 +5,7 @@ import * as routes from "@/helpers/routes";
 import ArticleView from "@/views/ArticleView.vue";
 import ClientListView from "@/views/ClientListView.vue";
 import ClientView from "@/views/ClientView.vue";
+import DebugView from "@/views/DebugView.vue";
 import DocumentListView from "@/views/DocumentListView.vue";
 import DocumentView from "@/views/DocumentView.vue";
 import OrderListView from "@/views/OrderListView.vue";
@@ -57,6 +58,10 @@ const router = createRouter({
     {
       path: routes.getArticleListPath(),
       component: ArticleView,
+    },
+    {
+      path: routes.getDebugPath(),
+      component: DebugView,
     },
   ],
 });

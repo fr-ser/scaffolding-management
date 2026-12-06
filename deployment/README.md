@@ -133,6 +133,59 @@ Make sure the restored database matches the schema of the running version: the c
 `revert` swaps back the whole previous install including its database, so data entered since the last upgrade is lost.
 Before reverting, take a copy with `make backup-database` if that data might be needed.
 
+## Logs and Data Without SSH
+
+The production logs and data can be read through the app itself, e.g. from a phone or a Claude Code cloud session.
+
+### Log Endpoint
+
+`GET /api/logs` returns the application log (`~/apps/scaffolding/app.log`, written by PM2) as plain text without color codes.
+It needs a login like every other endpoint.
+`LOG_FILE_PATH` in the `.env` changes the file; the default `app.log` is relative to the app folder PM2 runs in.
+A missing log file gives an empty response.
+
+The optional query parameters are applied in this order:
+
+| Parameter         | Effect                                                              | Like      |
+| ----------------- | ------------------------------------------------------------------- | --------- |
+| `grep=<regex>`    | keep only lines matching the regular expression                     | `grep -E` |
+| `exclude=<regex>` | drop lines matching the regular expression                          | `grep -v` |
+| `ignoreCase=true` | match `grep` and `exclude` case-insensitively                       | `grep -i` |
+| `context=<n>`     | also keep `n` lines before and after every `grep` match             | `grep -C` |
+| `tail=<n>`        | keep only the last `n` lines after filtering                        | `tail -n` |
+| `download=true`   | download as `scaffolding-<timestamp>.log` instead of showing inline |           |
+
+Regular expressions must be URL-encoded, e.g. `|` as `%7C`: `/api/logs?grep=Error%7CPOST&ignoreCase=true&tail=200`.
+An invalid regular expression returns a 400 that names the parameter.
+
+The app uses HTTP Basic Auth, so `curl` sends the login with every request (no session cookie needed).
+`--data-urlencode` takes care of the encoding, and `-u` without a password asks for it instead of leaving it in the shell history:
+
+```bash
+curl -G -u "$READONLY_USERNAME" "https://<address>:<https port>/api/logs" \
+  --data-urlencode 'grep=Error|POST' --data-urlencode 'ignoreCase=true' --data-urlencode 'tail=200'
+```
+
+### Debug Page
+
+The app has a hidden page at `/debug` with a form for the same filters, a scrollable result, and a download button.
+A double click (or double tap on a phone) on the company name in the menu bar shows or hides a "Debug" item that links to it.
+Opening `/debug` directly shows the item too.
+
+### Read-Only User
+
+An optional user may read all data and the logs, but cannot change anything (only GET requests and the PDF download).
+To enable it, add both variables to `~/apps/scaffolding/.env` and restart the app with `pm2 restart scaffolding`:
+
+```txt
+READONLY_USERNAME=<name>
+READONLY_PASSWORD=<long random password>
+```
+
+Set both or neither; the name must differ from the other users, otherwise the app does not start.
+Upgrades carry the `.env` over, so this is a one-time setup.
+To disable the user again, remove both lines and restart the app.
+
 ## CRON
 
 Aside from the application deployment there are some cron jobs which should be created.

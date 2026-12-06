@@ -37,6 +37,35 @@ export const USER_INVOICING_NAME = getRequired("USER_INVOICING_NAME");
 export const USER_INVOICING_PASSWORD = getRequired("USER_INVOICING_PASSWORD");
 export const USER_EMPLOYEE_NAME = getRequired("USER_EMPLOYEE_NAME");
 export const USER_EMPLOYEE_PASSWORD = getRequired("USER_EMPLOYEE_PASSWORD");
+
+/**
+ * The optional read-only user (e.g. for developers reading production data).
+ * Both variables must be set, or neither; the name must differ from the other users.
+ */
+export function parseReadOnlyUser(
+  env: Record<string, string | undefined>,
+  otherUserNames: string[],
+): { name: string; password: string } | undefined {
+  const name = env.READONLY_USERNAME;
+  const password = env.READONLY_PASSWORD;
+  if (!name && !password) return undefined;
+  if (!name || !password) {
+    throw new Error("READONLY_USERNAME and READONLY_PASSWORD must be set together");
+  }
+  if (otherUserNames.includes(name)) {
+    throw new Error("READONLY_USERNAME must differ from the other user names");
+  }
+  return { name, password };
+}
+export const READONLY_USER = parseReadOnlyUser(process.env, [
+  USER_ADMIN_NAME,
+  USER_PARTNER_NAME,
+  USER_INVOICING_NAME,
+  USER_EMPLOYEE_NAME,
+]);
+// The application log, written by the process manager (PM2) in production and by `make start-be` locally.
+// Relative paths resolve against the working directory, which is the app folder under PM2.
+export const LOG_FILE_PATH = process.env.LOG_FILE_PATH || "app.log";
 // Database
 export const DB_PATH = getRequired("DB_PATH");
 // Email

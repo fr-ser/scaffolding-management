@@ -7,16 +7,17 @@ import express from "express";
 import basicAuth from "express-basic-auth";
 import "source-map-support/register";
 
-import { USERS } from "@/authorization";
-import { STATIC_FILE_ROOT } from "@/config";
+import { USERS, readOnlyGuard } from "@/authorization";
+import { LOG_FILE_PATH, STATIC_FILE_ROOT } from "@/config";
 import { apiErrorHandler, requestLogger, timeoutCheck } from "@/helpers/middleware";
 import { articlesRouter } from "@/routes/articles";
 import { clientsRouter } from "@/routes/clients";
 import { documentsRouter } from "@/routes/documents";
+import { getLogsRouter } from "@/routes/logs";
 import { ordersRouter } from "@/routes/orders";
 import { usersRouter } from "@/routes/users";
 
-export function getApp(options?: { requestLogging?: boolean }) {
+export function getApp(options?: { requestLogging?: boolean; logFilePath?: string }) {
   const app = express();
 
   app.use(cors());
@@ -63,6 +64,8 @@ export function getApp(options?: { requestLogging?: boolean }) {
       ),
     }),
   );
+  // after the basic auth, which sets the user
+  app.use(readOnlyGuard);
 
   app.use(express.json({ limit: "5mb" }));
   app.use(express.text({ type: "text/plain", limit: "1mb" }));
@@ -73,6 +76,7 @@ export function getApp(options?: { requestLogging?: boolean }) {
   app.use("/api/orders", ordersRouter);
   app.use("/api/articles", articlesRouter);
   app.use("/api/documents", documentsRouter);
+  app.use("/api/logs", getLogsRouter(options?.logFilePath ?? LOG_FILE_PATH));
   app.use(apiErrorHandler);
 
   // this "catch all" route is required for frontend routing
