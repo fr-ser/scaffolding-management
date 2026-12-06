@@ -1,7 +1,7 @@
 name: deploy
 
 # Deployment to the production machine.
-# Mirrors the local `make deploy-build` / `make deploy-upgrade(-with-migrations)` / `make deploy-revert` flow.
+# Mirrors the local `make deploy-build` / `make deploy-upgrade` / `make deploy-revert` flow.
 #
 # Started manually from the Actions tab, only from main.
 #
@@ -18,20 +18,16 @@ on:
     inputs:
       action:
         description: |
-          deploy = test, build, upload and activate (downtime);
-          deploy-with-migrations = like deploy, plus database backup and migrations (downtime);
+          deploy = test, build, upload and activate, running pending migrations (downtime);
           upload = test, build and upload only;
-          upgrade = activate the uploaded version (downtime);
-          upgrade-with-migrations = like upgrade, plus database backup and migrations (downtime);
-          revert = roll back to the previous version (downtime)
+          upgrade = activate the uploaded version, running pending migrations (downtime);
+          revert = roll back to the previous version including its database (downtime)
         type: choice
         default: deploy
         options:
           - deploy
-          - deploy-with-migrations
           - upload
           - upgrade
-          - upgrade-with-migrations
           - revert
 
 concurrency:
@@ -72,7 +68,6 @@ jobs:
       ACTION: ${{ inputs.action }}
       BUILD: ${{ startsWith(inputs.action, 'deploy') || inputs.action == 'upload' }}
       UPGRADE: ${{ inputs.action == 'deploy' || inputs.action == 'upgrade' }}
-      MIGRATE: ${{ endsWith(inputs.action, '-with-migrations') }}
       # Alias defined in ~/.ssh/config by the "Set up SSH" step; the Makefile connects through it.
       # Secrets are only passed to the single step that needs them, never to install or build steps.
       SSH_HOST: production
@@ -148,10 +143,6 @@ jobs:
       - name: Upgrade
         if: env.UPGRADE == 'true'
         run: make deploy-upgrade
-
-      - name: Upgrade with migrations
-        if: env.MIGRATE == 'true'
-        run: make deploy-upgrade-with-migrations
 
       - name: Revert
         if: env.ACTION == 'revert'

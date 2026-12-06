@@ -30,11 +30,11 @@ The `deploy` workflow (`.github/workflows/deploy.yml`) is started manually from 
 Choose one of these actions:
 
 - `deploy` - run all tests, build, upload, and activate the new version (causes brief downtime)
-- `deploy-with-migrations` - like `deploy`, but backs up the database and runs migrations (see below)
 - `upload` - run all tests, build, and upload without activating
 - `upgrade` - activate the previously uploaded version (causes brief downtime)
-- `upgrade-with-migrations` - like `upgrade`, but backs up the database and runs migrations
-- `revert` - roll back to the previous version (causes brief downtime)
+- `revert` - roll back to the previous version, including its database (causes brief downtime, see below)
+
+Every upgrade backs up the database on the server first and runs pending migrations (see [Database Migrations](#database-migrations)).
 
 Restrict the `production` environment's deployment branches to `main`, so its secrets are only available to runs from `main`.
 
@@ -86,7 +86,7 @@ To revoke the deploy key, remove its line from `~/.ssh/authorized_keys` on the p
 This needs SSH access to the server and the `SSH_USER`, `SSH_ADDRESS`, and `SSH_PORT` environment variables.
 
 - `make deploy-build` runs all tests, builds, and uploads the new version
-- `make deploy-upgrade` (or `make deploy-upgrade-with-migrations`) activates it (causes brief downtime)
+- `make deploy-upgrade` activates it and runs pending migrations (causes brief downtime)
 - `make deploy-revert` rolls back to the previous version
 
 ## Deployed Version
@@ -97,14 +97,41 @@ On the server, the file is `~/apps/scaffolding/dist/build-info.txt` (and `~/apps
 
 ## Database Migrations
 
-Migrations never run on application startup.
-For a release with a migration, use the `-with-migrations` variant of the CI action or the Makefile target.
-It stops production, backs up the database to a timestamped copy, activates the new version, runs pending migrations, and only then starts the app again.
+Migrations never run on application startup, but every upgrade runs the pending ones, so there is no separate release variant for them.
+An upgrade stops production, backs up the database (see below), and copies it into the uploaded version in `~/apps/next-scaffolding`.
+It then runs the pending migrations on that copy, which does nothing if there are none.
+If it applied any, it checks the result with SQLite's integrity and foreign key checks.
+Only if all of that succeeds does it activate the new version and start the app again.
+
+If any step after stopping production fails, the new version is not activated: the previous version is started again with its untouched database, and the deployment reports the failure.
+The uploaded version stays in `~/apps/next-scaffolding` for investigation.
 
 Test the migration on UAT first: `cd ~/apps/deployment && make migrate-uat`.
 
-On the server, `cd ~/apps/deployment && make backup-database` or `make migrate` run a single step against the active install.
+On the server, `cd ~/apps/deployment && make backup-database`, `make check-database`, or `make migrate` run a single step against the active install.
 They use the compiled datasource in `dist/`, as production has no TypeScript sources: never use the backend development migration command on deployed data.
+
+## Database Backups on the Server
+
+Every upgrade (with or without migrations) copies the database to `~/apps/database-backups/` while production is stopped.
+The copies are named `<time>_<commit>.db`, where the commit is the version that used the database until then.
+The 10 newest copies are kept, so deploying several times in a row does not lose the copy from before a migration.
+These copies are in addition to the nightly Dropbox backup (see CRON below).
+
+`make list-database-backups` lists them, newest first.
+To restore one, stop the app, copy it over the live database (`DB_PATH` in `~/apps/scaffolding/.env`), and start the app again:
+
+```bash
+cd ~/apps/deployment
+pm2 stop scaffolding
+cp ~/apps/database-backups/<time>_<commit>.db ~/apps/scaffolding/production.db
+pm2 start scaffolding
+```
+
+Make sure the restored database matches the schema of the running version: the commit in the file name tells which version it belongs to.
+
+`revert` swaps back the whole previous install including its database, so data entered since the last upgrade is lost.
+Before reverting, take a copy with `make backup-database` if that data might be needed.
 
 ## CRON
 

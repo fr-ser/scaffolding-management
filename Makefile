@@ -75,10 +75,6 @@ deploy-build: test-all deploy-build-no-test ## Build, test, and upload to produc
 	@echo "To replace the old version run"
 	@echo ""
 	@echo "make deploy-upgrade"
-	@echo ""
-	@echo "For releases with database migrations run"
-	@echo ""
-	@echo "make deploy-upgrade-with-migrations"
 
 deploy-build-no-test:
 	@# Vite bakes the VITE_* values of .env.production into the frontend bundle at build time.
@@ -100,11 +96,8 @@ deploy-read-version: ## read the deployed version from the server and the commit
 		echo "Commits on main that are not deployed:" && \
 		git --no-pager log --oneline "$$(echo "$$info" | sed -n 's/^commit=//p')..origin/main"
 
-deploy-upgrade: ## update the application on the deployment target - causes downtime
+deploy-upgrade: ## update the application and run pending database migrations on the deployment target - causes downtime
 	$(SSH_CMD) $(SSH_HOST) 'cd ~/apps/deployment && make update'
-
-deploy-upgrade-with-migrations: ## update the application and run database migrations on the deployment target - causes downtime
-	$(SSH_CMD) $(SSH_HOST) 'cd ~/apps/deployment && make update-with-migrations'
 
 deploy-revert: ## roll back to the previous version on the deployment target - causes downtime
 	$(SSH_CMD) $(SSH_HOST) 'cd ~/apps/deployment && make revert'
