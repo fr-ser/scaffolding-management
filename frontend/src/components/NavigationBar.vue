@@ -103,11 +103,6 @@ function isActive(link: string) {
       },
     }"
   >
-    <template #start>
-      <span class="app-title" data-testid="app-title" @click="onTitleClick">
-        {{ VITE_COMPANY_NAME }}
-      </span>
-    </template>
     <template #item="{ item, props }">
       <RouterLink v-slot="{ href, navigate }" :to="item.route" custom>
         <a
@@ -121,17 +116,22 @@ function isActive(link: string) {
         </a>
       </RouterLink>
     </template>
+    <template #end>
+      <span class="app-title" data-testid="app-title" @click="onTitleClick">
+        {{ VITE_COMPANY_NAME }}
+      </span>
+    </template>
   </Menubar>
 </template>
 
 <style scoped lang="scss">
 .app-title {
-  display: inline-block;
+  display: block;
   max-width: 40vw;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  margin: 0 0.75rem 0 0.5rem;
+  margin: 0 0.5rem 0 0.75rem;
   font-weight: 600;
   cursor: default;
   // a double tap must neither select the text nor zoom
