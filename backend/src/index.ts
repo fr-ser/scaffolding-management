@@ -21,7 +21,10 @@ async function main() {
   log("Starting application");
   assertRequiredImages(STATIC_FILE_ROOT);
 
-  const app = getApp({ requestLogging: true });
+  const app = getApp({
+    requestLogging: true,
+    httpsRedirectPort: USE_HTTPS ? HTTPS_PORT : undefined,
+  });
 
   await initializeAppDataSource(DB_PATH);
   log(`Initialized database at ${DB_PATH}`);

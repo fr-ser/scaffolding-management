@@ -139,6 +139,10 @@ Each document type mirrors the data of its source entity (Offer / Invoice / Over
 
 Users and passwords are configured via environment variables.
 
+`failedLoginLimiter` (`helpers/middleware.ts`) runs before the Basic Auth and blocks an IP address for 15 minutes after 10 rejected logins.
+Only requests with credentials that get a 401 count, so the browser's first request without credentials does not.
+With `USE_HTTPS`, plain HTTP requests are redirected to HTTPS, except the public health and ACME endpoints.
+
 An optional read-only user (`READONLY_USERNAME` / `READONLY_PASSWORD`) lets developers read production data and logs.
 The global `readOnlyGuard` allows it only GET and HEAD requests and the endpoints in `READ_ONLY_ALLOWED_ENDPOINTS` (`authorization.ts`).
 Rules for every endpoint:

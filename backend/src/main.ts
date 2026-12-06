@@ -9,7 +9,13 @@ import "source-map-support/register";
 
 import { USERS, readOnlyGuard } from "@/authorization";
 import { LOG_FILE_PATH, STATIC_FILE_ROOT } from "@/config";
-import { apiErrorHandler, requestLogger, timeoutCheck } from "@/helpers/middleware";
+import {
+  apiErrorHandler,
+  failedLoginLimiter,
+  httpsRedirect,
+  requestLogger,
+  timeoutCheck,
+} from "@/helpers/middleware";
 import { articlesRouter } from "@/routes/articles";
 import { clientsRouter } from "@/routes/clients";
 import { documentsRouter } from "@/routes/documents";
@@ -17,7 +23,17 @@ import { getLogsRouter } from "@/routes/logs";
 import { ordersRouter } from "@/routes/orders";
 import { usersRouter } from "@/routes/users";
 
-export function getApp(options?: { requestLogging?: boolean; logFilePath?: string }) {
+/** 10 rejected logins per IP address within 15 minutes, which leaves room for typos. */
+const FAILED_LOGIN_LIMIT = { limit: 10, windowMs: 15 * 60 * 1000 };
+
+export function getApp(options?: {
+  requestLogging?: boolean;
+  logFilePath?: string;
+  /** Redirect HTTP requests (except the public endpoints) to HTTPS on this port. */
+  httpsRedirectPort?: number | string;
+  /** Rejected logins allowed per IP address within the window before it is blocked. */
+  failedLoginLimit?: { limit: number; windowMs: number };
+}) {
   const app = express();
 
   app.use(cors());
@@ -51,6 +67,12 @@ export function getApp(options?: { requestLogging?: boolean; logFilePath?: strin
     });
   });
 
+  // after the public endpoints, which must stay reachable over HTTP (health checks and SSL renewal)
+  if (options?.httpsRedirectPort !== undefined) {
+    app.use(httpsRedirect(options.httpsRedirectPort));
+  }
+
+  app.use(failedLoginLimiter(options?.failedLoginLimit ?? FAILED_LOGIN_LIMIT));
   app.use(
     basicAuth({
       challenge: true,
