@@ -25,6 +25,7 @@ import { DocumentKind, PaymentStatus } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import type { CreditNoteItemCreate } from "@/global/types/dataEditTypes";
 import type { CreditNote, InvoiceDocument, Order } from "@/global/types/entities";
+import { getEInvoiceValidationMessage } from "@/helpers/eInvoiceValidation";
 import { formatDateToIsoString } from "@/helpers/utils";
 
 const props = defineProps<{
@@ -110,15 +111,26 @@ async function onSaveCreditNote() {
     })),
   };
 
+  let savedCreditNote;
+  try {
+    savedCreditNote =
+      finalExistingSubOrder.value != null
+        ? await updateCreditNote(finalExistingSubOrder.value.id, payload)
+        : await createCreditNote(payload);
+  } catch (error) {
+    notifications.showNotification(
+      getEInvoiceValidationMessage(error) || "Die Gutschrift konnte nicht gespeichert werden.",
+      "error",
+    );
+    return;
+  }
   if (finalExistingSubOrder.value != null) {
-    await updateCreditNote(finalExistingSubOrder.value.id, payload);
     notifications.showNotification("Die Gutschriftsänderung wurde gespeichert.");
     emit("saved", finalExistingSubOrder.value.id);
   } else {
-    const newCreditNote = await createCreditNote(payload);
     notifications.showNotification("Eine neue Gutschrift wurde erstellt.");
-    finalExistingSubOrder.value = newCreditNote;
-    emit("saved", newCreditNote.id);
+    finalExistingSubOrder.value = savedCreditNote;
+    emit("saved", savedCreditNote.id);
   }
 }
 

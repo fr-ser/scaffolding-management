@@ -6,7 +6,7 @@ import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import * as logging from "@/helpers/logging";
-import { apiErrorHandler, rejectBlankStrings } from "@/helpers/middleware";
+import { apiErrorHandler } from "@/helpers/middleware";
 
 let server: Server;
 let baseUrl: string;
@@ -21,9 +21,6 @@ beforeAll(async () => {
   });
   app.get("/unexpected", (_, __, next) => {
     next(new Error("Internal detail"));
-  });
-  app.post("/blank", express.json(), rejectBlankStrings, (_, res) => {
-    res.send("OK");
   });
   app.use(apiErrorHandler);
   server = await new Promise((resolve) => {
@@ -61,31 +58,4 @@ test("omits messages for default and unexpected errors", async () => {
     expect(response.status).toBe(status);
     expect(await response.json()).toEqual({ error: { code } });
   }
-});
-
-test("rejects blank strings anywhere in the body", async () => {
-  const cases = [
-    { body: { title: "" }, path: "title" },
-    { body: { items: [{ title: "Item", unit: " \n " }] }, path: "items.0.unit" },
-  ];
-  for (const { body, path } of cases) {
-    const response = await fetch(`${baseUrl}/blank`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({
-      error: { code: ErrorCode.BLANK_STRING, detail: `Field "${path}" must not be blank.` },
-    });
-  }
-});
-
-test("accepts null values and non-blank strings", async () => {
-  const response = await fetch(`${baseUrl}/blank`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ title: " Title ", city: null, items: [{ amount: 0 }] }),
-  });
-  expect(response.status).toBe(200);
 });

@@ -16,31 +16,38 @@ import { Offer } from "@/db/entities/offer";
 import { Order } from "@/db/entities/order";
 import { OverdueNotice } from "@/db/entities/overdue_notice";
 import { DocumentKind, OverdueNoticePaymentStatus, PaymentStatus } from "@/global/types/appTypes";
-import {
-  ErrorCode,
-  PaginationQueryParameters,
-  PaginationResponse,
-  UserPermissions,
-} from "@/global/types/backendTypes";
+import { ErrorCode, PaginationResponse, UserPermissions } from "@/global/types/backendTypes";
 import { ApiError, isSQLiteConstraintError } from "@/helpers/apiErrors";
+import { validateParam, validateRequest } from "@/helpers/validateRequest";
 import { attachmentsRouter } from "@/routes/orders/attachments";
 import { creditNotesRouter } from "@/routes/orders/credit_notes";
 import { invoicesRouter } from "@/routes/orders/invoices";
 import { offersRouter } from "@/routes/orders/offers";
 import { overdueNoticesRouter } from "@/routes/orders/overdue_notices";
 import { reportRouter } from "@/routes/orders/reports";
+import { pathSegment } from "@/schemas/documents";
+import {
+  OrderCreatePayload,
+  OrderDocumentsQuery,
+  OrderListQuery,
+  OrderUpdatePayload,
+  orderCreatePayload,
+  orderDocumentsQuery,
+  orderListQuery,
+  orderUpdatePayload,
+} from "@/schemas/orders";
 
 export const ordersRouter = express.Router();
 
 ordersRouter.get(
   "",
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
-    const { skip = 0, take = 100 } = req.query as PaginationQueryParameters;
-    const { search, detailed, clientId } = req.query as {
-      search?: string;
-      detailed?: boolean;
-      clientId?: string;
-    };
+  [validateRequest({ query: orderListQuery })],
+  async (
+    req: express.Request<object, unknown, unknown, OrderListQuery>,
+    res: express.Response,
+    next: express.NextFunction,
+  ) => {
+    const { skip, take, search, detailed, clientId } = req.query;
 
     const dataSource = getAppDataSource();
 
@@ -52,7 +59,9 @@ ordersRouter.get(
       .offset(skip);
 
     if (detailed) {
-      const permissions = getPermissionsForUser((req as basicAuth.IBasicAuthedRequest).auth.user);
+      const permissions = getPermissionsForUser(
+        (req as unknown as basicAuth.IBasicAuthedRequest).auth.user,
+      );
       if (!permissions.includes(UserPermissions.SUB_ORDERS_VIEW)) {
         next(new ApiError(ErrorCode.WRONG_ROLE, 403));
         return;
@@ -90,15 +99,19 @@ ordersRouter.get(
 
 ordersRouter.post(
   "",
-  [checkPermissionMiddleware(UserPermissions.ORDERS_CREATE_DELETE)],
+  [
+    checkPermissionMiddleware(UserPermissions.ORDERS_CREATE_DELETE),
+    validateRequest({ body: orderCreatePayload }),
+  ],
   async (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const dataSource = getAppDataSource();
+    const payload = req.body as OrderCreatePayload;
     try {
       const maxId = await dataSource.manager.query(
         `SELECT max(cast(substr(id,2) as integer)) as max_id from "order"`,
       );
       const order = dataSource.manager.create(Order, {
-        ...req.body,
+        ...payload,
         id: `A${maxId[0].max_id + 1}`,
       });
       const results = await dataSource.manager.save(Order, order);
@@ -140,21 +153,18 @@ ordersRouter.get(
 
 ordersRouter.patch(
   "/:id",
-  [checkPermissionMiddleware(UserPermissions.ORDERS_UPDATE)],
+  [
+    checkPermissionMiddleware(UserPermissions.ORDERS_UPDATE),
+    validateRequest({ body: orderUpdatePayload }),
+  ],
   async (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
+    const payload = req.body as OrderUpdatePayload;
     let order: Order | null;
 
-    delete req.body.overdue_notices;
-    delete req.body.invoices;
-    delete req.body.credit_notes;
-    delete req.body.offers;
-    delete req.body.client;
-    delete req.body.id;
-
     try {
-      await dataSource.manager.update(Order, id, req.body);
+      if (Object.keys(payload).length > 0) await dataSource.manager.update(Order, id, payload);
       order = await dataSource.manager.findOne(Order, {
         relations: {
           client: true,
@@ -216,14 +226,13 @@ ordersRouter.delete(
 
 ordersRouter.get(
   "/:id/documents",
-  [checkPermissionMiddleware(UserPermissions.DOCUMENTS_VIEW)],
+  [
+    checkPermissionMiddleware(UserPermissions.DOCUMENTS_VIEW),
+    validateRequest({ query: orderDocumentsQuery }),
+  ],
   async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
-    const { withItems, kind, unpaid } = req.query as {
-      withItems?: boolean;
-      unpaid?: boolean;
-      kind?: DocumentKind;
-    };
+    const { withItems, kind, unpaid } = req.query as OrderDocumentsQuery;
 
     const dataSource = getAppDataSource();
 
@@ -284,6 +293,7 @@ ordersRouter.get(
   },
 );
 
+ordersRouter.param("orderId", validateParam(pathSegment));
 ordersRouter.use("/:orderId/attachments", attachmentsRouter);
 ordersRouter.use("/invoices", invoicesRouter);
 ordersRouter.use("/offers", offersRouter);

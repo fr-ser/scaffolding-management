@@ -20,11 +20,6 @@ export enum UserPermissions {
   SUB_ORDERS_VIEW = "SUB_ORDERS_VIEW",
 }
 
-export interface PaginationQueryParameters {
-  skip?: number;
-  take?: number;
-}
-
 export interface PaginationResponse<T> {
   data: T[];
   totalCount: number;
@@ -48,6 +43,7 @@ export enum ErrorCode {
   INVALID_DATE = "INVALID_DATE",
   INVALID_ITEM = "INVALID_ITEM",
   BLANK_STRING = "BLANK_STRING",
+  INVALID_PAYLOAD = "INVALID_PAYLOAD",
   INTERNAL = "INTERNAL",
   WRONG_ROLE = "WRONG_ROLE",
   FILE_UPLOAD_INVALID_COUNT = "FILE_UPLOAD_INVALID_COUNT",

@@ -9,12 +9,7 @@ import "source-map-support/register";
 
 import { USERS } from "@/authorization";
 import { STATIC_FILE_ROOT } from "@/config";
-import {
-  apiErrorHandler,
-  rejectBlankStrings,
-  requestLogger,
-  timeoutCheck,
-} from "@/helpers/middleware";
+import { apiErrorHandler, requestLogger, timeoutCheck } from "@/helpers/middleware";
 import { articlesRouter } from "@/routes/articles";
 import { clientsRouter } from "@/routes/clients";
 import { documentsRouter } from "@/routes/documents";
@@ -74,9 +69,9 @@ export function getApp(options?: { requestLogging?: boolean }) {
   app.use(express.text({ type: "text/html", limit: "3mb" }));
   app.use(express.static(STATIC_FILE_ROOT));
   app.use("/api/users", usersRouter);
-  app.use("/api/clients", rejectBlankStrings, clientsRouter);
-  app.use("/api/orders", rejectBlankStrings, ordersRouter);
-  app.use("/api/articles", rejectBlankStrings, articlesRouter);
+  app.use("/api/clients", clientsRouter);
+  app.use("/api/orders", ordersRouter);
+  app.use("/api/articles", articlesRouter);
   app.use("/api/documents", documentsRouter);
   app.use(apiErrorHandler);
 

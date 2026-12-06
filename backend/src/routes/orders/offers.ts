@@ -7,14 +7,20 @@ import { OfferDocument } from "@/db/entities/documents";
 import { Offer } from "@/db/entities/offer";
 import { OfferItem } from "@/db/entities/order_items";
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
-import { OfferCreate, OfferUpdate } from "@/global/types/dataEditTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import { getBusinessDate } from "@/helpers/dates";
 import { findFirstUnusedNumber } from "@/helpers/findFirstUnusedNumber";
-import { validateDateFields } from "@/helpers/validateDates";
-import { validateItemUnits } from "@/helpers/validateItems";
+import { validateParam, validateRequest } from "@/helpers/validateRequest";
+import { numericId } from "@/schemas/common";
+import {
+  OfferCreatePayload,
+  OfferUpdatePayload,
+  offerCreatePayload,
+  offerUpdatePayload,
+} from "@/schemas/orders";
 
 export const offersRouter = express.Router();
+offersRouter.param("id", validateParam(numericId));
 
 offersRouter.get(
   "/:id",
@@ -33,17 +39,14 @@ offersRouter.get(
 
 offersRouter.post(
   "",
-  [checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT)],
+  [
+    checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT),
+    validateRequest({ body: offerCreatePayload }),
+  ],
   async (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const dataSource = getAppDataSource();
-    const payload = req.body as OfferCreate;
+    const payload = req.body as OfferCreatePayload;
 
-    validateDateFields(
-      payload,
-      { offer_date: "Offer date", offer_valid_until: "Offer validity date" },
-      true,
-    );
-    validateItemUnits(payload.items);
     const offer = dataSource.manager.create(Offer, { ...payload });
 
     try {
@@ -80,19 +83,16 @@ offersRouter.post(
 
 offersRouter.patch(
   "/:id",
-  [checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT)],
+  [
+    checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT),
+    validateRequest({ body: offerUpdatePayload }),
+  ],
   async (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const { id } = req.params as Record<string, string>;
     const offerId = parseInt(id);
-    const payload = req.body as OfferUpdate;
+    const payload = req.body as OfferUpdatePayload;
     const dataSource = getAppDataSource();
 
-    validateDateFields(
-      payload,
-      { offer_date: "Offer date", offer_valid_until: "Offer validity date" },
-      false,
-    );
-    validateItemUnits(payload.items);
     const payloadWithoutItems = { ...payload, items: undefined, id: offerId };
 
     try {
