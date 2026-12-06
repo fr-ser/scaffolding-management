@@ -33,7 +33,7 @@ async function isReferencedByCreditNoteDocument(
 invoiceDocumentsRouter.get(
   "/:id",
   [checkPermissionMiddleware(UserPermissions.DOCUMENTS_VIEW)],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
     const document = await dataSource.manager.findOne(InvoiceDocument, {
@@ -41,15 +41,15 @@ invoiceDocumentsRouter.get(
       where: { id },
     });
 
-    if (!document) next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
-    else res.json(document);
+    if (!document) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+    res.json(document);
   },
 );
 
 invoiceDocumentsRouter.delete(
   "/:id",
   [checkPermissionMiddleware(UserPermissions.DOCUMENTS_EDIT)],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
 
@@ -59,32 +59,23 @@ invoiceDocumentsRouter.delete(
     });
 
     if (!document) {
-      next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
-      return;
+      throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
     }
 
     if (await isReferencedByCreditNoteDocument(dataSource.manager, document)) {
-      next(new ApiError(ErrorCode.FK_CONSTRAINT_CREDIT_NOTE_DOCUMENT));
-      return;
+      throw new ApiError(ErrorCode.FK_CONSTRAINT_CREDIT_NOTE_DOCUMENT);
     }
 
     try {
       res.json(await dataSource.manager.delete(InvoiceDocument, { id }));
     } catch (error) {
-      if (!isSQLiteConstraintError(error)) {
-        next(error);
-        return;
-      }
+      if (!isSQLiteConstraintError(error)) throw error;
 
       const overdueNoticeCount = await dataSource.manager.countBy(OverdueNotice, {
         invoice_documents: { id },
       });
-      if (overdueNoticeCount > 0) {
-        next(new ApiError(ErrorCode.FK_CONSTRAINT_OVERDUE_NOTICE));
-        return;
-      }
-
-      next(error);
+      if (overdueNoticeCount > 0) throw new ApiError(ErrorCode.FK_CONSTRAINT_OVERDUE_NOTICE);
+      throw error;
     }
   },
 );

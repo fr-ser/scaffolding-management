@@ -42,11 +42,7 @@ export const ordersRouter = express.Router();
 ordersRouter.get(
   "",
   [validateRequest({ query: orderListQuery })],
-  async (
-    req: express.Request<object, unknown, unknown, OrderListQuery>,
-    res: express.Response,
-    next: express.NextFunction,
-  ) => {
+  async (req: express.Request<object, unknown, unknown, OrderListQuery>, res: express.Response) => {
     const { skip, take, search, detailed, clientId } = req.query;
 
     const dataSource = getAppDataSource();
@@ -63,8 +59,7 @@ ordersRouter.get(
         (req as unknown as basicAuth.IBasicAuthedRequest).auth.user,
       );
       if (!permissions.includes(UserPermissions.SUB_ORDERS_VIEW)) {
-        next(new ApiError(ErrorCode.WRONG_ROLE, 403));
-        return;
+        throw new ApiError(ErrorCode.WRONG_ROLE, 403);
       }
       databaseQuery = databaseQuery.leftJoinAndSelect("order.client", "client");
     }
@@ -103,53 +98,45 @@ ordersRouter.post(
     checkPermissionMiddleware(UserPermissions.ORDERS_CREATE_DELETE),
     validateRequest({ body: orderCreatePayload }),
   ],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const dataSource = getAppDataSource();
     const payload = req.body as OrderCreatePayload;
-    try {
-      const maxId = await dataSource.manager.query(
-        `SELECT max(cast(substr(id,2) as integer)) as max_id from "order"`,
-      );
-      const order = dataSource.manager.create(Order, {
-        ...payload,
-        id: `A${maxId[0].max_id + 1}`,
-      });
-      const results = await dataSource.manager.save(Order, order);
-      res.json(results);
-    } catch (error) {
-      next(error);
-    }
-  },
-);
-
-ordersRouter.get(
-  "/:id",
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
-    const { id } = req.params as Record<string, string>;
-    const dataSource = getAppDataSource();
-
-    const permissions = getPermissionsForUser((req as basicAuth.IBasicAuthedRequest).auth.user);
-    let relations = { client: true } as FindOptionsRelations<Order>;
-
-    if (permissions.includes(UserPermissions.SUB_ORDERS_VIEW)) {
-      relations = {
-        client: true,
-        offers: { items: true },
-        overdue_notices: { invoice_documents: { items: true }, documents: true },
-        invoices: { items: true, documents: true },
-        credit_notes: { items: true },
-      };
-    }
-
-    const order = await dataSource.manager.findOne(Order, {
-      relations,
-      where: { id },
+    const maxId = await dataSource.manager.query(
+      `SELECT max(cast(substr(id,2) as integer)) as max_id from "order"`,
+    );
+    const order = dataSource.manager.create(Order, {
+      ...payload,
+      id: `A${maxId[0].max_id + 1}`,
     });
-    if (!order) {
-      next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
-    } else res.json(order);
+    const results = await dataSource.manager.save(Order, order);
+    res.json(results);
   },
 );
+
+ordersRouter.get("/:id", async (req: express.Request, res: express.Response) => {
+  const { id } = req.params as Record<string, string>;
+  const dataSource = getAppDataSource();
+
+  const permissions = getPermissionsForUser((req as basicAuth.IBasicAuthedRequest).auth.user);
+  let relations = { client: true } as FindOptionsRelations<Order>;
+
+  if (permissions.includes(UserPermissions.SUB_ORDERS_VIEW)) {
+    relations = {
+      client: true,
+      offers: { items: true },
+      overdue_notices: { invoice_documents: { items: true }, documents: true },
+      invoices: { items: true, documents: true },
+      credit_notes: { items: true },
+    };
+  }
+
+  const order = await dataSource.manager.findOne(Order, {
+    relations,
+    where: { id },
+  });
+  if (!order) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+  res.json(order);
+});
 
 ordersRouter.patch(
   "/:id",
@@ -157,38 +144,32 @@ ordersRouter.patch(
     checkPermissionMiddleware(UserPermissions.ORDERS_UPDATE),
     validateRequest({ body: orderUpdatePayload }),
   ],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
     const payload = req.body as OrderUpdatePayload;
-    let order: Order | null;
 
-    try {
-      if (Object.keys(payload).length > 0) await dataSource.manager.update(Order, id, payload);
-      order = await dataSource.manager.findOne(Order, {
-        relations: {
-          client: true,
-          offers: { items: true },
-          overdue_notices: { invoice_documents: { items: true }, documents: true },
-          invoices: { items: true, documents: true },
-          credit_notes: { items: true },
-        },
-        where: { id },
-      });
-    } catch (error) {
-      next(error);
-      return;
-    }
+    if (Object.keys(payload).length > 0) await dataSource.manager.update(Order, id, payload);
+    const order = await dataSource.manager.findOne(Order, {
+      relations: {
+        client: true,
+        offers: { items: true },
+        overdue_notices: { invoice_documents: { items: true }, documents: true },
+        invoices: { items: true, documents: true },
+        credit_notes: { items: true },
+      },
+      where: { id },
+    });
 
-    if (order != null) res.json(order);
-    else next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
+    if (order == null) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+    res.json(order);
   },
 );
 
 ordersRouter.delete(
   "/:id",
   [checkPermissionMiddleware(UserPermissions.ORDERS_CREATE_DELETE)],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
     try {
@@ -200,10 +181,7 @@ ordersRouter.delete(
         await transactionalEntityManager.delete(Order, { id });
       });
     } catch (error) {
-      if (!isSQLiteConstraintError(error)) {
-        next(error);
-        return;
-      }
+      if (!isSQLiteConstraintError(error)) throw error;
 
       const subOrderCounts = await Promise.all([
         dataSource.manager.countBy(InvoiceDocument, { order_id: id }),
@@ -213,11 +191,9 @@ ordersRouter.delete(
       ]);
 
       if (subOrderCounts.reduce((a, b) => a + b, 0) > 0) {
-        next(new ApiError(ErrorCode.FK_CONSTRAINT_DOCUMENT));
-      } else {
-        next(error);
+        throw new ApiError(ErrorCode.FK_CONSTRAINT_DOCUMENT);
       }
-      return;
+      throw error;
     }
 
     res.sendStatus(201);

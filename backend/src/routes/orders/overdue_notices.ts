@@ -44,15 +44,15 @@ async function checkInvoiceDocuments(
 overdueNoticesRouter.get(
   "/:id",
   [checkPermissionMiddleware(UserPermissions.SUB_ORDERS_VIEW)],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
     const overdue_notice = await dataSource.manager.findOne(OverdueNotice, {
       where: { id: parseInt(id) },
     });
 
-    if (!overdue_notice) next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
-    else res.json(overdue_notice);
+    if (!overdue_notice) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+    res.json(overdue_notice);
   },
 );
 
@@ -62,7 +62,7 @@ overdueNoticesRouter.post(
     checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT),
     validateRequest({ body: overdueNoticeCreatePayload }),
   ],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const dataSource = getAppDataSource();
     const payload = req.body as OverdueNoticeCreatePayload;
     const payloadWitDocuments = {
@@ -72,26 +72,21 @@ overdueNoticesRouter.post(
 
     const overdueNotice = dataSource.manager.create(OverdueNotice, { ...payloadWitDocuments });
 
-    try {
-      await dataSource.transaction(async (transactionalEntityManager) => {
-        await checkInvoiceDocuments(
-          transactionalEntityManager,
-          payload.order_id,
-          payload.invoice_documents,
-        );
-        await transactionalEntityManager.insert(OverdueNotice, overdueNotice);
-        await transactionalEntityManager
-          .createQueryBuilder()
-          .relation(OverdueNotice, "invoice_documents")
-          .of(overdueNotice)
-          .add(payloadWitDocuments.invoice_documents);
-      });
+    await dataSource.transaction(async (transactionalEntityManager) => {
+      await checkInvoiceDocuments(
+        transactionalEntityManager,
+        payload.order_id,
+        payload.invoice_documents,
+      );
+      await transactionalEntityManager.insert(OverdueNotice, overdueNotice);
+      await transactionalEntityManager
+        .createQueryBuilder()
+        .relation(OverdueNotice, "invoice_documents")
+        .of(overdueNotice)
+        .add(payloadWitDocuments.invoice_documents);
+    });
 
-      res.json(overdueNotice);
-    } catch (error) {
-      next(error);
-      return;
-    }
+    res.json(overdueNotice);
   },
 );
 
@@ -101,65 +96,59 @@ overdueNoticesRouter.patch(
     checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT),
     validateRequest({ body: overdueNoticeUpdatePayload }),
   ],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
     const payload = req.body as OverdueNoticeUpdatePayload;
-    let overdueNotice: OverdueNotice | null;
 
     const { invoice_documents: invoiceDocuments, ...payloadWithoutDocuments } = payload;
 
-    try {
-      overdueNotice = await dataSource.transaction(async (transactionalEntityManager) => {
-        const stored = await transactionalEntityManager.findOne(OverdueNotice, {
-          where: { id: parseInt(id) },
-          relations: { invoice_documents: true },
-        });
-        if (!stored) return null;
-
-        // Check the combined state: a new order must also hold the stored invoice documents.
-        if (invoiceDocuments !== undefined || payload.order_id !== undefined) {
-          const invoiceDocumentIds =
-            invoiceDocuments ?? stored.invoice_documents.map((document) => document.id);
-          await checkInvoiceDocuments(
-            transactionalEntityManager,
-            payload.order_id ?? stored.order_id,
-            invoiceDocumentIds,
-          );
-        }
-
-        if (Object.keys(payloadWithoutDocuments).length > 0) {
-          await transactionalEntityManager.update(OverdueNotice, id, payloadWithoutDocuments);
-        }
-        if (invoiceDocuments !== undefined) {
-          await transactionalEntityManager
-            .createQueryBuilder()
-            .relation(OverdueNotice, "invoice_documents")
-            .of(stored)
-            .addAndRemove(
-              invoiceDocuments.map((documentId) => ({ id: documentId })),
-              stored.invoice_documents,
-            );
-        }
-        return transactionalEntityManager.findOne(OverdueNotice, {
-          where: { id: parseInt(id) },
-          relations: { invoice_documents: true },
-        });
+    const overdueNotice = await dataSource.transaction(async (transactionalEntityManager) => {
+      const stored = await transactionalEntityManager.findOne(OverdueNotice, {
+        where: { id: parseInt(id) },
+        relations: { invoice_documents: true },
       });
-    } catch (error) {
-      next(error);
-      return;
-    }
+      if (!stored) return null;
 
-    if (overdueNotice != null) res.json(overdueNotice);
-    else next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
+      // Check the combined state: a new order must also hold the stored invoice documents.
+      if (invoiceDocuments !== undefined || payload.order_id !== undefined) {
+        const invoiceDocumentIds =
+          invoiceDocuments ?? stored.invoice_documents.map((document) => document.id);
+        await checkInvoiceDocuments(
+          transactionalEntityManager,
+          payload.order_id ?? stored.order_id,
+          invoiceDocumentIds,
+        );
+      }
+
+      if (Object.keys(payloadWithoutDocuments).length > 0) {
+        await transactionalEntityManager.update(OverdueNotice, id, payloadWithoutDocuments);
+      }
+      if (invoiceDocuments !== undefined) {
+        await transactionalEntityManager
+          .createQueryBuilder()
+          .relation(OverdueNotice, "invoice_documents")
+          .of(stored)
+          .addAndRemove(
+            invoiceDocuments.map((documentId) => ({ id: documentId })),
+            stored.invoice_documents,
+          );
+      }
+      return transactionalEntityManager.findOne(OverdueNotice, {
+        where: { id: parseInt(id) },
+        relations: { invoice_documents: true },
+      });
+    });
+
+    if (overdueNotice == null) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+    res.json(overdueNotice);
   },
 );
 
 overdueNoticesRouter.delete(
   "/:id",
   [checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT)],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
 
@@ -167,15 +156,10 @@ overdueNoticesRouter.delete(
       overdue_notice_id: parseInt(id),
     });
     if (documentCount > 0) {
-      next(new ApiError(ErrorCode.FK_CONSTRAINT_DOCUMENT));
-      return;
+      throw new ApiError(ErrorCode.FK_CONSTRAINT_DOCUMENT);
     }
 
-    try {
-      res.json(await dataSource.manager.delete(OverdueNotice, { id }));
-    } catch (error) {
-      next(error);
-    }
+    res.json(await dataSource.manager.delete(OverdueNotice, { id }));
   },
 );
 
@@ -196,7 +180,7 @@ overdueNoticesRouter.get(
 overdueNoticesRouter.post(
   "/:id/documents",
   [checkPermissionMiddleware(UserPermissions.DOCUMENTS_EDIT)],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
     const overdueNotice = await dataSource.manager.findOne(OverdueNotice, {
@@ -205,8 +189,7 @@ overdueNoticesRouter.post(
       loadRelationIds: { relations: ["invoice_documents"] },
     });
     if (!overdueNotice) {
-      next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
-      return;
+      throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
     }
     const documentsOfTheMonth = await dataSource.manager.query(`
       SELECT id from overdue_notice_document where id LIKE 'M${overdueNotice.notice_date.substring(0, 7)}-%'
@@ -253,12 +236,9 @@ overdueNoticesRouter.post(
       res.json(document);
     } catch (error) {
       if (isSQLiteConstraintErrorOnColumn(error, "overdue_notice_document.overdue_notice_id")) {
-        next(new ApiError(ErrorCode.DUPLICATE_DOCUMENT, 409));
-        return;
+        throw new ApiError(ErrorCode.DUPLICATE_DOCUMENT, 409);
       }
-
-      next(error);
-      return;
+      throw error;
     }
   },
 );

@@ -26,15 +26,15 @@ invoicesRouter.param("id", validateParam(numericId));
 invoicesRouter.get(
   "/:id",
   [checkPermissionMiddleware(UserPermissions.SUB_ORDERS_VIEW)],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
     const invoice = await dataSource.manager.findOne(Invoice, {
       where: { id: parseInt(id) },
     });
 
-    if (!invoice) next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
-    else res.json(invoice);
+    if (!invoice) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+    res.json(invoice);
   },
 );
 
@@ -44,48 +44,43 @@ invoicesRouter.post(
     checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT),
     validateRequest({ body: invoiceCreatePayload }),
   ],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const dataSource = getAppDataSource();
     const payload = req.body as InvoiceCreatePayload;
 
     const invoice = dataSource.manager.create(Invoice, { ...payload });
 
-    try {
-      await dataSource.transaction(async (transactionalEntityManager) => {
-        await transactionalEntityManager.insert(Invoice, invoice);
+    await dataSource.transaction(async (transactionalEntityManager) => {
+      await transactionalEntityManager.insert(Invoice, invoice);
 
-        await transactionalEntityManager
-          .createQueryBuilder()
-          .insert()
-          .into(InvoiceItem)
-          .values(
-            payload.items.map((item) => {
-              return {
-                kind: item.kind,
-                title: item.title,
-                description: item.description,
-                unit: item.unit,
-                price: item.price,
-                amount: item.amount,
-                invoice_id: invoice.id,
-              };
-            }),
-          )
-          .execute();
-      });
+      await transactionalEntityManager
+        .createQueryBuilder()
+        .insert()
+        .into(InvoiceItem)
+        .values(
+          payload.items.map((item) => {
+            return {
+              kind: item.kind,
+              title: item.title,
+              description: item.description,
+              unit: item.unit,
+              price: item.price,
+              amount: item.amount,
+              invoice_id: invoice.id,
+            };
+          }),
+        )
+        .execute();
+    });
 
-      res.json(invoice);
-    } catch (error) {
-      next(error);
-      return;
-    }
+    res.json(invoice);
   },
 );
 
 invoicesRouter.delete(
   "/:id",
   [checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT)],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
 
@@ -93,15 +88,10 @@ invoicesRouter.delete(
       invoice_id: parseInt(id),
     });
     if (documentCount > 0) {
-      next(new ApiError(ErrorCode.FK_CONSTRAINT_DOCUMENT));
-      return;
+      throw new ApiError(ErrorCode.FK_CONSTRAINT_DOCUMENT);
     }
 
-    try {
-      res.json(await dataSource.manager.delete(Invoice, { id }));
-    } catch (error) {
-      next(error);
-    }
+    res.json(await dataSource.manager.delete(Invoice, { id }));
   },
 );
 
@@ -111,7 +101,7 @@ invoicesRouter.patch(
     checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT),
     validateRequest({ body: invoiceUpdatePayload }),
   ],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
     const invoiceId = parseInt(id);
     const payload = req.body as InvoiceUpdatePayload;
@@ -119,46 +109,41 @@ invoicesRouter.patch(
 
     const invoiceWithoutItems = { ...payload, items: undefined, id: invoiceId };
 
-    try {
-      await dataSource.transaction(async (transactionalEntityManager) => {
-        await transactionalEntityManager.save(Invoice, invoiceWithoutItems);
+    await dataSource.transaction(async (transactionalEntityManager) => {
+      await transactionalEntityManager.save(Invoice, invoiceWithoutItems);
 
-        if (payload.items == null) return;
+      if (payload.items == null) return;
 
-        await transactionalEntityManager.delete(InvoiceItem, {
-          invoice_id: invoiceWithoutItems.id,
-        });
-
-        await transactionalEntityManager
-          .createQueryBuilder()
-          .insert()
-          .into(InvoiceItem)
-          .values(
-            payload.items.map((item) => {
-              return {
-                kind: item.kind,
-                title: item.title,
-                description: item.description,
-                unit: item.unit,
-                price: item.price,
-                amount: item.amount,
-                invoice_id: invoiceId,
-              };
-            }),
-          )
-          .execute();
+      await transactionalEntityManager.delete(InvoiceItem, {
+        invoice_id: invoiceWithoutItems.id,
       });
-    } catch (error) {
-      next(error);
-      return;
-    }
+
+      await transactionalEntityManager
+        .createQueryBuilder()
+        .insert()
+        .into(InvoiceItem)
+        .values(
+          payload.items.map((item) => {
+            return {
+              kind: item.kind,
+              title: item.title,
+              description: item.description,
+              unit: item.unit,
+              price: item.price,
+              amount: item.amount,
+              invoice_id: invoiceId,
+            };
+          }),
+        )
+        .execute();
+    });
 
     const invoice = await dataSource.manager.findOne(Invoice, {
       where: { id: invoiceId },
     });
 
-    if (invoice == null) next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
-    else res.json(invoice);
+    if (invoice == null) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+    res.json(invoice);
   },
 );
 
@@ -178,7 +163,7 @@ invoicesRouter.get(
 invoicesRouter.post(
   "/:id/documents",
   [checkPermissionMiddleware(UserPermissions.DOCUMENTS_EDIT)],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
     const invoice = await dataSource.manager.findOne(Invoice, {
@@ -186,8 +171,7 @@ invoicesRouter.post(
       relations: { order: { client: true }, items: true },
     });
     if (!invoice) {
-      next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
-      return;
+      throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
     }
 
     const documentsOfTheMonth = await dataSource.manager.query(`
@@ -251,12 +235,9 @@ invoicesRouter.post(
       res.json(document);
     } catch (error) {
       if (isSQLiteConstraintErrorOnColumn(error, "invoice_document.invoice_id")) {
-        next(new ApiError(ErrorCode.DUPLICATE_DOCUMENT, 409));
-        return;
+        throw new ApiError(ErrorCode.DUPLICATE_DOCUMENT, 409);
       }
-
-      next(error);
-      return;
+      throw error;
     }
   },
 );

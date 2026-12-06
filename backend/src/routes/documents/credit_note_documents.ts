@@ -11,7 +11,7 @@ export const creditNoteDocumentsRouter = express.Router();
 creditNoteDocumentsRouter.get(
   "/:id",
   [checkPermissionMiddleware(UserPermissions.DOCUMENTS_VIEW)],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
     const document = await dataSource.manager.findOne(CreditNoteDocument, {
@@ -19,15 +19,15 @@ creditNoteDocumentsRouter.get(
       where: { id },
     });
 
-    if (!document) next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
-    else res.json(document);
+    if (!document) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+    res.json(document);
   },
 );
 
 creditNoteDocumentsRouter.delete(
   "/:id",
   [checkPermissionMiddleware(UserPermissions.DOCUMENTS_EDIT)],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
 
@@ -36,14 +36,9 @@ creditNoteDocumentsRouter.delete(
     });
 
     if (!document) {
-      next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
-      return;
+      throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
     }
 
-    try {
-      res.json(await dataSource.manager.delete(CreditNoteDocument, { id }));
-    } catch (error) {
-      next(error);
-    }
+    res.json(await dataSource.manager.delete(CreditNoteDocument, { id }));
   },
 );

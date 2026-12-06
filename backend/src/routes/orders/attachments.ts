@@ -16,58 +16,51 @@ export const attachmentsRouter = express.Router({ mergeParams: true });
 // The order ID (checked in the orders router) and the file name end up in Dropbox paths.
 attachmentsRouter.param("fileName", validateParam(pathSegment));
 
-attachmentsRouter.get(
-  "/",
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
-    let files: string[];
-    try {
-      files = await getFilesInFolder(`${DROPBOX_PATH_PREFIX}/attachments/${req.params.orderId}/`);
-    } catch (error) {
-      log("Error getting files from dropbox", error);
-      next(error);
-      return;
-    }
+attachmentsRouter.get("/", async (req: express.Request, res: express.Response) => {
+  let files: string[];
+  try {
+    files = await getFilesInFolder(`${DROPBOX_PATH_PREFIX}/attachments/${req.params.orderId}/`);
+  } catch (error) {
+    log("Error getting files from dropbox", error);
+    throw error;
+  }
 
-    const getLinkPromises = await Promise.all(
-      files.map((fileName) =>
-        getFileDownloadLink(`${DROPBOX_PATH_PREFIX}/attachments/${req.params.orderId}/${fileName}`),
-      ),
-    );
+  const getLinkPromises = await Promise.all(
+    files.map((fileName) =>
+      getFileDownloadLink(`${DROPBOX_PATH_PREFIX}/attachments/${req.params.orderId}/${fileName}`),
+    ),
+  );
 
-    res.send(
-      getLinkPromises.map((link, index) => {
-        return { name: files[index], link };
-      }),
-    );
-  },
-);
+  res.send(
+    getLinkPromises.map((link, index) => {
+      return { name: files[index], link };
+    }),
+  );
+});
 
 attachmentsRouter.post(
   "/",
   [checkPermissionMiddleware(UserPermissions.ATTACHMENTS_EDIT)],
-  async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  async (req: express.Request, res: express.Response) => {
     const form = formidable({ maxFiles: 1 });
 
-    let file: formidable.File;
+    let files: formidable.Files;
     try {
-      const [_, files] = await form.parse(req);
-      if (files.file == null) {
-        log(`File not found in body: ${JSON.stringify(files)}`);
-        next(new ApiError(ErrorCode.INTERNAL));
-        return;
-      }
-      file = files.file[0];
+      [, files] = await form.parse(req);
     } catch (error) {
       log("Error getting the files from the request", error);
-      next(error);
-      return;
+      throw error;
     }
+    if (files.file == null) {
+      log(`File not found in body: ${JSON.stringify(files)}`);
+      throw new ApiError(ErrorCode.INTERNAL);
+    }
+    const file = files.file[0];
 
     const fileName = parsePayload(pathSegment, file.originalFilename, "file.name");
     if (fileName.error) {
       await fs.unlink(file.filepath);
-      next(fileName.error);
-      return;
+      throw fileName.error;
     }
 
     try {
@@ -77,7 +70,7 @@ attachmentsRouter.post(
       );
     } catch (error) {
       log("Error uploading file", error);
-      next(error);
+      throw error;
     } finally {
       await fs.unlink(file.filepath);
     }
