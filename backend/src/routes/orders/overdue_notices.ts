@@ -117,18 +117,21 @@ overdueNoticesRouter.patch(
         });
         if (!stored) return null;
 
-        // Check the combined state: a new order must also hold the stored invoice documents.
-        if (invoiceDocuments !== undefined || payload.order_id !== undefined) {
-          const invoiceDocumentIds =
-            invoiceDocuments ?? stored.invoice_documents.map((document) => document.id);
-          // Overdue notices created before invoice documents were required may still have none.
-          if (invoiceDocumentIds.length > 0) {
-            await checkInvoiceDocuments(
-              transactionalEntityManager,
-              payload.order_id ?? stored.order_id,
-              invoiceDocumentIds,
-            );
-          }
+        const storedIds = stored.invoice_documents.map((document) => document.id);
+        const orderId = payload.order_id ?? stored.order_id;
+        // A new order must hold all invoice documents. On the same order, only newly added ones
+        // are checked, so stored links from before this check keep the overdue notice editable.
+        const invoiceDocumentIdsToCheck =
+          orderId !== stored.order_id
+            ? (invoiceDocuments ?? storedIds)
+            : (invoiceDocuments ?? []).filter((documentId) => !storedIds.includes(documentId));
+        // Overdue notices created before invoice documents were required may still have none.
+        if (invoiceDocumentIdsToCheck.length > 0) {
+          await checkInvoiceDocuments(
+            transactionalEntityManager,
+            orderId,
+            invoiceDocumentIdsToCheck,
+          );
         }
 
         if (Object.keys(payloadWithoutDocuments).length > 0) {
