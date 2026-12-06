@@ -58,3 +58,17 @@ test("the check finds plain strings", () => {
   const transformed = z.strictObject({ plain: z.string() }).transform((value) => value);
   expect(findPlainStrings(transformed, "transformed")).toEqual(["transformed.plain"]);
 });
+
+test("business dates accept calendar dates but reject timestamps and invalid dates", () => {
+  for (const value of ["2020-12-31", "2024-02-29"]) expect(common.isIsoDate(value)).toBe(true);
+  for (const value of [
+    "2020-12-31T12:30:00.000Z",
+    "2020-12-31T00:00:00Z",
+    "2024-02-30",
+    "2023-02-29",
+    20201231,
+    null,
+  ]) {
+    expect(common.isIsoDate(value)).toBe(false);
+  }
+});

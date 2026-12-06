@@ -11,7 +11,6 @@ import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import { getBusinessDate } from "@/helpers/dates";
 import { findFirstUnusedNumber } from "@/helpers/findFirstUnusedNumber";
-import { validateItemUnits } from "@/helpers/validateItems";
 import { validateParam, validateRequest } from "@/helpers/validateRequest";
 import { CreditNoteValidationError, buildZugferdCreditNoteData } from "@/pdf/zugferd";
 import { numericId } from "@/schemas/common";
@@ -70,7 +69,6 @@ creditNotesRouter.post(
     const dataSource = getAppDataSource();
     const payload = req.body as CreditNoteCreatePayload;
 
-    validateItemUnits(payload.items);
     const creditNote = dataSource.manager.create(CreditNote, { ...payload });
 
     try {
@@ -145,7 +143,6 @@ creditNotesRouter.patch(
     const payload = req.body as CreditNoteUpdatePayload;
     const dataSource = getAppDataSource();
 
-    validateItemUnits(payload.items);
     const creditNoteWithoutItems = { ...payload, items: undefined, id: creditNoteId };
 
     try {

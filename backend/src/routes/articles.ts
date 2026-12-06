@@ -6,7 +6,6 @@ import { getAppDataSource } from "@/db";
 import { Article } from "@/db/entities/article";
 import { ErrorCode, PaginationResponse, UserPermissions } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
-import { validateItemUnit } from "@/helpers/validateItems";
 import { validateRequest } from "@/helpers/validateRequest";
 import {
   ArticleCreatePayload,
@@ -14,7 +13,7 @@ import {
   articleCreatePayload,
   articleUpdatePayload,
 } from "@/schemas/articles";
-import { ListQuery, listQuery } from "@/schemas/common";
+import { ListQuery, getItemUnitProblem, listQuery } from "@/schemas/common";
 
 export const articlesRouter = express.Router();
 
@@ -62,7 +61,11 @@ articlesRouter.patch(
       next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
       return;
     }
-    validateItemUnit({ ...storedArticle, ...payload }, "Article");
+    const unitProblem = getItemUnitProblem({ ...storedArticle, ...payload });
+    if (unitProblem !== undefined) {
+      next(new ApiError(ErrorCode.INVALID_ITEM, 400, `Article: ${unitProblem.message}.`));
+      return;
+    }
 
     let article: Article | null;
     try {
@@ -87,7 +90,6 @@ articlesRouter.post(
   async (req: express.Request, res: express.Response, next: express.NextFunction) => {
     const dataSource = getAppDataSource();
     const payload = req.body as ArticleCreatePayload;
-    validateItemUnit(payload, "Article");
     try {
       const maxId =
         (

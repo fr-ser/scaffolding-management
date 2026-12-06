@@ -10,10 +10,11 @@ import {
   PaymentStatus,
 } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
-import { isIsoDate } from "@/helpers/validateDates";
 
 import {
   Payload,
+  checkItemUnit,
+  isIsoDate,
   isoDate,
   listQuery,
   omitServerManagedFields,
@@ -76,6 +77,7 @@ const itemPayload = z
     price: z.number().nullable().optional(),
     amount: z.number().nullable().optional(),
   })
+  .superRefine(checkItemUnit)
   .transform(({ kind, title, description, unit, price, amount }) => ({
     kind,
     title,

@@ -10,7 +10,6 @@ import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import { getBusinessDate } from "@/helpers/dates";
 import { findFirstUnusedNumber } from "@/helpers/findFirstUnusedNumber";
-import { validateItemUnits } from "@/helpers/validateItems";
 import { validateParam, validateRequest } from "@/helpers/validateRequest";
 import { numericId } from "@/schemas/common";
 import {
@@ -48,7 +47,6 @@ offersRouter.post(
     const dataSource = getAppDataSource();
     const payload = req.body as OfferCreatePayload;
 
-    validateItemUnits(payload.items);
     const offer = dataSource.manager.create(Offer, { ...payload });
 
     try {
@@ -95,7 +93,6 @@ offersRouter.patch(
     const payload = req.body as OfferUpdatePayload;
     const dataSource = getAppDataSource();
 
-    validateItemUnits(payload.items);
     const payloadWithoutItems = { ...payload, items: undefined, id: offerId };
 
     try {

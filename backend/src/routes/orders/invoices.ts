@@ -10,7 +10,6 @@ import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { ApiError, isSQLiteConstraintErrorOnColumn } from "@/helpers/apiErrors";
 import { getBusinessDate } from "@/helpers/dates";
 import { findFirstUnusedNumber } from "@/helpers/findFirstUnusedNumber";
-import { validateItemUnits } from "@/helpers/validateItems";
 import { validateParam, validateRequest } from "@/helpers/validateRequest";
 import { buildZugferdInvoiceData, validateZugferdInvoiceData } from "@/pdf/zugferd";
 import { numericId } from "@/schemas/common";
@@ -49,7 +48,6 @@ invoicesRouter.post(
     const dataSource = getAppDataSource();
     const payload = req.body as InvoiceCreatePayload;
 
-    validateItemUnits(payload.items);
     const invoice = dataSource.manager.create(Invoice, { ...payload });
 
     try {
@@ -119,7 +117,6 @@ invoicesRouter.patch(
     const payload = req.body as InvoiceUpdatePayload;
     const dataSource = getAppDataSource();
 
-    validateItemUnits(payload.items);
     const invoiceWithoutItems = { ...payload, items: undefined, id: invoiceId };
 
     try {

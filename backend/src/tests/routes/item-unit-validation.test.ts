@@ -70,7 +70,7 @@ describe("item unit validation", () => {
       const response = await send(url, method, payload);
       expect(response.status).toBe(400);
       expect(response.body.error.code).toBe(ErrorCode.INVALID_ITEM);
-      expect(response.body.error.detail).toContain("Item 2");
+      expect(response.body.error.detail).toMatch(/^body\.items\.1(\.unit)?: /);
     }
   });
 
