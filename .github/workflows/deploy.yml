@@ -19,11 +19,11 @@ on:
       action:
         description: |
           deploy = test, build, upload and activate (downtime);
-          deploy-with-migrations = like deploy, plus database backup and migrations (downtime);
+          deploy-with-migrations = like deploy, plus migrations (downtime);
           upload = test, build and upload only;
           upgrade = activate the uploaded version (downtime);
-          upgrade-with-migrations = like upgrade, plus database backup and migrations (downtime);
-          revert = roll back to the previous version (downtime)
+          upgrade-with-migrations = like upgrade, plus migrations (downtime);
+          revert = roll back to the previous version including its database (downtime)
         type: choice
         default: deploy
         options:
