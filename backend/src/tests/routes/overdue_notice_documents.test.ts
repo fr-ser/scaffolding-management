@@ -13,7 +13,7 @@ import { ErrorCode } from "@/global/types/backendTypes";
 import { getApp } from "@/main";
 import { getRequest } from "@/tests/api-utils";
 
-import { getOverdueNotice, getOverdueNoticeDocument } from "../factories";
+import { getInvoiceDocument, getOverdueNotice, getOverdueNoticeDocument } from "../factories";
 
 describe("overdue notice document routes", () => {
   let app: Express;
@@ -39,7 +39,18 @@ describe("overdue notice document routes", () => {
     // given
     await appDataSource.manager.clear(OverdueNoticeDocument);
     await getOverdueNoticeDocument({ id: "M2025-11-01" }, appDataSource);
-    const offer = await getOverdueNotice({ notice_date: "2025-11-12" }, appDataSource);
+    const invoiceDocument = await getInvoiceDocument(
+      { id: "overdue-document-invoice" },
+      appDataSource,
+    );
+    const offer = await getOverdueNotice(
+      {
+        notice_date: "2025-11-12",
+        order_id: invoiceDocument.order_id,
+        invoice_documents: [invoiceDocument],
+      },
+      appDataSource,
+    );
 
     // when
     const response = await fetch(
@@ -55,7 +66,18 @@ describe("overdue notice document routes", () => {
   });
 
   test("returns conflict when creating a second document for the same overdue notice", async () => {
-    const overdueNoticeDocument = await getOverdueNoticeDocument({}, appDataSource);
+    const invoiceDocument = await getInvoiceDocument(
+      { id: "duplicate-document-invoice" },
+      appDataSource,
+    );
+    const overdueNotice = await getOverdueNotice(
+      { order_id: invoiceDocument.order_id, invoice_documents: [invoiceDocument] },
+      appDataSource,
+    );
+    const overdueNoticeDocument = await getOverdueNoticeDocument(
+      { overdue_notice_id: overdueNotice.id, invoice_documents: [invoiceDocument] },
+      appDataSource,
+    );
 
     const response = await fetch(
       getRequest(

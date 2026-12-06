@@ -156,15 +156,28 @@ async function onClickSave() {
   });
   if (!payload) return;
 
+  let savedOverdueNotice;
+  try {
+    savedOverdueNotice =
+      finalExistingSubOrder.value != null
+        ? await updateOverdueNotice(finalExistingSubOrder.value.id, payload)
+        : await createOverdueNotice(payload);
+  } catch (error) {
+    notifications.showNotification(
+      isAppErrorCode(error, ErrorCode.OVERDUE_NOTICE_INVOICE_NOT_FOUND)
+        ? "Mindestens eine der zugehörigen Rechnungen gehört nicht zu diesem Auftrag. Bitte passen Sie die zugehörigen Rechnungen an."
+        : "Die Mahnung konnte nicht gespeichert werden.",
+      "error",
+    );
+    return;
+  }
   if (finalExistingSubOrder.value != null) {
-    await updateOverdueNotice(finalExistingSubOrder.value.id, payload);
     notifications.showNotification("Die Mahnungsänderung wurde gespeichert.");
     emit("saved", finalExistingSubOrder.value.id);
   } else {
-    const newNotice = await createOverdueNotice(payload);
     notifications.showNotification("Eine neue Mahnung wurde erstellt.");
-    finalExistingSubOrder.value = newNotice;
-    emit("saved", newNotice.id);
+    finalExistingSubOrder.value = savedOverdueNotice;
+    emit("saved", savedOverdueNotice.id);
   }
 }
 </script>
