@@ -92,23 +92,4 @@ describe("overdue notice document routes", () => {
     expect(response.status).toBe(409);
     expect((await response.json()).error.code).toBe(ErrorCode.DUPLICATE_DOCUMENT);
   });
-
-  test("refuses to issue a document for an overdue notice without invoice documents", async () => {
-    // Overdue notices created before invoice documents were required may have none.
-    const overdueNotice = await getOverdueNotice({ invoice_documents: [] }, appDataSource);
-
-    const response = await fetch(
-      getRequest(server, `api/orders/overdue_notices/${overdueNotice.id}/documents`, {
-        method: "POST",
-      }),
-    );
-
-    expect(response.status).toBe(400);
-    expect((await response.json()).error.code).toBe(ErrorCode.INVALID_OVERDUE_NOTICE);
-    expect(
-      await appDataSource.manager.countBy(OverdueNoticeDocument, {
-        overdue_notice_id: overdueNotice.id,
-      }),
-    ).toBe(0);
-  });
 });

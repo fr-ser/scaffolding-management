@@ -134,8 +134,7 @@ export type InvoiceUpdatePayload = Payload<typeof invoiceUpdatePayload>;
 
 /**
  * Requires at least one distinct, non-empty invoice document ID.
- * Credit notes and overdue notices created before this check may still have no references
- * until their references are updated.
+ * Credit notes created before this check may still have no references until their references are updated.
  */
 function invoiceDocumentIds(errorCode: ErrorCode) {
   return z.custom<string[]>(

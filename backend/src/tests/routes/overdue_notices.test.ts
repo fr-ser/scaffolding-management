@@ -202,23 +202,4 @@ describe("overdue notice routes", () => {
     ]);
     expect(await getLinkedInvoiceDocumentIds(overdueNotice.id)).toEqual([secondInvoice.id]);
   });
-
-  test("keeps overdue notices without invoice documents editable", async () => {
-    // Overdue notices created before invoice documents were required may have none.
-    const order = await getOrder({}, appDataSource);
-    const overdueNotice = await getOverdueNotice(
-      { order_id: order.id, invoice_documents: [] },
-      appDataSource,
-    );
-
-    const response = await fetch(
-      getRequest(server, `api/orders/overdue_notices/${overdueNotice.id}`, {
-        method: "PATCH",
-        body: { description: "Updated", order_id: order.id },
-      }),
-    );
-
-    expect(response.status).toBe(200);
-    expect((await response.json()).description).toBe("Updated");
-  });
 });

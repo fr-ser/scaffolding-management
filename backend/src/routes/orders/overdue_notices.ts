@@ -121,14 +121,11 @@ overdueNoticesRouter.patch(
         if (invoiceDocuments !== undefined || payload.order_id !== undefined) {
           const invoiceDocumentIds =
             invoiceDocuments ?? stored.invoice_documents.map((document) => document.id);
-          // Overdue notices created before invoice documents were required may still have none.
-          if (invoiceDocumentIds.length > 0) {
-            await checkInvoiceDocuments(
-              transactionalEntityManager,
-              payload.order_id ?? stored.order_id,
-              invoiceDocumentIds,
-            );
-          }
+          await checkInvoiceDocuments(
+            transactionalEntityManager,
+            payload.order_id ?? stored.order_id,
+            invoiceDocumentIds,
+          );
         }
 
         if (Object.keys(payloadWithoutDocuments).length > 0) {
@@ -211,18 +208,6 @@ overdueNoticesRouter.post(
       next(new ApiError(ErrorCode.ENTITY_NOT_FOUND));
       return;
     }
-    // Overdue notices created before invoice documents were required may still have none.
-    if (overdueNotice.invoice_documents.length === 0) {
-      next(
-        new ApiError(
-          ErrorCode.INVALID_OVERDUE_NOTICE,
-          400,
-          "At least one invoice document is required to issue an overdue notice.",
-        ),
-      );
-      return;
-    }
-
     const documentsOfTheMonth = await dataSource.manager.query(`
       SELECT id from overdue_notice_document where id LIKE 'M${overdueNotice.notice_date.substring(0, 7)}-%'
     `);
