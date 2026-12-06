@@ -63,6 +63,44 @@ describe("HTTPS redirect", () => {
   });
 });
 
+describe("failed login limiter", () => {
+  let server: Server;
+  let baseUrl: string;
+  const wrongCredentials = { authorization: `Basic ${btoa(`${USER_ADMIN_NAME}:wrong`)}` };
+
+  beforeAll(async () => {
+    const app = getApp({ failedLoginLimit: { limit: 3, windowMs: 60_000 } });
+    server = await new Promise((resolve) => {
+      const instance = app.listen(0, () => resolve(instance));
+    });
+    baseUrl = `http://localhost:${(server.address() as AddressInfo).port}`;
+  });
+
+  afterAll(() => {
+    server.close();
+  });
+
+  test("ignores requests without credentials and successful logins", async () => {
+    for (let i = 0; i < 5; i++) {
+      expect((await fetch(`${baseUrl}/api/users`)).status).toBe(401);
+      expect((await fetch(getRequest(server, "api/users"))).status).toBe(200);
+    }
+  });
+
+  test("blocks an IP after too many rejected logins, even with correct credentials", async () => {
+    for (let i = 0; i < 3; i++) {
+      const response = await fetch(`${baseUrl}/api/users`, { headers: wrongCredentials });
+      expect(response.status).toBe(401);
+    }
+    const blocked = await fetch(`${baseUrl}/api/users`, { headers: wrongCredentials });
+    expect(blocked.status).toBe(429);
+    expect(await blocked.text()).toContain("Zu viele fehlgeschlagene Anmeldungen");
+    expect((await fetch(getRequest(server, "api/users"))).status).toBe(429);
+    // the public endpoints stay reachable
+    expect((await fetch(`${baseUrl}/api/health`)).status).toBe(200);
+  });
+});
+
 describe("request user in the log", () => {
   function requestWith(authorization?: string, user?: string) {
     return {
