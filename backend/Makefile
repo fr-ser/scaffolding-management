@@ -6,8 +6,8 @@ help: ## Show help
 		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-25s\033[0m %s\n", $$1, $$2}'
 
 # The task output is also appended to this file, so /api/logs?source=cron has something to show locally.
-# It must match CRON_LOG_FILE_PATH in .env.development.
-DEV_CRON_LOG_FILE := dev-cron.log
+# The backend reads it next to LOG_FILE_PATH of .env.development, both relative to backend/.
+DEV_CRON_LOG_FILE := cron.log
 
 generate-pdf-snapshots: ## regenerate PDF test snapshots
 	npm run build && CONFIG_PATH=../.env.development node ./dist/src/tests/pdf/generate-snapshot-pdfs.js

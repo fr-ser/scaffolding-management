@@ -142,7 +142,8 @@ The production logs and data can be read through the app itself, e.g. from a pho
 `GET /api/logs` returns the application log (`~/apps/scaffolding/app.log`, written by PM2) as plain text without color codes.
 With `source=cron` it returns the log of the cron jobs instead (`~/apps/scaffolding/cron.log`, see [CRON](#cron)).
 Only the Admin, Partner and read-only users may read them (`LOGS_VIEW` permission).
-`LOG_FILE_PATH` and `CRON_LOG_FILE_PATH` in the `.env` change the files; the defaults `app.log` and `cron.log` are relative to the app folder PM2 runs in.
+`LOG_FILE_PATH` in the `.env` changes the application log; the default `app.log` is relative to the app folder PM2 runs in.
+The cron log is always read as `cron.log` from the folder of the application log, where the crontab writes it.
 A missing log file gives an empty response.
 
 The optional query parameters are applied in this order:
