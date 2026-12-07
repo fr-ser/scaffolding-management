@@ -110,9 +110,8 @@ const onSaveClient = async () => {
   const requestBody = {
     ...currentClient.value,
   };
-  if (birthdayDate.value) {
-    requestBody.birthday = formatDateToIsoString(birthdayDate.value);
-  }
+  // an empty string becomes null in the validation, which removes a cleared birthday
+  requestBody.birthday = birthdayDate.value ? formatDateToIsoString(birthdayDate.value) : "";
 
   const cleanPayload = clientValidation.validateAndCleanPayload(requestBody);
   if (!cleanPayload) return;
