@@ -2,10 +2,23 @@
 import Button from "primevue/button";
 import Checkbox from "primevue/checkbox";
 import InputText from "primevue/inputtext";
+import RadioButton from "primevue/radiobutton";
 import { computed, ref } from "vue";
 
-import { type LogFilter, getErrorDetail, getLogs, getLogsUrl } from "@/backendClient";
+import {
+  type LogFilter,
+  type LogSource,
+  getErrorDetail,
+  getLogs,
+  getLogsUrl,
+} from "@/backendClient";
 
+const sourceOptions: { label: string; value: LogSource }[] = [
+  { label: "App", value: "app" },
+  { label: "Cron", value: "cron" },
+];
+
+const source = ref<LogSource>("app");
 const grep = ref("");
 const exclude = ref("");
 // number fields as text: empty means no limit
@@ -27,6 +40,7 @@ function toNumber(value: string): number | undefined {
 
 function getFormFilter(): LogFilter {
   return {
+    source: source.value,
     grep: grep.value || undefined,
     exclude: exclude.value || undefined,
     ignoreCase: ignoreCase.value,
@@ -72,6 +86,24 @@ const downloadUrl = computed(() =>
   <div class="flex flex-col gap-3">
     <form class="flex flex-col gap-3" @submit.prevent="search">
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <fieldset class="flex flex-col gap-1 sm:col-span-2">
+          <legend class="mb-1">Log</legend>
+          <div class="flex gap-4">
+            <div
+              v-for="option in sourceOptions"
+              :key="option.value"
+              class="flex items-center gap-2"
+            >
+              <RadioButton
+                :inputId="`logs-source-${option.value}`"
+                v-model="source"
+                name="logs-source"
+                :value="option.value"
+              />
+              <label :for="`logs-source-${option.value}`">{{ option.label }}</label>
+            </div>
+          </div>
+        </fieldset>
         <div class="flex flex-col gap-1">
           <label for="logs-grep">Regex-Filter</label>
           <InputText id="logs-grep" v-model="grep" placeholder="z.B. Error|POST" />

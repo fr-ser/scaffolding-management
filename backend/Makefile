@@ -5,6 +5,10 @@ help: ## Show help
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
 		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-25s\033[0m %s\n", $$1, $$2}'
 
+# The task output is also appended to this file, so /api/logs?source=cron has something to show locally.
+# The backend reads it next to LOG_FILE_PATH of .env.development, both relative to backend/.
+DEV_CRON_LOG_FILE := cron.log
+
 generate-pdf-snapshots: ## regenerate PDF test snapshots
 	npm run build && CONFIG_PATH=../.env.development node ./dist/src/tests/pdf/generate-snapshot-pdfs.js
 
@@ -15,10 +19,10 @@ db-seed-overwrite: ## seed the development database, overwriting existing data
 	npm run build && CONFIG_PATH=../.env.development npx ts-node --require tsconfig-paths/register scripts/seed-local-data.ts --overwrite
 
 task-prepared-orders-email: ## run the prepared orders email task
-	npm run build && CONFIG_PATH=../.env.development node ./dist/src/tasks/prepared_orders_mail/task.js
+	npm run build && CONFIG_PATH=../.env.development node ./dist/src/tasks/prepared_orders_mail/task.js 2>&1 | tee -a $(DEV_CRON_LOG_FILE)
 
 task-overdue-email: ## run the overdue email task
-	npm run build && CONFIG_PATH=../.env.development node ./dist/src/tasks/overdue_email/task.js
+	npm run build && CONFIG_PATH=../.env.development node ./dist/src/tasks/overdue_email/task.js 2>&1 | tee -a $(DEV_CRON_LOG_FILE)
 
 task-backup: ## run the backup task
-	npm run build && CONFIG_PATH=../.env.development node ./dist/src/tasks/backup/task.js
+	npm run build && CONFIG_PATH=../.env.development node ./dist/src/tasks/backup/task.js 2>&1 | tee -a $(DEV_CRON_LOG_FILE)

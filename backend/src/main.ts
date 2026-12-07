@@ -7,7 +7,7 @@ import basicAuth from "express-basic-auth";
 import "source-map-support/register";
 
 import { USERS, readOnlyGuard } from "@/authorization";
-import { LOG_FILE_PATH, STATIC_FILE_ROOT } from "@/config";
+import { CRON_LOG_FILE_PATH, LOG_FILE_PATH, STATIC_FILE_ROOT } from "@/config";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import {
@@ -32,6 +32,7 @@ const FAILED_LOGIN_LIMIT = { limit: 10, windowMs: 15 * 60 * 1000 };
 export function getApp(options?: {
   requestLogging?: boolean;
   logFilePath?: string;
+  cronLogFilePath?: string;
   /** Redirect HTTP requests (except the public endpoints) to HTTPS on this port. */
   httpsRedirectPort?: number | string;
   /** Rejected logins allowed per IP address within the window before it is blocked. */
@@ -101,7 +102,13 @@ export function getApp(options?: {
   app.use("/api/orders", ordersRouter);
   app.use("/api/articles", articlesRouter);
   app.use("/api/documents", documentsRouter);
-  app.use("/api/logs", getLogsRouter(options?.logFilePath ?? LOG_FILE_PATH));
+  app.use(
+    "/api/logs",
+    getLogsRouter({
+      app: options?.logFilePath ?? LOG_FILE_PATH,
+      cron: options?.cronLogFilePath ?? CRON_LOG_FILE_PATH,
+    }),
+  );
   app.use("/api/sql", sqlRouter);
   // unknown API routes must not fall through to the frontend's index.html
   app.use("/api", (_req, _res, next) => next(new ApiError(ErrorCode.ROUTE_NOT_FOUND, 404)));

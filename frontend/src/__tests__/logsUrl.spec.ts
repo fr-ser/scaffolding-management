@@ -6,6 +6,7 @@ describe("getLogsUrl", () => {
   it("leaves out empty filters", () => {
     expect(getLogsUrl({})).toBe("/api/logs");
     expect(getLogsUrl({ grep: "", exclude: "", ignoreCase: false })).toBe("/api/logs");
+    expect(getLogsUrl({ source: "app" })).toBe("/api/logs");
   });
 
   it("encodes all filters", () => {
@@ -18,6 +19,12 @@ describe("getLogsUrl", () => {
     });
     expect(url).toBe(
       "/api/logs?grep=Error%7CPOST&exclude=%2Fapi%2Fhealth&ignoreCase=true&context=2&tail=500",
+    );
+  });
+
+  it("selects the cron log", () => {
+    expect(getLogsUrl({ source: "cron", tail: 100 }, { download: true })).toBe(
+      "/api/logs?source=cron&tail=100&download=true",
     );
   });
 

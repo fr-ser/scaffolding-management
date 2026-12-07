@@ -140,20 +140,23 @@ The production logs and data can be read through the app itself, e.g. from a pho
 ### Log Endpoint
 
 `GET /api/logs` returns the application log (`~/apps/scaffolding/app.log`, written by PM2) as plain text without color codes.
-Only the Admin, Partner and read-only users may read it (`LOGS_VIEW` permission).
-`LOG_FILE_PATH` in the `.env` changes the file; the default `app.log` is relative to the app folder PM2 runs in.
+With `source=cron` it returns the log of the cron jobs instead (`~/apps/scaffolding/cron.log`, see [CRON](#cron)).
+Only the Admin, Partner and read-only users may read them (`LOGS_VIEW` permission).
+`LOG_FILE_PATH` in the `.env` changes the application log; the default `app.log` is relative to the app folder PM2 runs in.
+The cron log is always read as `cron.log` from the folder of the application log, where the crontab writes it.
 A missing log file gives an empty response.
 
 The optional query parameters are applied in this order:
 
-| Parameter         | Effect                                                              | Like      |
-| ----------------- | ------------------------------------------------------------------- | --------- |
-| `grep=<regex>`    | keep only lines matching the regular expression                     | `grep -E` |
-| `exclude=<regex>` | drop lines matching the regular expression                          | `grep -v` |
-| `ignoreCase=true` | match `grep` and `exclude` case-insensitively                       | `grep -i` |
-| `context=<n>`     | also keep `n` lines before and after every `grep` match             | `grep -C` |
-| `tail=<n>`        | keep only the last `n` lines after filtering                        | `tail -n` |
-| `download=true`   | download as `scaffolding-<timestamp>.log` instead of showing inline |           |
+| Parameter         | Effect                                                               | Like      |
+| ----------------- | -------------------------------------------------------------------- | --------- |
+| `source=cron`     | read the cron log instead of the application log (`source=app`)      |           |
+| `grep=<regex>`    | keep only lines matching the regular expression                      | `grep -E` |
+| `exclude=<regex>` | drop lines matching the regular expression                           | `grep -v` |
+| `ignoreCase=true` | match `grep` and `exclude` case-insensitively                        | `grep -i` |
+| `context=<n>`     | also keep `n` lines before and after every `grep` match              | `grep -C` |
+| `tail=<n>`        | keep only the last `n` lines after filtering                         | `tail -n` |
+| `download=true`   | download as `scaffolding-<source>-<timestamp>.log` instead of inline |           |
 
 Regular expressions must be URL-encoded, e.g. `|` as `%7C`: `/api/logs?grep=Error%7CPOST&ignoreCase=true&tail=200`.
 An invalid regular expression returns a 400 that names the parameter, and so does one that takes longer than a second to match (e.g. `(a+)+$`), so that it cannot block the server.
@@ -190,7 +193,7 @@ Be aware of two things:
 ### Debug Page
 
 The app has a hidden page at `/debug` with two tabs.
-"Logs" has a form for the same filters, a scrollable result, and a download button.
+"Logs" has a choice between the application and the cron log, a form for the same filters, a scrollable result, and a download button.
 "SQL" runs read-only queries as described above (Ctrl/Cmd + Enter runs them) and shows the result as a table; it is hidden for users who may not query the database.
 A double click (or double tap on a phone) on the company name in the menu bar shows or hides a "Debug" item that links to it.
 Opening `/debug` directly shows the item too.

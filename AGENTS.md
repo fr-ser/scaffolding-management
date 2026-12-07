@@ -42,6 +42,7 @@ Backend Make targets: `db-seed`, `db-seed-overwrite`, `generate-pdf-snapshots`, 
 
 `make start-be` also appends the backend output to `backend/dev.log` (`DEV_LOG_FILE` in the root Makefile), which must match `LOG_FILE_PATH` in `.env.development`.
 In production PM2 writes the log file instead.
+Likewise the backend `task-*` targets append to `backend/cron.log` (`DEV_CRON_LOG_FILE` in `backend/Makefile`), like the crontab in production: the backend reads `cron.log` from the folder of `LOG_FILE_PATH`.
 
 ## Architecture
 
@@ -59,7 +60,7 @@ In production, the frontend build is copied into `backend/dist/static/` and serv
 - `authorization.ts` — Basic Auth middleware + 4-role permission system (Admin, Partner, Invoicing, Employee) + optional read-only user (`readOnlyGuard`)
 - `db/dataSource.ts` — TypeORM SQLite datasource; entities in `db/entities/`
 - `routes/` — Express routers per domain: `clients.ts`, `articles.ts`, `users.ts`, `logs.ts`, `orders/`, `documents/`
-- `routes/logs.ts` — `GET /api/logs` serves the application log file (`LOG_FILE_PATH`) as plain text, filtered by the pure `filterLog` in `helpers/logFilter.ts` (grep, exclude, ignoreCase, context, tail)
+- `routes/logs.ts` — `GET /api/logs` serves the application log file (`LOG_FILE_PATH`), or with `source=cron` the cron log (`cron.log` next to it), as plain text, filtered by the pure `filterLog` in `helpers/logFilter.ts` (grep, exclude, ignoreCase, context, tail)
 - `routes/sql.ts` — `POST /api/sql` runs one SQL statement that returns rows on a separate read-only connection (`runReadOnlyQuery` in `helpers/sqlQuery.ts`, at most `MAX_SQL_ROWS`), for users with the `DATABASE_QUERY` permission
 - `schemas/` — zod schemas for request bodies, query and route parameters, applied with the `validateRequest` middleware
 - `pdf/` — PDFKit-based PDF generation (invoice, offer, reminder)
