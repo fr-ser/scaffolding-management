@@ -253,6 +253,52 @@ ln -s ~/apps/deployment/certbot-restart-app.sh /etc/letsencrypt/renewal-hooks/de
 ```
 
 The hook script itself is checked into [`deployment/certbot-restart-app.sh`](./certbot-restart-app.sh).
+It loads nvm when `pm2` is not on the PATH, because certbot runs from cron without the nvm setup of a login shell.
+
+To check the setup:
+
+```bash
+# the hook is installed and points to the deployed script
+ls -l /etc/letsencrypt/renewal-hooks/deploy/
+# the certificates, their expiry dates, and whether a renewal would succeed (renews nothing)
+certbot certificates
+certbot renew --dry-run --webroot -w ~/apps/scaffolding/dist/static/
+# the hook finds pm2 with cron's environment (prints the pm2 path, restarts nothing)
+env -i HOME=/root PATH=/usr/bin:/bin bash -c 'export NVM_DIR=/root/.nvm; . "$NVM_DIR/nvm.sh"; command -v pm2'
+# past hook runs and their errors
+grep -i -A3 "hook" /var/log/letsencrypt/letsencrypt.log | tail -n 30
+```
+
+## Updating Node.js
+
+nvm installs Node and its global packages (PM2) per version, and several places name the exact version.
+Changing the version in the repository alone breaks the next deployment, so update the server in the same go.
+
+In the repository, change the version in `.tool-versions`, `node-version` in `.github/workflows/*.yml`, the `interpreter` in `pm2.config.js` and `pm2.uat.config.js`, the cron jobs above, and `@types/node` in `backend/` and `frontend/`.
+
+On the server, before deploying the new version:
+
+```bash
+nvm install <version>
+nvm alias default <version>
+node --version              # in a new SSH session: the new version
+npm install -g pm2          # the deployment also does this if pm2 is missing
+pm2 update                  # move the running PM2 daemon to the new version (restarts the app)
+pm2 unstartup               # then run the command it prints
+pm2 startup                 # then run the command it prints, so PM2 starts with the new version after a reboot
+pm2 save
+crontab -e                  # change the node path in the task jobs
+```
+
+Then deploy, and rebuild the native SQLite module for the new version, because the upgrade copies `node_modules` from the previous install and npm does not run its install script:
+
+```bash
+cd ~/apps/scaffolding && npm rebuild better-sqlite3 && pm2 restart scaffolding
+```
+
+Do the same in `~/apps/uat-scaffolding` (with `pm2 restart uat-scaffolding`) if UAT is in use.
+Check that the app is up (`pm2 list`, `/api/health`), the logs show no errors, and the next cron run (`/api/logs?source=cron`) succeeded.
+Once everything runs on the new version, `nvm uninstall <old version>` removes the old one.
 
 ## UAT Environment
 
