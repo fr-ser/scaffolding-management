@@ -66,6 +66,8 @@ export const READONLY_USER = parseReadOnlyUser(process.env, [
 // The application log, written by the process manager (PM2) in production and by `make start-be` locally.
 // Relative paths resolve against the working directory, which is the app folder under PM2.
 export const LOG_FILE_PATH = process.env.LOG_FILE_PATH || "app.log";
+// The log of the cron tasks (`src/tasks/`), which the crontab appends their output to (see deployment/README.md).
+export const CRON_LOG_FILE_PATH = process.env.CRON_LOG_FILE_PATH || "cron.log";
 // Database
 export const DB_PATH = getRequired("DB_PATH");
 // Email

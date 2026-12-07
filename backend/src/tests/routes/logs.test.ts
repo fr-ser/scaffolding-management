@@ -23,6 +23,11 @@ describe("Logs route", () => {
   let server: Server;
   const temporaryDirectory = mkdtempSync(path.join(os.tmpdir(), "logs-test-"));
   const logFilePath = path.join(temporaryDirectory, "app.log");
+  const cronLogFilePath = path.join(temporaryDirectory, "cron.log");
+  const CRON_LOG = [
+    "2026-01-01T04:00:00.000Z Starting backup task",
+    "2026-01-01T04:00:05.000Z backup task finished",
+  ].join("\n");
 
   async function getLogs(params: Record<string, string> = {}) {
     const response = await fetch(getRequest(server, "api/logs", { params }));
@@ -30,7 +35,7 @@ describe("Logs route", () => {
   }
 
   beforeAll(async () => {
-    const app = getApp({ logFilePath });
+    const app = getApp({ logFilePath, cronLogFilePath });
     server = await new Promise((resolve) => {
       const instance = app.listen(0, () => resolve(instance));
     });
@@ -38,6 +43,7 @@ describe("Logs route", () => {
 
   beforeEach(async () => {
     await writeFile(logFilePath, LOG + "\n");
+    await writeFile(cronLogFilePath, CRON_LOG + "\n");
   });
 
   afterAll(async () => {
@@ -94,8 +100,37 @@ describe("Logs route", () => {
   test("offers the log as a download", async () => {
     const { response } = await getLogs({ download: "true" });
     expect(response.headers.get("content-disposition")).toMatch(
-      /^attachment; filename="scaffolding-[\dT-]+Z\.log"$/,
+      /^attachment; filename="scaffolding-app-[\dT-]+Z\.log"$/,
     );
+  });
+
+  test("serves the cron log with source=cron and the app log with source=app", async () => {
+    expect((await getLogs({ source: "cron" })).text).toBe(CRON_LOG + "\n");
+    expect((await getLogs({ source: "cron", grep: "finished" })).text).toBe(
+      "2026-01-01T04:00:05.000Z backup task finished\n",
+    );
+    expect((await getLogs({ source: "app", tail: "1" })).text).toBe(
+      "2026-01-01T10:00:04Z GET /api/health 200\n",
+    );
+  });
+
+  test("names the cron log download after its source", async () => {
+    const { response } = await getLogs({ source: "cron", download: "true" });
+    expect(response.headers.get("content-disposition")).toMatch(
+      /^attachment; filename="scaffolding-cron-[\dT-]+Z\.log"$/,
+    );
+  });
+
+  test("rejects an unknown source", async () => {
+    const { response } = await getLogs({ source: "other" });
+    expect(response.status).toBe(400);
+  });
+
+  test("returns an empty body if there is no cron log file", async () => {
+    await unlink(cronLogFilePath);
+    const { response, text } = await getLogs({ source: "cron" });
+    expect(response.status).toBe(200);
+    expect(text).toBe("");
   });
 
   test("rejects an invalid regular expression", async () => {

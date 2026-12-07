@@ -305,7 +305,11 @@ export async function getUserData() {
   return response.data as UserData;
 }
 
+/** `app` is the application log, `cron` the log of the cron tasks. */
+export type LogSource = "app" | "cron";
+
 export interface LogFilter {
+  source?: LogSource;
   grep?: string;
   exclude?: string;
   ignoreCase?: boolean;
@@ -313,9 +317,11 @@ export interface LogFilter {
   tail?: number;
 }
 
-/** URL of the application log, filtered on the server (see the `/api/logs` route). */
+/** URL of the application or cron log, filtered on the server (see the `/api/logs` route). */
 export function getLogsUrl(filter: LogFilter, options: { download?: boolean } = {}): string {
   const params = new URLSearchParams();
+  // the server defaults to the application log
+  if (filter.source && filter.source !== "app") params.set("source", filter.source);
   if (filter.grep) params.set("grep", filter.grep);
   if (filter.exclude) params.set("exclude", filter.exclude);
   if (filter.ignoreCase) params.set("ignoreCase", "true");
