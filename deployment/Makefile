@@ -9,12 +9,25 @@ BACKUP_KEEP := 10
 # Pending migrations run on the copied database in the next install, before it is activated.
 # Every step between stopping production and activate-next leaves the live install untouched,
 # so on failure the previous version is started again and production keeps its database.
-update: prepare-next stop-production
+update: ensure-pm2 prepare-next stop-production
 	@$(MAKE) backup-database copy-production-state migrate-next || $(MAKE) restart-after-failure
 	$(MAKE) activate-next
 	$(MAKE) start-production
 
-start-production:
+# PM2 is a global npm package, which nvm installs per Node version: after the default Node version
+# changes, `pm2` is missing until it is installed again. Every target that uses PM2 depends on this,
+# so a deployment installs it (or fails) before it changes anything, instead of skipping `pm2 delete`.
+# The running PM2 daemon may still belong to the previous Node version: `pm2 update` restarts it
+# (and the apps it runs, from their current folders) with the new one.
+ensure-pm2:
+	@if ! command -v pm2 > /dev/null; then \
+		echo "pm2 is not installed for Node $$(node --version): installing it" && \
+		npm install -g pm2 && \
+		pm2 update; \
+	fi
+	@command -v pm2 > /dev/null || (echo "pm2 is still not on the PATH after installing it" && exit 1)
+
+start-production: ensure-pm2
 	pm2 start pm2.config.js
 	pm2 save
 
@@ -32,7 +45,7 @@ prepare-next:
 	cp  ~/apps/scaffolding/dist/static/*.png ~/apps/next-scaffolding/dist/static
 	cd ~/apps/next-scaffolding && npm install --omit=dev --no-audit
 
-stop-production:
+stop-production: ensure-pm2
 	pm2 delete scaffolding || true
 
 copy-production-state:
@@ -49,7 +62,7 @@ activate-next:
 	mv ~/apps/scaffolding ~/apps/backup-scaffolding
 	mv ~/apps/next-scaffolding ~/apps/scaffolding
 
-update-uat:
+update-uat: ensure-pm2
 	cd ~/apps/uat-scaffolding && npm install --omit=dev --no-audit
 	pm2 restart uat-scaffolding || pm2 start pm2.uat.config.js
 	pm2 save
@@ -87,16 +100,16 @@ list-database-backups:
 check-database:
 	cd ~/apps/scaffolding && node ../deployment/database.js check
 
-start-uat:
+start-uat: ensure-pm2
 	pm2 start pm2.uat.config.js
 	pm2 save
 
-stop-uat:
+stop-uat: ensure-pm2
 	pm2 stop uat-scaffolding
 	pm2 save
 
 # Restores the previous install including its database: data written since the last deployment is lost.
-revert:
+revert: ensure-pm2
 	rm -rf ~/apps/next-scaffolding
 	mv ~/apps/scaffolding ~/apps/next-scaffolding
 	mv ~/apps/backup-scaffolding ~/apps/scaffolding

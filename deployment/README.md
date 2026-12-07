@@ -103,6 +103,10 @@ It then runs the pending migrations on that copy, which does nothing if there ar
 If it applied any, it checks the result with SQLite's integrity and foreign key checks.
 Only if all of that succeeds does it activate the new version and start the app again.
 
+Before any of that it makes sure `pm2` is on the PATH and installs it with `npm install -g pm2` if not.
+nvm installs global packages per Node version, so after changing the default Node version on the server PM2 is missing until it is installed again.
+The deployment that installs it also runs `pm2 update`, which restarts the PM2 daemon and its apps with the new Node version.
+
 If any step after stopping production fails, the new version is not activated: the previous version is started again with its untouched database, and the deployment reports the failure.
 The uploaded version stays in `~/apps/next-scaffolding` for investigation.
 
