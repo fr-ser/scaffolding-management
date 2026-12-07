@@ -61,7 +61,7 @@ describe("document backup", () => {
     const invoice = await createInvoiceDocument("valid-invoice", "m²");
     let invoicePdf: Buffer | undefined;
     vi.mocked(uploadFile).mockImplementation(async (remotePath, localPath) => {
-      if (remotePath.endsWith(`/${invoice.id}`)) invoicePdf = await readFile(localPath);
+      if (remotePath.endsWith(`/${invoice.id}.pdf`)) invoicePdf = await readFile(localPath);
     });
 
     await backupDocuments(dataSource);

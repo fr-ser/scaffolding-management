@@ -22,6 +22,7 @@ const adminPermissions = [
   UserPermissions.DOCUMENTS_EDIT,
   UserPermissions.DOCUMENTS_SEND_EMAIL,
   UserPermissions.DOCUMENTS_VIEW,
+  UserPermissions.LOGS_VIEW,
   UserPermissions.ORDERS_CREATE_DELETE,
   UserPermissions.ORDERS_UPDATE,
   UserPermissions.SUB_ORDERS_EDIT,
@@ -65,6 +66,7 @@ export const USERS: Record<string, User> = {
       permissions: [
         UserPermissions.ARTICLES_VIEW,
         UserPermissions.DOCUMENTS_VIEW,
+        UserPermissions.LOGS_VIEW,
         UserPermissions.SUB_ORDERS_VIEW,
       ],
       readOnly: true,

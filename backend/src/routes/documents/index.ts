@@ -1,3 +1,5 @@
+import fs from "node:fs/promises";
+
 import express from "express";
 import formidable from "formidable";
 import { In, SelectQueryBuilder } from "typeorm";
@@ -259,79 +261,88 @@ documentsRouter.post(
       throw error;
     }
 
-    const parsed = parsePayload(sendEmailPayload, rawPayload, "body.payload");
-    if (parsed.error) throw parsed.error;
-    const payload: SendEmailPayload = parsed.data;
-
-    const dataSource = getAppDataSource();
-
-    let dataForPdfGeneration;
-
-    if (payload.kind === DocumentKind.invoice) {
-      const document = await dataSource.manager.findOne(InvoiceDocument, {
-        relations: { items: true },
-        where: { id: payload.id },
-      });
-      dataForPdfGeneration = { kind: payload.kind, document };
-    } else if (payload.kind === DocumentKind.offer) {
-      const document = await dataSource.manager.findOne(OfferDocument, {
-        relations: { items: true },
-        where: { id: payload.id },
-      });
-      dataForPdfGeneration = { kind: payload.kind, document };
-    } else if (payload.kind === DocumentKind.overdueNotice) {
-      const document = await dataSource.manager.findOne(OverdueNoticeDocument, {
-        relations: { invoice_documents: { items: true } },
-        where: { id: payload.id },
-      });
-      dataForPdfGeneration = { kind: payload.kind, document };
-    } else if (payload.kind === DocumentKind.creditNote) {
-      const document = await dataSource.manager.findOne(CreditNoteDocument, {
-        relations: { items: true },
-        where: { id: payload.id },
-      });
-      dataForPdfGeneration = { kind: payload.kind, document };
-    } else neverFunction(payload.kind);
-
-    if (dataForPdfGeneration.document == null) {
-      throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
-    }
-
-    let pdfAsString: string;
-
     try {
-      pdfAsString = (await renderSinglePDF(dataForPdfGeneration as AnyDocument)).toString("base64");
-    } catch (error) {
-      log(`Could not generate a PDF for ${payload.kind} - ${payload.id}`, error);
-      throw error;
+      await sendDocumentEmail(rawPayload, additionalAttachments);
+    } finally {
+      // formidable stores the uploaded files in the temporary folder, where they would stay
+      await Promise.all(additionalAttachments.map((file) => fs.rm(file.filepath, { force: true })));
     }
-
-    const emailAttachments: AttachmentInterface[] = [
-      {
-        filename: sanitizeFilename(payload.attachmentName),
-        content: pdfAsString,
-        encoding: "base64",
-      },
-    ];
-
-    for (const attachment of additionalAttachments) {
-      emailAttachments.push({
-        filename: attachment.originalFilename || "Anhang",
-        path: attachment.filepath,
-      });
-    }
-
-    await sendMail(
-      [payload.recipient],
-      payload.subject,
-      payload.message,
-      emailAttachments,
-      APP_MAIL_INVOICE_FROM,
-    );
 
     res.sendStatus(201);
   },
 );
+
+async function sendDocumentEmail(rawPayload: unknown, additionalAttachments: formidable.File[]) {
+  const parsed = parsePayload(sendEmailPayload, rawPayload, "body.payload");
+  if (parsed.error) throw parsed.error;
+  const payload: SendEmailPayload = parsed.data;
+
+  const dataSource = getAppDataSource();
+
+  let dataForPdfGeneration;
+
+  if (payload.kind === DocumentKind.invoice) {
+    const document = await dataSource.manager.findOne(InvoiceDocument, {
+      relations: { items: true },
+      where: { id: payload.id },
+    });
+    dataForPdfGeneration = { kind: payload.kind, document };
+  } else if (payload.kind === DocumentKind.offer) {
+    const document = await dataSource.manager.findOne(OfferDocument, {
+      relations: { items: true },
+      where: { id: payload.id },
+    });
+    dataForPdfGeneration = { kind: payload.kind, document };
+  } else if (payload.kind === DocumentKind.overdueNotice) {
+    const document = await dataSource.manager.findOne(OverdueNoticeDocument, {
+      relations: { invoice_documents: { items: true } },
+      where: { id: payload.id },
+    });
+    dataForPdfGeneration = { kind: payload.kind, document };
+  } else if (payload.kind === DocumentKind.creditNote) {
+    const document = await dataSource.manager.findOne(CreditNoteDocument, {
+      relations: { items: true },
+      where: { id: payload.id },
+    });
+    dataForPdfGeneration = { kind: payload.kind, document };
+  } else neverFunction(payload.kind);
+
+  if (dataForPdfGeneration.document == null) {
+    throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+  }
+
+  let pdfAsString: string;
+
+  try {
+    pdfAsString = (await renderSinglePDF(dataForPdfGeneration as AnyDocument)).toString("base64");
+  } catch (error) {
+    log(`Could not generate a PDF for ${payload.kind} - ${payload.id}`, error);
+    throw error;
+  }
+
+  const emailAttachments: AttachmentInterface[] = [
+    {
+      filename: sanitizeFilename(payload.attachmentName),
+      content: pdfAsString,
+      encoding: "base64",
+    },
+  ];
+
+  for (const attachment of additionalAttachments) {
+    emailAttachments.push({
+      filename: attachment.originalFilename || "Anhang",
+      path: attachment.filepath,
+    });
+  }
+
+  await sendMail(
+    [payload.recipient],
+    payload.subject,
+    payload.message,
+    emailAttachments,
+    APP_MAIL_INVOICE_FROM,
+  );
+}
 
 documentsRouter.use("/offers", offerDocumentsRouter);
 documentsRouter.use("/overdue_notices", overdueNoticeDocumentsRouter);

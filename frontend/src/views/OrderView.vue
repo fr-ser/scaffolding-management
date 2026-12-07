@@ -84,17 +84,24 @@ const getClientLabel = (client: Client) => {
   return full_name;
 };
 
-const searchClient = (event: { query: string }) => {
-  debounce(async () => {
-    if (!event.query.trim().length) {
-      // we update the list to allow showing all clients when clicking the dropdown
-      filteredClients.value = [...filteredClients.value];
-      return;
-    }
+// created once, so that each keystroke cancels the search of the previous one
+const searchClient = debounce(async (event: { query: string }) => {
+  const query = event.query.trim();
+  if (!query.length) {
+    // we update the list to allow showing all clients when clicking the dropdown
+    filteredClients.value = [...filteredClients.value];
+    return;
+  }
 
-    filteredClients.value = (await getClients({ search: event.query.trim() })).data;
-  }, 250)();
-};
+  const clients = (await getClients({ search: query })).data;
+  // a slow response must not replace the results of a newer search
+  if (query === latestClientQuery) filteredClients.value = clients;
+}, 250);
+let latestClientQuery = "";
+function onSearchClient(event: { query: string }) {
+  latestClientQuery = event.query.trim();
+  searchClient(event);
+}
 const notifications = useNotifications();
 const { deleteOrderWithConfirmation } = useOrderLogic();
 
@@ -463,7 +470,7 @@ const groupedTabData = computed(() =>
             <AutoComplete
               v-model="selectedClient"
               :optionLabel="getClientLabel"
-              @complete="searchClient"
+              @complete="onSearchClient"
               :suggestions="filteredClients"
               dropdown
               :inputStyle="{ width: '100%' }"

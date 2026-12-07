@@ -83,6 +83,45 @@ export function failedLoginLimiter(options: { limit: number; windowMs: number })
   });
 }
 
+const SAFE_METHODS = ["GET", "HEAD", "OPTIONS"];
+
+/**
+ * Rejects requests that change data and were started by another website.
+ * Browsers attach cached Basic Auth credentials even to cross-site form submissions
+ * (e.g. a multipart POST to send an e-mail), so without this check another site
+ * could act in the name of a logged-in user.
+ * Requests without these headers come from non-browser clients and pass.
+ */
+export function crossSiteRequestGuard(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction,
+) {
+  if (SAFE_METHODS.includes(req.method)) return next();
+
+  const fetchSite = req.headers["sec-fetch-site"];
+  const origin = req.headers.origin;
+  let isSameOrigin: boolean;
+  if (fetchSite !== undefined) {
+    // "none" is a request the user started directly, e.g. from the address bar
+    isSameOrigin = fetchSite === "same-origin" || fetchSite === "none";
+  } else if (origin !== undefined) {
+    isSameOrigin = URL.canParse(origin) && new URL(origin).host === req.headers.host;
+  } else {
+    isSameOrigin = true;
+  }
+
+  if (isSameOrigin) return next();
+  log(`Blocked cross-site ${req.method} request to ${req.originalUrl} from ${origin ?? fetchSite}`);
+  res.status(403).send("Forbidden");
+}
+
+/** Errors of the body parsers (e.g. invalid JSON, a too large body) carry their HTTP status. */
+function getClientErrorStatus(err: unknown): number | undefined {
+  const status = (err as { status?: unknown } | null)?.status;
+  return typeof status === "number" && status >= 400 && status < 500 ? status : undefined;
+}
+
 export function apiErrorHandler(
   err: unknown,
   _: express.Request,
@@ -98,8 +137,13 @@ export function apiErrorHandler(
         ...(err.detail !== undefined && { detail: err.detail }),
       },
     });
+  } else if (getClientErrorStatus(err) !== undefined) {
+    const status = getClientErrorStatus(err)!;
+    const code = status === 413 ? ErrorCode.PAYLOAD_TOO_LARGE : ErrorCode.INVALID_PAYLOAD;
+    log(`Error: ${code} - ${err}`);
+    res.status(status).send({ error: { code, detail: (err as Error).message } });
   } else {
-    log(`Error: Unknown - ${err}`);
+    log("Error: Unknown", err);
     res.status(500).send({ error: { code: ErrorCode.INTERNAL } });
   }
 }

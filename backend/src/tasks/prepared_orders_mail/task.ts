@@ -35,6 +35,10 @@ async function preparedOrdersTask() {
   const dataSource = await initializeAppDataSource(DB_PATH);
 
   const preparedOrders = await getPreparedOrders(dataSource);
+  if (preparedOrders.length === 0) {
+    log("No prepared orders, no e-mail sent");
+    return;
+  }
 
   await sendMail([OWNER_EMAIL], "WebApp - Aufgebaute Aufträge", getEmailContent(preparedOrders));
 }
@@ -45,4 +49,5 @@ preparedOrdersTask()
   })
   .catch((err) => {
     log("error in prepared orders email task", err);
+    process.exitCode = 1;
   });

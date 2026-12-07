@@ -6,6 +6,7 @@ import path from "node:path";
 
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 
+import { USER_EMPLOYEE_NAME } from "@/config";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { getApp } from "@/main";
 import { getRequest } from "@/tests/api-utils";
@@ -48,6 +49,21 @@ describe("Logs route", () => {
     const { port } = server.address() as { port: number };
     const response = await fetch(`http://localhost:${port}/api/logs`);
     expect(response.status).toBe(401);
+  });
+
+  test("is forbidden for users without the log permission", async () => {
+    const response = await fetch(getRequest(server, "api/logs", { userName: USER_EMPLOYEE_NAME }));
+    expect(response.status).toBe(403);
+  });
+
+  test("rejects a regular expression that takes too long", async () => {
+    await writeFile(logFilePath, "a".repeat(50) + "!\n");
+    const { response, text } = await getLogs({ grep: "(a+)+$" });
+    expect(response.status).toBe(400);
+    expect(JSON.parse(text).error).toEqual({
+      code: ErrorCode.INVALID_PAYLOAD,
+      detail: "The regular expression in 'grep' takes too long",
+    });
   });
 
   test("returns the whole log as plain text without color codes", async () => {

@@ -1,7 +1,6 @@
 import path from "node:path";
 
 import compression from "compression";
-import cors from "cors";
 import "dotenv/config";
 import express from "express";
 import basicAuth from "express-basic-auth";
@@ -9,8 +8,11 @@ import "source-map-support/register";
 
 import { USERS, readOnlyGuard } from "@/authorization";
 import { LOG_FILE_PATH, STATIC_FILE_ROOT } from "@/config";
+import { ErrorCode } from "@/global/types/backendTypes";
+import { ApiError } from "@/helpers/apiErrors";
 import {
   apiErrorHandler,
+  crossSiteRequestGuard,
   failedLoginLimiter,
   httpsRedirect,
   requestLogger,
@@ -36,7 +38,6 @@ export function getApp(options?: {
 }) {
   const app = express();
 
-  app.use(cors());
   app.use(timeoutCheck);
   app.use(compression());
 
@@ -72,6 +73,7 @@ export function getApp(options?: {
     app.use(httpsRedirect(options.httpsRedirectPort));
   }
 
+  app.use(crossSiteRequestGuard);
   app.use(failedLoginLimiter(options?.failedLoginLimit ?? FAILED_LOGIN_LIMIT));
   app.use(
     basicAuth({
@@ -99,6 +101,8 @@ export function getApp(options?: {
   app.use("/api/articles", articlesRouter);
   app.use("/api/documents", documentsRouter);
   app.use("/api/logs", getLogsRouter(options?.logFilePath ?? LOG_FILE_PATH));
+  // unknown API routes must not fall through to the frontend's index.html
+  app.use("/api", (_req, _res, next) => next(new ApiError(ErrorCode.ROUTE_NOT_FOUND, 404)));
   app.use(apiErrorHandler);
 
   // this "catch all" route is required for frontend routing

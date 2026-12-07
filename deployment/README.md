@@ -140,7 +140,7 @@ The production logs and data can be read through the app itself, e.g. from a pho
 ### Log Endpoint
 
 `GET /api/logs` returns the application log (`~/apps/scaffolding/app.log`, written by PM2) as plain text without color codes.
-It needs a login like every other endpoint.
+Only the Admin, Partner and read-only users may read it (`LOGS_VIEW` permission).
 `LOG_FILE_PATH` in the `.env` changes the file; the default `app.log` is relative to the app folder PM2 runs in.
 A missing log file gives an empty response.
 
@@ -156,7 +156,7 @@ The optional query parameters are applied in this order:
 | `download=true`   | download as `scaffolding-<timestamp>.log` instead of showing inline |           |
 
 Regular expressions must be URL-encoded, e.g. `|` as `%7C`: `/api/logs?grep=Error%7CPOST&ignoreCase=true&tail=200`.
-An invalid regular expression returns a 400 that names the parameter.
+An invalid regular expression returns a 400 that names the parameter, and so does one that takes longer than a second to match (e.g. `(a+)+$`), so that it cannot block the server.
 
 The app uses HTTP Basic Auth, so `curl` sends the login with every request (no session cookie needed).
 `--data-urlencode` takes care of the encoding, and `-u` without a password asks for it instead of leaving it in the shell history:

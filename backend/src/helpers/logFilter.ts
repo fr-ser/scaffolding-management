@@ -1,3 +1,5 @@
+import vm from "node:vm";
+
 import { ErrorCode } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
 
@@ -27,6 +29,29 @@ function toRegExp(pattern: string | undefined, flags: string, param: string) {
   }
 }
 
+/**
+ * A regular expression can backtrack for minutes on a single line (e.g. `(a+)+$`),
+ * which would block the whole server, so matching runs with a time limit.
+ */
+const REGEXP_TIMEOUT_MS = 1000;
+
+function matchLines(lines: string[], pattern: RegExp, param: string): boolean[] {
+  const context = vm.createContext({ lines, pattern, matches: [] });
+  try {
+    vm.runInContext("matches = lines.map((line) => pattern.test(line))", context, {
+      timeout: REGEXP_TIMEOUT_MS,
+    });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ERR_SCRIPT_EXECUTION_TIMEOUT") throw error;
+    throw new ApiError(
+      ErrorCode.INVALID_PAYLOAD,
+      400,
+      `The regular expression in '${param}' takes too long`,
+    );
+  }
+  return Array.from(context.matches as boolean[]);
+}
+
 /** Strips color codes from a log and filters its lines like `grep -E -v -i -C | tail -n`. */
 export function filterLog(text: string, filter: LogFilter = {}): string {
   const flags = filter.ignoreCase ? "i" : "";
@@ -39,14 +64,16 @@ export function filterLog(text: string, filter: LogFilter = {}): string {
   let kept = lines.map(() => grep === undefined);
   if (grep !== undefined) {
     const context = filter.context ?? 0;
-    lines.forEach((line, index) => {
-      if (!grep.test(line)) return;
+    const matches = matchLines(lines, grep, "grep");
+    lines.forEach((_, index) => {
+      if (!matches[index]) return;
       const end = Math.min(lines.length - 1, index + context);
       for (let i = Math.max(0, index - context); i <= end; i++) kept[i] = true;
     });
   }
   if (exclude !== undefined) {
-    kept = kept.map((isKept, index) => isKept && !exclude.test(lines[index]));
+    const matches = matchLines(lines, exclude, "exclude");
+    kept = kept.map((isKept, index) => isKept && !matches[index]);
   }
 
   let result = lines.filter((_, index) => kept[index]);

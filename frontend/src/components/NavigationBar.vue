@@ -75,7 +75,7 @@ const items = computed(() => {
     });
   }
 
-  if (showDebugItem.value) {
+  if (showDebugItem.value && userStore.permissions.includes(UserPermissions.LOGS_VIEW)) {
     baseRoutes.push({
       label: "Debug",
       icon: "pi pi-wrench",

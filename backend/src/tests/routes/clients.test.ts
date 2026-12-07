@@ -62,6 +62,19 @@ describe("Clients routes", () => {
     expect(filteredResponseData.totalCount).toBe(1);
   });
 
+  test("finds clients by last name when the first name is empty", async () => {
+    await appDataSource.manager.save(
+      Client,
+      getClient({ first_name: undefined, last_name: "Zimmermann", company_name: undefined }),
+    );
+
+    const response = await fetch(
+      getRequest(server, "api/clients", { params: { search: "zimmer" } }),
+    );
+
+    expect((await response.json()).totalCount).toBe(1);
+  });
+
   test("cannot delete client with orders", async () => {
     const order = await getOrder({}, appDataSource);
     const clientId = order.client_id;

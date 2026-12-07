@@ -19,11 +19,6 @@ export function debounce<T extends unknown[]>(
   };
 }
 
-export function validEMail(strEMail: string) {
-  const emailRegExp = /^[a-zA-Z0-9.#*+_-]+@[a-zA-Z0-9-]+(?:.[a-zA-Z0-9-]+)+$/;
-  return emailRegExp.test(strEMail);
-}
-
 /**
  * This function formats a Date input into an ISO date string (e.g. Date(123456) -> "2021-12-31")
  */

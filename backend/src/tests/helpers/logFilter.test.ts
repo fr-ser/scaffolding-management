@@ -87,4 +87,15 @@ describe("filterLog", () => {
       expect((error as ApiError).detail).toBe(`Invalid regular expression in '${param}'`);
     }
   });
+
+  test("stops a regular expression that backtracks for too long", () => {
+    const slowLog = "a".repeat(50) + "!\n";
+    for (const param of ["grep", "exclude"] as const) {
+      const start = Date.now();
+      expect(() => filterLog(slowLog, { [param]: "(a+)+$" })).toThrow(
+        `The regular expression in '${param}' takes too long`,
+      );
+      expect(Date.now() - start).toBeLessThan(5000);
+    }
+  });
 });

@@ -30,6 +30,8 @@ offerDocumentsRouter.delete(
   async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
-    res.json(await dataSource.manager.delete(OfferDocument, { id }));
+    const result = await dataSource.manager.delete(OfferDocument, { id });
+    if (!result.affected) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+    res.json(result);
   },
 );

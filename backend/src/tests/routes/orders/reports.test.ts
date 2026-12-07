@@ -6,7 +6,7 @@ import path from "node:path";
 
 import { Express } from "express";
 import { DataSource } from "typeorm";
-import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 
 import { closeDatabase, initializeAppDataSource } from "@/db";
 import {
@@ -154,6 +154,54 @@ describe("Order report routes", () => {
       expect(responseData.data[0].id).toBe(offerToFind.order_id);
       expect(responseData.data[0].offers[0].id).toBe(offerToFind.id);
       expect(responseData.data[0].invoices.length).toBe(0);
+    });
+
+    test("pages by orders, not by their overdue sub-orders", async () => {
+      const newerOrder = await getOrder({ created_at: 200 }, appDataSource);
+      const olderOrder = await getOrder({ created_at: 100 }, appDataSource);
+      for (const [index, order] of [newerOrder, newerOrder, newerOrder, olderOrder].entries()) {
+        await getInvoice(
+          { id: index + 1, order, status: PaymentStatus.open, payment_target: "2020-01-01" },
+          appDataSource,
+        );
+      }
+
+      const firstPage = await (
+        await fetch(
+          getRequest(server, "api/orders/reports/overdue-orders", { params: { take: "1" } }),
+        )
+      ).json();
+      expect(firstPage.totalCount).toBe(2);
+      expect(firstPage.data.map((order: { id: string }) => order.id)).toEqual([newerOrder.id]);
+      expect(firstPage.data[0].invoices.length).toBe(3);
+
+      const secondPage = await (
+        await fetch(
+          getRequest(server, "api/orders/reports/overdue-orders", {
+            params: { take: "1", skip: "1" },
+          }),
+        )
+      ).json();
+      expect(secondPage.data.map((order: { id: string }) => order.id)).toEqual([olderOrder.id]);
+    });
+
+    test("compares with today's business date", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      // 00:30 in Germany is still the previous day in UTC
+      vi.setSystemTime(new Date("2026-03-10T23:30:00Z"));
+      try {
+        const dueYesterday = await getInvoice(
+          { status: PaymentStatus.open, payment_target: "2026-03-10" },
+          appDataSource,
+        );
+        const response = await fetch(getRequest(server, "api/orders/reports/overdue-orders"));
+        const responseData = await response.json();
+        expect(responseData.data.map((order: { id: string }) => order.id)).toEqual([
+          dueYesterday.order_id,
+        ]);
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 

@@ -10,6 +10,7 @@ import {
   PaymentStatus,
 } from "@/global/types/appTypes";
 import { PaginationResponse, UserPermissions } from "@/global/types/backendTypes";
+import { getBusinessDate } from "@/helpers/dates";
 import { validateRequest } from "@/helpers/validateRequest";
 import { ReportQuery, reportQuery } from "@/schemas/orders";
 
@@ -23,30 +24,35 @@ reportRouter.get(
   ],
   async (req: express.Request<object, unknown, unknown, ReportQuery>, res: express.Response) => {
     const { skip, take } = req.query;
+    // business dates refer to German local time, while SQLite's date('now') is UTC
+    const today = getBusinessDate();
 
     const dataSource = getAppDataSource();
 
+    // take/skip (unlike limit/offset) count orders, not the rows of the joined sub-orders
     let databaseQuery = dataSource
       .getRepository(Order)
       .createQueryBuilder("order")
       .leftJoinAndSelect("order.client", "client")
       .orderBy("order.created_at", "DESC")
-      .limit(take)
-      .offset(skip);
+      .take(take)
+      .skip(skip);
 
     databaseQuery = databaseQuery.leftJoinAndSelect(
       "order.offers",
       "offers",
-      "(offers.status = :overdueOfferStatus and date('now') > date(offers.offer_valid_until))",
+      "(offers.status = :overdueOfferStatus and :today > offers.offer_valid_until)",
       {
         overdueOfferStatus: OfferStatus.created,
+        today,
       },
     );
     databaseQuery = databaseQuery.leftJoinAndSelect(
       "order.overdue_notices",
       "overdue_notices",
-      "(overdue_notices.payment_status in(:...overdueOverdueNoticeStatus) and date('now') > date(overdue_notices.payment_target))",
+      "(overdue_notices.payment_status in(:...overdueOverdueNoticeStatus) and :today > overdue_notices.payment_target)",
       {
+        today,
         overdueOverdueNoticeStatus: [
           OverdueNoticePaymentStatus.open,
           OverdueNoticePaymentStatus.partiallyPaid,
@@ -56,8 +62,9 @@ reportRouter.get(
     databaseQuery = databaseQuery.leftJoinAndSelect(
       "order.invoices",
       "invoices",
-      "(invoices.status = :overdueInvoiceStatus and date('now') > date(invoices.payment_target))",
+      "(invoices.status = :overdueInvoiceStatus and :today > invoices.payment_target)",
       {
+        today,
         overdueInvoiceStatus: PaymentStatus.open,
       },
     );
@@ -85,8 +92,8 @@ reportRouter.get(
       .leftJoinAndSelect("order.client", "client")
       .where("order.status = :isPrepared", { isPrepared: OrderStatus.preparation })
       .orderBy("order.created_at", "DESC")
-      .limit(take)
-      .offset(skip);
+      .take(take)
+      .skip(skip);
 
     const result = await databaseQuery.getManyAndCount();
 
