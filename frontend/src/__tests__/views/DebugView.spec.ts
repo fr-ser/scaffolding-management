@@ -1,121 +1,65 @@
+import { createTestingPinia } from "@pinia/testing";
 import { flushPromises, mount } from "@vue/test-utils";
-import { AxiosError, AxiosHeaders } from "axios";
 import PrimeVue from "primevue/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getLogs } from "@/backendClient";
+import { UserPermissions } from "@/global/types/backendTypes";
 import DebugView from "@/views/DebugView.vue";
 
 vi.mock("@/backendClient", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/backendClient")>()),
   getLogs: vi.fn(),
+  runSqlQuery: vi.fn(),
 }));
 
-function mountView() {
-  return mount(DebugView, { global: { plugins: [PrimeVue] } });
+function mountView(permissions = Object.values(UserPermissions)) {
+  return mount(DebugView, {
+    global: {
+      plugins: [
+        PrimeVue,
+        createTestingPinia({ createSpy: vi.fn, initialState: { user: { permissions } } }),
+      ],
+    },
+  });
 }
 
-async function search(wrapper: ReturnType<typeof mountView>) {
-  await wrapper.get("form").trigger("submit");
-  await flushPromises();
+function tabLabels(wrapper: ReturnType<typeof mountView>) {
+  return wrapper.findAll('[role="tab"]').map((tab) => tab.text());
+}
+
+function isVisible(element: Element) {
+  return (element as HTMLElement).style.display !== "none";
 }
 
 describe("DebugView", () => {
   beforeEach(() => {
-    vi.mocked(getLogs).mockResolvedValue("line 1\nline 2\n");
+    // the tab list watches its size, which jsdom does not implement
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
   });
 
-  it("does not search while typing", async () => {
+  it("shows the logs first and switches to the SQL tab", async () => {
     const wrapper = mountView();
-    expect(wrapper.text()).toContain("Debug: Logs");
-    await wrapper.get("#logs-grep").setValue("Error");
+    expect(wrapper.get("h1").text()).toBe("Debug");
+    expect(tabLabels(wrapper)).toEqual(["Logs", "SQL"]);
+    expect(isVisible(wrapper.get("#logs-grep").element.closest('[role="tabpanel"]')!)).toBe(true);
+    expect(isVisible(wrapper.get("#sql-query").element.closest('[role="tabpanel"]')!)).toBe(false);
+
+    await wrapper.findAll('[role="tab"]')[1].trigger("click");
     await flushPromises();
-    expect(getLogs).not.toHaveBeenCalled();
+    expect(isVisible(wrapper.get("#logs-grep").element.closest('[role="tabpanel"]')!)).toBe(false);
+    expect(isVisible(wrapper.get("#sql-query").element.closest('[role="tabpanel"]')!)).toBe(true);
   });
 
-  it("searches with the form values and shows the result with its line count", async () => {
-    const wrapper = mountView();
-    await wrapper.get("#logs-grep").setValue("Error|POST");
-    await wrapper.get("#logs-exclude").setValue("health");
-    await wrapper.get("#logs-context").setValue("2");
-    await search(wrapper);
-
-    expect(getLogs).toHaveBeenCalledWith({
-      grep: "Error|POST",
-      exclude: "health",
-      ignoreCase: true,
-      context: 2,
-      tail: 500,
-    });
-    expect(wrapper.get('[data-testid="logs-output"]').text()).toBe("line 1\nline 2");
-    expect(wrapper.get('[data-testid="logs-line-count"]').text()).toBe("2 Zeilen");
-
-    vi.mocked(getLogs).mockResolvedValue("line 1\n");
-    await search(wrapper);
-    expect(wrapper.get('[data-testid="logs-line-count"]').text()).toBe("1 Zeile");
-  });
-
-  it("searches all lines case-sensitively when the fields are cleared", async () => {
-    const wrapper = mountView();
-    await wrapper.get("#logs-tail").setValue("");
-    await wrapper.get("#logs-ignore-case").setValue(false);
-    await search(wrapper);
-    expect(getLogs).toHaveBeenCalledWith({
-      grep: undefined,
-      exclude: undefined,
-      ignoreCase: false,
-      context: undefined,
-      tail: undefined,
-    });
-  });
-
-  it("shows when nothing matches", async () => {
-    vi.mocked(getLogs).mockResolvedValue("");
-    const wrapper = mountView();
-    await search(wrapper);
-    expect(wrapper.get('[data-testid="logs-line-count"]').text()).toBe("Keine Treffer");
-    expect(wrapper.find('[data-testid="logs-output"]').exists()).toBe(false);
-  });
-
-  it("shows the error message of the backend", async () => {
-    const response = {
-      status: 400,
-      statusText: "Bad Request",
-      headers: {},
-      config: { headers: new AxiosHeaders() },
-      data: JSON.stringify({
-        error: { code: "INVALID_PAYLOAD", detail: "Invalid regular expression in 'grep'" },
-      }),
-    };
-    vi.mocked(getLogs).mockRejectedValue(
-      new AxiosError("Request failed", "ERR_BAD_REQUEST", undefined, undefined, response),
-    );
-    const wrapper = mountView();
-    await wrapper.get("#logs-grep").setValue("(");
-    await search(wrapper);
-    expect(wrapper.get('[data-testid="logs-error"]').text()).toBe(
-      "Invalid regular expression in 'grep'",
-    );
-  });
-
-  it("fetches again when searching with the same filter", async () => {
-    const wrapper = mountView();
-    await search(wrapper);
-    vi.mocked(getLogs).mockResolvedValue("line 1\nline 2\nline 3\n");
-    await search(wrapper);
-    expect(getLogs).toHaveBeenCalledTimes(2);
-    expect(vi.mocked(getLogs).mock.calls[0]).toEqual(vi.mocked(getLogs).mock.calls[1]);
-    expect(wrapper.get('[data-testid="logs-line-count"]').text()).toBe("3 Zeilen");
-  });
-
-  it("links the download to the last searched filter", async () => {
-    const wrapper = mountView();
-    const download = () => wrapper.get('[data-testid="logs-download"]').attributes("href");
-    expect(download()).toBe("/api/logs?ignoreCase=true&tail=500&download=true");
-
-    await wrapper.get("#logs-grep").setValue("Error");
-    await search(wrapper);
-    await wrapper.get("#logs-grep").setValue("typed but not searched");
-    expect(download()).toBe("/api/logs?grep=Error&ignoreCase=true&tail=500&download=true");
+  it("hides the SQL tab from users who may not query the database", () => {
+    const wrapper = mountView([UserPermissions.DOCUMENTS_VIEW]);
+    expect(tabLabels(wrapper)).toEqual(["Logs"]);
+    expect(wrapper.find("#sql-query").exists()).toBe(false);
   });
 });

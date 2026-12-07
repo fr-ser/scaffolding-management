@@ -23,6 +23,7 @@ import { clientsRouter } from "@/routes/clients";
 import { documentsRouter } from "@/routes/documents";
 import { getLogsRouter } from "@/routes/logs";
 import { ordersRouter } from "@/routes/orders";
+import { sqlRouter } from "@/routes/sql";
 import { usersRouter } from "@/routes/users";
 
 /** 10 rejected logins per IP address within 15 minutes, which leaves room for typos. */
@@ -101,6 +102,7 @@ export function getApp(options?: {
   app.use("/api/articles", articlesRouter);
   app.use("/api/documents", documentsRouter);
   app.use("/api/logs", getLogsRouter(options?.logFilePath ?? LOG_FILE_PATH));
+  app.use("/api/sql", sqlRouter);
   // unknown API routes must not fall through to the frontend's index.html
   app.use("/api", (_req, _res, next) => next(new ApiError(ErrorCode.ROUTE_NOT_FOUND, 404)));
   app.use(apiErrorHandler);

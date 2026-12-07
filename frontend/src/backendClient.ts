@@ -9,6 +9,7 @@ import type {
   PaginationResponse,
   SaveDocumentsAsPdfPayload,
   SendDocumentsAsEMail,
+  SqlQueryResult,
   UserData,
 } from "@/global/types/backendTypes";
 import type {
@@ -328,6 +329,12 @@ export function getLogsUrl(filter: LogFilter, options: { download?: boolean } = 
 export async function getLogs(filter: LogFilter): Promise<string> {
   // as text: a log that looks like JSON must not be parsed
   const response = await axiosInstance.get(getLogsUrl(filter), { responseType: "text" });
+  return response.data;
+}
+
+/** Runs a read-only SQL query on the server (see the `/api/sql` route). */
+export async function runSqlQuery(sql: string): Promise<SqlQueryResult> {
+  const response = await axiosInstance.post("/api/sql", { sql });
   return response.data;
 }
 

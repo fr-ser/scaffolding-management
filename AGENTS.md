@@ -60,6 +60,7 @@ In production, the frontend build is copied into `backend/dist/static/` and serv
 - `db/dataSource.ts` — TypeORM SQLite datasource; entities in `db/entities/`
 - `routes/` — Express routers per domain: `clients.ts`, `articles.ts`, `users.ts`, `logs.ts`, `orders/`, `documents/`
 - `routes/logs.ts` — `GET /api/logs` serves the application log file (`LOG_FILE_PATH`) as plain text, filtered by the pure `filterLog` in `helpers/logFilter.ts` (grep, exclude, ignoreCase, context, tail)
+- `routes/sql.ts` — `POST /api/sql` runs one SQL statement that returns rows on a separate read-only connection (`runReadOnlyQuery` in `helpers/sqlQuery.ts`, at most `MAX_SQL_ROWS`), for users with the `DATABASE_QUERY` permission
 - `schemas/` — zod schemas for request bodies, query and route parameters, applied with the `validateRequest` middleware
 - `pdf/` — PDFKit-based PDF generation (invoice, offer, reminder)
 - `services/` — `email.ts` (Nodemailer), `dropbox.ts` (cloud backup)
@@ -76,8 +77,8 @@ The frontend aliases `@/global/*` to `backend/src/global/*`.
 - `store.ts` — Pinia stores
 - `backendClient.ts` — Axios instance with Basic Auth headers
 - `views/` — 9 page components (ClientList, Client, OrderList, Order, DocumentList, Document, Article, Reporting, Debug)
-- `views/DebugView.vue` — hidden `/debug` page to read the backend logs; a double click or double tap on the title in the `NavigationBar` toggles its menu item
-- `components/` — UI components organized by domain (documents/, orders/, articles/, NavigationBar)
+- `views/DebugView.vue` — hidden `/debug` page with the tabs "Logs" (`components/debug/DebugLogs.vue`) and "SQL" (`components/debug/SqlQuery.vue`, only with `DATABASE_QUERY`); a double click or double tap on the title in the `NavigationBar` toggles its menu item
+- `components/` — UI components organized by domain (documents/, orders/, articles/, debug/, NavigationBar)
 - `composables/` — Reusable Vue composables
 - `helpers/` — Utility functions
 

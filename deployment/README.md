@@ -166,15 +166,38 @@ curl -G -u "$READONLY_USERNAME" "https://<address>:<https port>/api/logs" \
   --data-urlencode 'grep=Error|POST' --data-urlencode 'ignoreCase=true' --data-urlencode 'tail=200'
 ```
 
+### Querying the Database Without SSH
+
+`POST /api/sql` with the JSON body `{ "sql": "<statement>" }` runs one SQL statement on the production database and returns `{ "columns": [...], "rows": [[...]], "truncated": false }`.
+Only the admin, partner and read-only users may use it.
+
+- The query runs on a separate connection that SQLite opens in read-only mode, so any statement that would write fails, including `DELETE ... RETURNING`.
+- Only statements that return rows are allowed (e.g. `SELECT`, `WITH`, `PRAGMA table_info(client)`), and only one per request.
+- At most 1000 rows are returned; `truncated: true` means there were more, so add a `WHERE` or `LIMIT`.
+- Blobs are shown as `<blob: N bytes>`.
+- Invalid SQL returns a 400 with the SQLite error message.
+
+```bash
+curl -u "$READONLY_USERNAME" "https://<address>:<https port>/api/sql" \
+  -H 'Content-Type: application/json' -d '{"sql": "SELECT id, title FROM \"order\" LIMIT 10"}'
+```
+
+Be aware of two things:
+
+- Every login that may use it can read every table, including all client data, not only what the app shows to that user.
+- There is no query timeout: SQLite runs the query on the server's only thread, so a slow query (e.g. a large cross join) blocks the whole app until it finishes.
+
 ### Debug Page
 
-The app has a hidden page at `/debug` with a form for the same filters, a scrollable result, and a download button.
+The app has a hidden page at `/debug` with two tabs.
+"Logs" has a form for the same filters, a scrollable result, and a download button.
+"SQL" runs read-only queries as described above (Ctrl/Cmd + Enter runs them) and shows the result as a table; it is hidden for users who may not query the database.
 A double click (or double tap on a phone) on the company name in the menu bar shows or hides a "Debug" item that links to it.
 Opening `/debug` directly shows the item too.
 
 ### Read-Only User
 
-An optional user may read all data and the logs, but cannot change anything (only GET requests and the PDF download).
+An optional user may read all data and the logs, but cannot change anything (only GET requests, the PDF download, and read-only SQL queries).
 To enable it, add both variables to `~/apps/scaffolding/.env` and restart the app with `pm2 restart scaffolding`:
 
 ```txt
