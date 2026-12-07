@@ -19,6 +19,7 @@ const adminPermissions = [
   UserPermissions.ARTICLES_VIEW,
   UserPermissions.ATTACHMENTS_EDIT,
   UserPermissions.CLIENTS_EDIT,
+  UserPermissions.DATABASE_QUERY,
   UserPermissions.DOCUMENTS_EDIT,
   UserPermissions.DOCUMENTS_SEND_EMAIL,
   UserPermissions.DOCUMENTS_VIEW,
@@ -64,6 +65,7 @@ export const USERS: Record<string, User> = {
       password: READONLY_USER.password,
       permissions: [
         UserPermissions.ARTICLES_VIEW,
+        UserPermissions.DATABASE_QUERY,
         UserPermissions.DOCUMENTS_VIEW,
         UserPermissions.SUB_ORDERS_VIEW,
       ],
@@ -96,6 +98,7 @@ const READ_ONLY_METHODS = ["GET", "HEAD"];
  */
 export const READ_ONLY_ALLOWED_ENDPOINTS = [
   { method: "POST", path: "/api/documents/pdf-download" },
+  { method: "POST", path: "/api/sql" },
 ];
 
 function isReadOnlyAllowed(req: express.Request) {
