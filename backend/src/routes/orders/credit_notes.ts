@@ -117,7 +117,9 @@ creditNotesRouter.delete(
       throw new ApiError(ErrorCode.FK_CONSTRAINT_DOCUMENT);
     }
 
-    res.json(await dataSource.manager.delete(CreditNote, { id }));
+    const result = await dataSource.manager.delete(CreditNote, { id });
+    if (!result.affected) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+    res.json(result);
   },
 );
 
@@ -136,6 +138,12 @@ creditNotesRouter.patch(
     const creditNoteWithoutItems = { ...payload, items: undefined, id: creditNoteId };
 
     await dataSource.transaction(async (transactionalEntityManager) => {
+      // save() would insert a missing record instead of failing
+      if (
+        !(await transactionalEntityManager.existsBy(CreditNote, { id: creditNoteWithoutItems.id }))
+      ) {
+        throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+      }
       // Check the combined state: a new order must also hold the stored references.
       if (payload.referenced_invoice_document_ids !== undefined || payload.order_id !== undefined) {
         const stored = await transactionalEntityManager.findOneBy(CreditNote, {

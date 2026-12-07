@@ -91,6 +91,10 @@ offersRouter.patch(
     const payloadWithoutItems = { ...payload, items: undefined, id: offerId };
 
     await dataSource.transaction(async (transactionalEntityManager) => {
+      // save() would insert a missing record instead of failing
+      if (!(await transactionalEntityManager.existsBy(Offer, { id: payloadWithoutItems.id }))) {
+        throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+      }
       await transactionalEntityManager.save(Offer, payloadWithoutItems);
 
       if (payload.items == null) return;
@@ -142,7 +146,9 @@ offersRouter.delete(
       throw new ApiError(ErrorCode.FK_CONSTRAINT_DOCUMENT);
     }
 
-    res.json(await dataSource.manager.delete(Offer, { id }));
+    const result = await dataSource.manager.delete(Offer, { id });
+    if (!result.affected) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+    res.json(result);
   },
 );
 

@@ -28,6 +28,11 @@ async function overdueEmailTask() {
     getOverdueOverdueNotices(dataSource),
   ]);
 
+  if (data.every((items) => items.length === 0)) {
+    log("Nothing to remind of, no e-mail sent");
+    return;
+  }
+
   await sendNotificationEmail({
     blockedOrders: data[0],
     overdueOffers: data[1],
@@ -42,4 +47,5 @@ overdueEmailTask()
   })
   .catch((err) => {
     log("Error in overdue email task", err);
+    process.exitCode = 1;
   });

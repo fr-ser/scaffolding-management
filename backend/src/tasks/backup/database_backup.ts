@@ -1,16 +1,40 @@
+import fs from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import Database from "better-sqlite3";
+
 import { DB_PATH, DROPBOX_PATH_PREFIX } from "@/config";
+import { getBusinessDate } from "@/helpers/dates";
 import { log } from "@/helpers/logging";
 import { deleteFile, getFilesInFolder, uploadFile } from "@/services/dropbox";
 
+/**
+ * Writes a consistent copy of the database to the given path.
+ * Copying the file itself could catch the app in the middle of a write.
+ */
+export async function createDatabaseSnapshot(targetPath: string) {
+  const database = new Database(DB_PATH, { readonly: true, fileMustExist: true });
+  try {
+    await database.backup(targetPath);
+  } finally {
+    database.close();
+  }
+}
+
 export async function backupDatabase() {
-  const today = new Date();
+  const today = getBusinessDate();
 
-  await uploadFile(
-    `${DROPBOX_PATH_PREFIX}/backup/database/${today.toISOString().split("T")[0]}.db`,
-    DB_PATH,
-  );
+  const temporaryFolder = await fs.mkdtemp(join(tmpdir(), "database-backup-"));
+  try {
+    const snapshotPath = join(temporaryFolder, "snapshot.db");
+    await createDatabaseSnapshot(snapshotPath);
+    await uploadFile(`${DROPBOX_PATH_PREFIX}/backup/database/${today}.db`, snapshotPath);
+  } finally {
+    await fs.rm(temporaryFolder, { recursive: true, force: true });
+  }
 
-  log(`Uploaded database for ${today.toISOString().split("T")[0]}`);
+  log(`Uploaded database for ${today}`);
 
   const existingBackups = await getFilesInFolder(`${DROPBOX_PATH_PREFIX}/backup/database/`);
 

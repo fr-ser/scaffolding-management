@@ -32,16 +32,12 @@ clientsRouter.get(
     if (!search) {
       baseQuery = dataSource.manager.createQueryBuilder(Client, "client");
     } else {
-      baseQuery = dataSource.manager
-        .createQueryBuilder(Client, "client")
-        .where(
-          "first_name || ' ' || last_name LIKE '%' || :nameSearch || '%' " +
-            "OR company_name LIKE '%' || :nameSearch || '%'",
-          {
-            nameSearch: search,
-            companySearch: search,
-          },
-        );
+      baseQuery = dataSource.manager.createQueryBuilder(Client, "client").where(
+        // a NULL part would make the whole concatenation NULL
+        "COALESCE(first_name, '') || ' ' || COALESCE(last_name, '') LIKE '%' || :search || '%' " +
+          "OR company_name LIKE '%' || :search || '%'",
+        { search },
+      );
     }
 
     const result = await Promise.all([
@@ -85,7 +81,9 @@ clientsRouter.delete(
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
     try {
-      res.json(await dataSource.manager.delete(Client, { id }));
+      const result = await dataSource.manager.delete(Client, { id });
+      if (!result.affected) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+      res.json(result);
     } catch (error) {
       if (!isSQLiteConstraintError(error)) throw error;
 

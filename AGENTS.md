@@ -137,12 +137,15 @@ Each document type mirrors the data of its source entity (Offer / Invoice / Over
 - **Admin** and **Partner** have full access
 - **Invoicing** can manage documents and update orders but not edit clients/articles
 - **Employee** is read-only
+- Only Admin, Partner and the read-only user have `LOGS_VIEW` for `/api/logs` and the debug page
 
 Users and passwords are configured via environment variables.
 
 `failedLoginLimiter` (`helpers/middleware.ts`) runs before the Basic Auth and blocks an IP address for 15 minutes after 10 rejected logins.
 Only requests with credentials that get a 401 count, so the browser's first request without credentials does not.
 With `USE_HTTPS`, plain HTTP requests are redirected to HTTPS, except the public health and ACME endpoints.
+`crossSiteRequestGuard` (`helpers/middleware.ts`) rejects requests other than GET, HEAD and OPTIONS that another website started (`Sec-Fetch-Site`, or else `Origin`), because browsers attach cached Basic Auth credentials to cross-site form submissions.
+The app is same-origin only, so there is no CORS middleware.
 
 An optional read-only user (`READONLY_USERNAME` / `READONLY_PASSWORD`) lets developers read production data and logs.
 The global `readOnlyGuard` allows it only GET and HEAD requests and the endpoints in `READ_ONLY_ALLOWED_ENDPOINTS` (`authorization.ts`).

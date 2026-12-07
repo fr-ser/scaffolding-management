@@ -136,7 +136,8 @@ function validateOfferOrInvoiceItems(
       return false;
     }
 
-    if (item.kind === ArticleKind.item && (!item.unit || !item.amount || !item.price)) {
+    // a price of 0 is valid (e.g. a free position), a quantity of 0 is not
+    if (item.kind === ArticleKind.item && (!item.unit || !item.amount || item.price == null)) {
       notifications.showNotification(
         `Position ${itemIndex + 1}: Ein Artikel muss Anzahl, Preis und Einheit haben`,
         "error",

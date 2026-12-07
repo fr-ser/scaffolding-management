@@ -11,8 +11,9 @@ vi.mock("@/backendClient", () => ({ sendDocumentAsEmail: vi.fn().mockResolvedVal
 vi.mock("@/composables/useConfirmations", () => ({
   default: () => ({ showConfirmation: vi.fn().mockResolvedValue(true) }),
 }));
+const { showNotification } = vi.hoisted(() => ({ showNotification: vi.fn() }));
 vi.mock("@/composables/useNotifications", () => ({
-  default: () => ({ showNotification: vi.fn() }),
+  default: () => ({ showNotification }),
 }));
 
 const document: InvoiceDocument = {
@@ -113,5 +114,18 @@ describe("DocumentEmail", () => {
       }),
       [],
     );
+  });
+
+  it("names an empty field instead of sending the e-mail", async () => {
+    vi.mocked(sendDocumentAsEmail).mockClear();
+    const wrapper = mountEmail(DocumentKind.invoice, "2026-12-01T12:00:00.000Z");
+    await wrapper.get("textarea").setValue("   ");
+    const sendButton = wrapper.findAll("button").find((button) => button.text() === "Senden");
+    if (!sendButton) throw new Error("Send button not found");
+    await sendButton.trigger("click");
+    await flushPromises();
+
+    expect(showNotification).toHaveBeenCalledWith("Bitte geben Sie eine Nachricht an.", "error");
+    expect(sendDocumentAsEmail).not.toHaveBeenCalled();
   });
 });

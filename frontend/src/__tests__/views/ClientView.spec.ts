@@ -121,6 +121,39 @@ describe("ClientView", () => {
     },
   );
 
+  it("removes a cleared birthday", async () => {
+    vi.mocked(getClient).mockResolvedValueOnce({ ...getClientMock(), birthday: "1990-05-01" });
+    vi.mocked(updateClient).mockClear();
+    const wrapper = shallowMount(ClientView, {
+      global: {
+        plugins: [createTestingPinia({ createSpy: vi.fn }), PrimeVue],
+        stubs: {
+          Card: { template: "<div><slot name='content' /></div>" },
+          Button: {
+            props: ["label"],
+            emits: ["click"],
+            template: "<button @click=\"$emit('click')\">{{ label }}</button>",
+          },
+          DatePicker: {
+            props: ["modelValue"],
+            emits: ["update:modelValue"],
+            template: "<button @click=\"$emit('update:modelValue', null)\" />",
+          },
+          "router-link": true,
+        },
+      },
+    });
+    await flushPromises();
+
+    await wrapper.get("button#birthday").trigger("click");
+    const saveButton = wrapper.findAll("button").find((button) => button.text() === "Speichern");
+    if (!saveButton) throw new Error("Save button not found");
+    await saveButton.trigger("click");
+    await flushPromises();
+
+    expect(updateClient).toHaveBeenCalledWith("1", expect.objectContaining({ birthday: null }));
+  });
+
   describe("get orders of client", () => {
     it("renders the button and opens the modal", async () => {
       // given

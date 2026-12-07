@@ -110,7 +110,7 @@ export async function backupDocuments(dataSource: DataSource) {
       const pdfBuffer = await renderSinglePDF(document);
       await fs.writeFile(temporaryPdfPath, pdfBuffer);
       await uploadFile(
-        `${DROPBOX_PATH_PREFIX}/backup/documents/${year}/${month}/${document.document.id}`,
+        `${DROPBOX_PATH_PREFIX}/backup/documents/${year}/${month}/${document.document.id}.pdf`,
         temporaryPdfPath,
         { overwrite: true },
       );

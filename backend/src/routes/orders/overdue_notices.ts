@@ -159,7 +159,9 @@ overdueNoticesRouter.delete(
       throw new ApiError(ErrorCode.FK_CONSTRAINT_DOCUMENT);
     }
 
-    res.json(await dataSource.manager.delete(OverdueNotice, { id }));
+    const result = await dataSource.manager.delete(OverdueNotice, { id });
+    if (!result.affected) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+    res.json(result);
   },
 );
 

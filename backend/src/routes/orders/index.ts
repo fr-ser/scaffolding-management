@@ -51,8 +51,9 @@ ordersRouter.get(
       .getRepository(Order)
       .createQueryBuilder("order")
       .orderBy("order.created_at", "DESC")
-      .limit(take)
-      .offset(skip);
+      // take/skip (unlike limit/offset) count orders, not the rows of the joined sub-orders
+      .take(take)
+      .skip(skip);
 
     if (detailed) {
       const permissions = getPermissionsForUser(
@@ -196,7 +197,7 @@ ordersRouter.delete(
       throw error;
     }
 
-    res.sendStatus(201);
+    res.sendStatus(200);
   },
 );
 

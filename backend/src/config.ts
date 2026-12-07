@@ -19,8 +19,8 @@ export const HTTPS_CA_PATH = process.env.HTTPS_CA_PATH;
 export const HTTPS_PORT = process.env.HTTPS_PORT;
 if (USE_HTTPS) {
   getRequired("HTTPS_KEY_PATH");
-  getRequired("HTTPS_KEY_PATH");
   getRequired("HTTPS_CERT_PATH");
+  getRequired("HTTPS_CA_PATH");
   getRequired("HTTPS_PORT");
 }
 // Dropbox

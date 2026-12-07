@@ -38,4 +38,17 @@ describe("unit validation", () => {
     offer.items[0].unit = "Stk";
     expect(validateAndCleanPayload(offer)?.items[0].unit).toBe("Stk");
   });
+
+  it("accepts a price of 0 but not a missing price or a quantity of 0", () => {
+    const { validateAndCleanPayload } = useOfferValidation();
+    const offerWith = (item: { amount?: number; price?: number }) => ({
+      order_id: "order-1",
+      offer_date: "2024-02-01",
+      offer_valid_until: "2024-03-01",
+      items: [{ ...article, unit: "Stk", ...item }],
+    });
+    expect(validateAndCleanPayload(offerWith({ amount: 1, price: 0 }))?.items[0].price).toBe(0);
+    expect(validateAndCleanPayload(offerWith({ amount: 1 }))).toBeNull();
+    expect(validateAndCleanPayload(offerWith({ amount: 0, price: 10 }))).toBeNull();
+  });
 });

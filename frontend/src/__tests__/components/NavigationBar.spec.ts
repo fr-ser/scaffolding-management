@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 
 import NavigationBar from "@/components/NavigationBar.vue";
+import { UserPermissions } from "@/global/types/backendTypes";
 
 /** Menubar switches to its mobile layout (a button that opens the items) if the query matches. */
 function stubMatchMedia(isMobile: boolean) {
@@ -16,7 +17,7 @@ function stubMatchMedia(isMobile: boolean) {
   }));
 }
 
-async function mountAt(path: string) {
+async function mountAt(path: string, permissions?: UserPermissions[]) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: "/:pathMatch(.*)*", component: { template: "<div />" } }],
@@ -24,7 +25,16 @@ async function mountAt(path: string) {
   await router.push(path);
   await router.isReady();
   const wrapper = mount(NavigationBar, {
-    global: { plugins: [router, PrimeVue, createTestingPinia({ createSpy: vi.fn })] },
+    global: {
+      plugins: [
+        router,
+        PrimeVue,
+        createTestingPinia({
+          createSpy: vi.fn,
+          ...(permissions && { initialState: { user: { permissions } } }),
+        }),
+      ],
+    },
   });
   await flushPromises();
   return { wrapper, router };
@@ -61,6 +71,14 @@ describe("NavigationBar", () => {
   it("hides the debug item by default", async () => {
     const { wrapper } = await mountAt("/clients");
     expect(itemLabels(wrapper)).toEqual(["Kunden", "Aufträge", "Berichte", "Dokumente", "Artikel"]);
+  });
+
+  it("never shows the debug item to users who cannot read the logs", async () => {
+    const permissions = Object.values(UserPermissions).filter(
+      (permission) => permission !== UserPermissions.LOGS_VIEW,
+    );
+    const { wrapper } = await mountAt("/debug", permissions);
+    expect(itemLabels(wrapper)).not.toContain("Debug");
   });
 
   it("toggles the debug item with a double click on the title without navigating", async () => {

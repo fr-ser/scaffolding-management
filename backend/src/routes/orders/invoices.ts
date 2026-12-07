@@ -91,7 +91,9 @@ invoicesRouter.delete(
       throw new ApiError(ErrorCode.FK_CONSTRAINT_DOCUMENT);
     }
 
-    res.json(await dataSource.manager.delete(Invoice, { id }));
+    const result = await dataSource.manager.delete(Invoice, { id });
+    if (!result.affected) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+    res.json(result);
   },
 );
 
@@ -110,6 +112,10 @@ invoicesRouter.patch(
     const invoiceWithoutItems = { ...payload, items: undefined, id: invoiceId };
 
     await dataSource.transaction(async (transactionalEntityManager) => {
+      // save() would insert a missing record instead of failing
+      if (!(await transactionalEntityManager.existsBy(Invoice, { id: invoiceWithoutItems.id }))) {
+        throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+      }
       await transactionalEntityManager.save(Invoice, invoiceWithoutItems);
 
       if (payload.items == null) return;

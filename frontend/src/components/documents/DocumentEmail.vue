@@ -106,7 +106,25 @@ Mobil: ${VITE_COMPANY_MOBILE_PHONE}
 Tel.: ${VITE_COMPANY_PHONE}
 `);
 
+/** The API rejects empty fields, so name the first one here instead of a generic error. */
+function getMissingFieldMessage(): string | undefined {
+  const fields = [
+    { value: emailRecipient.value, label: "einen Empfänger" },
+    { value: emailSubject.value, label: "einen Betreff" },
+    { value: emailMessage.value, label: "eine Nachricht" },
+    { value: emailAttachmentName.value, label: "einen Namen für den Anhang" },
+  ];
+  const missing = fields.find((field) => !field.value.trim());
+  return missing && `Bitte geben Sie ${missing.label} an.`;
+}
+
 async function sendClick() {
+  const missingFieldMessage = getMissingFieldMessage();
+  if (missingFieldMessage) {
+    notification.showNotification(missingFieldMessage, "error");
+    return;
+  }
+
   const confirmationResult = await confirm.showConfirmation("Möchten Sie die E-Mail senden?");
   if (!confirmationResult) return;
 

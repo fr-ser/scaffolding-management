@@ -2,6 +2,8 @@ import { readFile } from "node:fs/promises";
 
 import express from "express";
 
+import { checkPermissionMiddleware } from "@/authorization";
+import { UserPermissions } from "@/global/types/backendTypes";
 import { filterLog } from "@/helpers/logFilter";
 import { validateRequest } from "@/helpers/validateRequest";
 import { LogsQuery, logsQuery } from "@/schemas/logs";
@@ -22,7 +24,7 @@ export function getLogsRouter(logFilePath: string) {
 
   logsRouter.get(
     "",
-    [validateRequest({ query: logsQuery })],
+    [checkPermissionMiddleware(UserPermissions.LOGS_VIEW), validateRequest({ query: logsQuery })],
     async (req: express.Request<object, unknown, unknown, LogsQuery>, res: express.Response) => {
       const { download, ...filter } = req.query;
       const text = filterLog(await readLogFile(logFilePath), filter);
