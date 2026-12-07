@@ -21,6 +21,7 @@ import { clientsRouter } from "@/routes/clients";
 import { documentsRouter } from "@/routes/documents";
 import { getLogsRouter } from "@/routes/logs";
 import { ordersRouter } from "@/routes/orders";
+import { sqlRouter } from "@/routes/sql";
 import { usersRouter } from "@/routes/users";
 
 /** 10 rejected logins per IP address within 15 minutes, which leaves room for typos. */
@@ -99,6 +100,7 @@ export function getApp(options?: {
   app.use("/api/articles", articlesRouter);
   app.use("/api/documents", documentsRouter);
   app.use("/api/logs", getLogsRouter(options?.logFilePath ?? LOG_FILE_PATH));
+  app.use("/api/sql", sqlRouter);
   app.use(apiErrorHandler);
 
   // this "catch all" route is required for frontend routing

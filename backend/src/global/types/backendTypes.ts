@@ -11,6 +11,7 @@ export enum UserPermissions {
   ARTICLES_VIEW = "ARTICLES_VIEW",
   ATTACHMENTS_EDIT = "ATTACHMENTS_EDIT",
   CLIENTS_EDIT = "CLIENTS_EDIT",
+  DATABASE_QUERY = "DATABASE_QUERY",
   DOCUMENTS_EDIT = "DOCUMENTS_EDIT",
   DOCUMENTS_SEND_EMAIL = "DOCUMENTS_SEND_EMAIL",
   DOCUMENTS_VIEW = "DOCUMENTS_VIEW",
@@ -46,6 +47,7 @@ export enum ErrorCode {
   INVALID_ITEM = "INVALID_ITEM",
   BLANK_STRING = "BLANK_STRING",
   INVALID_PAYLOAD = "INVALID_PAYLOAD",
+  INVALID_SQL = "INVALID_SQL",
   INTERNAL = "INTERNAL",
   WRONG_ROLE = "WRONG_ROLE",
   FILE_UPLOAD_INVALID_COUNT = "FILE_UPLOAD_INVALID_COUNT",
@@ -82,6 +84,14 @@ export type AnyDocument =
 export interface DropboxFile {
   name: string;
   link: string;
+}
+
+/** The result of a read-only SQL query (`POST /api/sql`). */
+export interface SqlQueryResult {
+  columns: string[];
+  rows: unknown[][];
+  /** The query returned more rows than the limit, which were left out. */
+  truncated: boolean;
 }
 
 export interface UserData {
