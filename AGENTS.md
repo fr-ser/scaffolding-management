@@ -229,6 +229,7 @@ See `deployment/README.md`.
 The app runs under PM2 on a manually managed server and is deployed via the manually started `deploy` GitHub Actions workflow or the root `deploy-*` Makefile targets.
 Both paths use the same root Makefile targets, which run the targets in `deployment/Makefile` on the server, so change deployment steps there.
 The PNGs in `frontend/public/` are placeholders: production builds leave them out and the backend refuses to start without them.
+When updating Node.js, change every place listed in "Updating Node.js" in `deployment/README.md` and tell the user about the server steps there: the server must be updated before the next deployment.
 
 **IMPORTANT: Never run deployment commands.**
 Do not run the `deploy-*` or `uat-*` Makefile targets, the targets in `deployment/Makefile`, `scp` transfers, or SSH commands targeting the server.
