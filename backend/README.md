@@ -34,12 +34,14 @@ To run one of them:
 cd backend && npm run build && CONFIG_PATH=../.env.development npx ts-node --require tsconfig-paths/register scripts/one-off/YYYY-MM-DD-purpose.ts
 ```
 
-### Import from the Old Application
+## Archived Scripts
 
-The data of the old scaffolding application was imported with a one-off script that maps its JSON backup (clients, articles, orders, offers, invoices, overdue notices and their documents) onto the database.
-It shows how the business data of the old application corresponds to the current one.
-The script and the `sub_id` columns it relied on were removed once the old application was shut down.
-Its last working version is [`scripts/one-off/2025-03-14-json-to-sqlite.ts` at commit `1b736cf`](https://github.com/fr-ser/scaffolding-management/blob/1b736cf0996b4dd4932730b16d004df9be9e752c/backend/scripts/one-off/2025-03-14-json-to-sqlite.ts).
+Scripts in `scripts/archive/` are kept for reference only.
+They are excluded from the TypeScript build, so they may no longer match the current entities and do not run without changes.
+
+- `2025-03-14-json-to-sqlite.ts` imported the JSON backup of the old scaffolding application (clients, articles, orders, offers, invoices, overdue notices and their documents) into the database.
+  It shows how the business data of the old application corresponds to the current one.
+  It relied on the `sub_id` columns of invoices and overdue notices, which were removed once the old application was shut down.
 
 ## Migrations
 
