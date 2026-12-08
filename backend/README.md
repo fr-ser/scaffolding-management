@@ -34,6 +34,15 @@ To run one of them:
 cd backend && npm run build && CONFIG_PATH=../.env.development npx ts-node --require tsconfig-paths/register scripts/one-off/YYYY-MM-DD-purpose.ts
 ```
 
+## Archived Scripts
+
+Scripts in `scripts/archive/` are kept for reference only.
+They are excluded from the TypeScript build, so they may no longer match the current entities and do not run without changes.
+
+- `2025-03-14-json-to-sqlite.ts` imported the JSON backup of the old scaffolding application (clients, articles, orders, offers, invoices, overdue notices and their documents) into the database.
+  It shows how the business data of the old application corresponds to the current one.
+  It relied on the `sub_id` columns of invoices and overdue notices, which were removed once the old application was shut down.
+
 ## Migrations
 
 To create a migration (replace `update-post-table` with a descriptive name):

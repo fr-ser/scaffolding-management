@@ -23,9 +23,6 @@ export class Invoice {
   @JoinColumn({ name: "order_id" })
   declare order: Order;
 
-  @Column({ type: "text", nullable: true })
-  declare sub_id: string;
-
   @Column("simple-json")
   declare service_dates: string[];
 

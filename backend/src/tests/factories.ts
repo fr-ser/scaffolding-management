@@ -413,7 +413,6 @@ export async function getInvoice(
   const invoice = {
     ...{
       id: Date.now(),
-      sub_id: "sub_id",
       created_at: 1,
       updated_at: 1,
       order_id: orderId,
@@ -500,7 +499,6 @@ export async function getOverdueNotice(
   const overdueNotice = {
     ...{
       id: Date.now(),
-      sub_id: "sub_id",
       created_at: 1,
       updated_at: 1,
       order_id: orderId,

@@ -224,7 +224,6 @@ async function insertData(dataSource: DataSource) {
 
         return {
           order_id: `A${index + 1}`,
-          sub_id: String(index),
           service_dates: [`2021-01-0${index + 1}`, `2022-01-0${index + 1}`],
           invoice_date: `2023-01-0${index + 1}`,
           payment_target: `2024-01-0${index + 1}`,
@@ -341,7 +340,6 @@ async function insertData(dataSource: DataSource) {
       Object.values(OverdueNoticeLevel)[index % Object.values(OverdueNoticeLevel).length];
     const overdueNotice = await dataSource.manager.save(OverdueNotice, {
       order_id: `A${index + 1}`,
-      sub_id: String(index),
       payments_until: `2021-01-0${index + 1}`,
       notice_date: `2023-01-0${index + 1}`,
       payment_target: `2024-01-0${index + 1}`,
@@ -418,7 +416,6 @@ async function insertData(dataSource: DataSource) {
 
   const groupingExampleInvoice = await dataSource.manager.save(Invoice, {
     order_id: groupingExampleOrderId,
-    sub_id: "grouping-example",
     service_dates: ["2021-02-01", "2022-02-01"],
     invoice_date: "2023-02-01",
     payment_target: "2024-02-01",
@@ -475,7 +472,6 @@ async function insertData(dataSource: DataSource) {
   });
   const invoice = await dataSource.manager.save(Invoice, {
     order_id: order.id,
-    sub_id: "reverse-charge",
     service_dates: ["2024-01-15"],
     invoice_date: "2024-01-20",
     payment_target: "2024-02-03",
@@ -521,7 +517,6 @@ async function insertData(dataSource: DataSource) {
 
   const overdueNotice = await dataSource.manager.save(OverdueNotice, {
     order_id: order.id,
-    sub_id: "reverse-charge",
     description: "Reminder for the reverse-charge invoice",
     notice_date: "2024-02-10",
     payments_until: "2024-02-09",
@@ -607,7 +602,6 @@ async function insertLegacyUnitData(dataSource: DataSource) {
 
   const invoice = await dataSource.manager.save(Invoice, {
     order_id: order.id,
-    sub_id: "legacy-units",
     service_dates: ["2024-03-10"],
     invoice_date: "2024-03-15",
     payment_target: "2024-03-29",
