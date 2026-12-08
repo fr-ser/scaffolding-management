@@ -114,7 +114,8 @@ uat-deploy: uat-build-no-test ## Build and upload to UAT machine
 	$(SSH_CMD) $(SSH_HOST) 'cd ~/apps/deployment && make update-uat'
 
 uat-build-no-test:
-	$(MAKE) build-all BUILD_ARGS="--mode development"
+	@# VITE_UAT shows the UAT banner in the frontend
+	VITE_UAT=true $(MAKE) build-all BUILD_ARGS="--mode development"
 	@test -f .env.development || (echo "Development env for the UAT not found!" && exit 1)
 
 uat-start: ## Start UAT on the server

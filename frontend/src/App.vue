@@ -10,6 +10,8 @@ import { useUserStore } from "@/store";
 
 const userStore = useUserStore();
 const toast = ref();
+// set only by the UAT build (`make uat-deploy`), so testers never mistake it for production
+const IS_UAT = import.meta.env.VITE_UAT === "true";
 
 onMounted(() => {
   userStore.loadPermissions();
@@ -21,6 +23,9 @@ onMounted(() => {
   <div class="h-screen flex flex-col overflow-hidden w-full">
     <Toast class="w-3/4 sm:w-max" group="global" ref="toast" />
     <ConfirmDialog class="w-max"></ConfirmDialog>
+    <div v-if="IS_UAT" class="bg-amber-100 text-amber-900 text-xs text-center py-0.5">
+      Testumgebung (UAT) – Änderungen haben keine Auswirkung auf die echten Daten
+    </div>
     <NavigationBar />
     <div class="px-3 py-3 bg-neutral-100 grow overflow-auto">
       <RouterView />
