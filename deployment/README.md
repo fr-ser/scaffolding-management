@@ -235,15 +235,23 @@ The job to truncate large log files:
 0 5 * * * echo "$(tail -n 10000 ~/apps/scaffolding/cron.log)" > ~/apps/scaffolding/cron.log
 ```
 
-The job to renew certificates:
+The certificates are renewed by the job that the [pip installation of certbot](https://certbot.eff.org/instructions?ws=other&os=pip) adds to `/etc/crontab`.
+It runs `certbot renew` twice a day, which renews a certificate only when it is close to expiry.
+It needs no flags, because certbot reuses the method and folder of the first issue from `/etc/letsencrypt/renewal/*.conf` (`authenticator = webroot`, `webroot_path = /root/apps/scaffolding/dist/static`):
 
 ```txt
-0 2 * * 1 certbot renew --webroot -w ~/apps/scaffolding/dist/static/
+0 0,12 * * * root /opt/certbot/bin/python -c 'import random; import time; time.sleep(random.random() * 3600)' && sudo certbot renew -q
+```
+
+A pip installation does not update itself, so upgrade certbot every few months:
+
+```bash
+/opt/certbot/bin/pip install --upgrade certbot
 ```
 
 The application serves HTTPS directly via PM2 and loads the certificate files into memory at startup.
 Renewing the certificate on disk does not make the running process pick up the new one, so the app must be restarted after every renewal.
-Certbot supports this via a deploy hook, which only runs when a certificate is actually renewed (not on every no-op weekly check).
+Certbot supports this via a deploy hook, which only runs when a certificate is actually renewed (not on every no-op check).
 
 To set this up on the remote:
 
@@ -262,7 +270,9 @@ To check the setup:
 ls -l /etc/letsencrypt/renewal-hooks/deploy/
 # the certificates, their expiry dates, and whether a renewal would succeed (renews nothing)
 certbot certificates
-certbot renew --dry-run --webroot -w ~/apps/scaffolding/dist/static/
+certbot renew --dry-run
+# the renewal method and folder that `certbot renew` uses
+grep -E 'authenticator|webroot' /etc/letsencrypt/renewal/*.conf
 # the hook finds pm2 with cron's environment (prints the pm2 path, restarts nothing)
 env -i HOME=/root PATH=/usr/bin:/bin bash -c 'export NVM_DIR=/root/.nvm; . "$NVM_DIR/nvm.sh"; command -v pm2'
 # past hook runs and their errors
@@ -317,3 +327,5 @@ scp -P ${SSH_PORT} .env.development ${SSH_USER}@${SSH_ADDRESS}:~/apps/uat-scaffo
 ```
 
 Then edit that `.env` on the server: set `STATIC_FILE_ROOT=./dist/static` and adjust the port and database name if needed.
+
+The UAT build shows a small banner above the navigation bar, so it is not mistaken for production.
