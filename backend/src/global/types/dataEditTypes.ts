@@ -27,7 +27,7 @@ export type OfferItemCreate = Omit<OfferItem, "offer_id" | "offer" | "id">;
 
 export type OfferCreate = Omit<
   Offer,
-  "id" | "order" | "documents" | "created_at" | "updated_at" | "items" | "sub_id"
+  "id" | "order" | "documents" | "created_at" | "updated_at" | "items"
 > & {
   items: OfferItemCreate[];
 };
@@ -36,7 +36,7 @@ export type InvoiceItemCreate = Omit<InvoiceItem, "invoice_id" | "invoice" | "id
 
 export type InvoiceCreate = Omit<
   Invoice,
-  "id" | "order" | "documents" | "created_at" | "updated_at" | "items" | "sub_id"
+  "id" | "order" | "documents" | "created_at" | "updated_at" | "items"
 > & {
   items: InvoiceItemCreate[];
 };
@@ -63,7 +63,7 @@ export type CreditNoteItemCreate = Omit<CreditNoteItem, "credit_note_id" | "cred
 
 export type CreditNoteCreate = Omit<
   CreditNote,
-  "id" | "order" | "created_at" | "updated_at" | "items" | "sub_id"
+  "id" | "order" | "created_at" | "updated_at" | "items"
 > & {
   items: CreditNoteItemCreate[];
 };

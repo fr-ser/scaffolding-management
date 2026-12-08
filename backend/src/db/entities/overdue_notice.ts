@@ -43,9 +43,6 @@ export class OverdueNotice {
   declare invoice_documents: InvoiceDocument[];
 
   @Column({ type: "text", nullable: true })
-  declare sub_id: string;
-
-  @Column({ type: "text", nullable: true })
   declare description: string;
 
   @Column({ type: "text" })
