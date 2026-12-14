@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { defineComponent } from "vue";
 import { useRoute } from "vue-router";
 
-import { getClientMock, getOrderMock } from "@/__tests__/helpers/mocks";
+import { buttonStub, clickButton, getClientMock, getOrderMock } from "@/__tests__/helpers/mocks";
 import { createClient, getClient, getOrders, isAppErrorCode, updateClient } from "@/backendClient";
 import { ErrorCode } from "@/global/types/backendTypes";
 import ClientView from "@/views/ClientView.vue";
@@ -23,6 +23,21 @@ const SelectStub = defineComponent({
   template: "<div />",
 });
 
+async function mountView(stubs: Record<string, unknown> = {}) {
+  const wrapper = shallowMount(ClientView, {
+    global: {
+      plugins: [createTestingPinia({ createSpy: vi.fn }), PrimeVue],
+      stubs: {
+        Card: { template: "<div><slot name='content' /></div>" },
+        "router-link": true,
+        ...stubs,
+      },
+    },
+  });
+  await flushPromises();
+  return wrapper;
+}
+
 describe("ClientView", () => {
   vi.mocked(useRoute).mockReturnValue({ params: { id: "1" } } as unknown as ReturnType<
     typeof useRoute
@@ -31,17 +46,7 @@ describe("ClientView", () => {
   vi.mocked(getOrders).mockResolvedValue({ data: [getOrderMock()], totalCount: 1 });
 
   it("associates the reverse-charge label with the checkbox input", async () => {
-    const wrapper = shallowMount(ClientView, {
-      global: {
-        plugins: [createTestingPinia({ createSpy: vi.fn }), PrimeVue],
-        stubs: {
-          Card: { template: "<div><slot name='content' /></div>" },
-          Checkbox,
-          "router-link": true,
-        },
-      },
-    });
-    await flushPromises();
+    const wrapper = await mountView({ Checkbox });
     const label = wrapper.get('label[for="reverse-vat"]');
     const input = wrapper.get('input[type="checkbox"]');
     expect((label.element as HTMLLabelElement).control).toBe(input.element);
@@ -50,18 +55,7 @@ describe("ClientView", () => {
   });
 
   it("offers Germany and Austria as country choices with Germany selected by default", async () => {
-    const wrapper = shallowMount(ClientView, {
-      global: {
-        plugins: [createTestingPinia({ createSpy: vi.fn }), PrimeVue],
-        stubs: {
-          Card: { template: "<div><slot name='content' /></div>" },
-          Checkbox,
-          Select: SelectStub,
-          "router-link": true,
-        },
-      },
-    });
-    await flushPromises();
+    const wrapper = await mountView({ Checkbox, Select: SelectStub });
 
     const countrySelect = wrapper
       .findAllComponents(SelectStub)
@@ -79,7 +73,6 @@ describe("ClientView", () => {
   it.each([false, true])(
     "shows the backend VAT ID error when saving (editing: %s)",
     async (editing) => {
-      showNotification.mockClear();
       vi.mocked(useRoute).mockReturnValueOnce({ params: editing ? { id: "1" } : {} } as ReturnType<
         typeof useRoute
       >);
@@ -89,31 +82,16 @@ describe("ClientView", () => {
       );
       if (editing) vi.mocked(updateClient).mockRejectedValueOnce(error);
       else vi.mocked(createClient).mockRejectedValueOnce(error);
-      const wrapper = shallowMount(ClientView, {
-        global: {
-          plugins: [createTestingPinia({ createSpy: vi.fn }), PrimeVue],
-          stubs: {
-            Card: { template: "<div><slot name='content' /></div>" },
-            Button: {
-              props: ["label"],
-              emits: ["click"],
-              template: "<button @click=\"$emit('click')\">{{ label }}</button>",
-            },
-            InputText: {
-              props: ["modelValue"],
-              template:
-                "<input :value='modelValue' @input=\"$emit('update:modelValue', $event.target.value)\" />",
-            },
-            "router-link": true,
-          },
+      const wrapper = await mountView({
+        Button: buttonStub,
+        InputText: {
+          props: ["modelValue"],
+          template:
+            "<input :value='modelValue' @input=\"$emit('update:modelValue', $event.target.value)\" />",
         },
       });
-      await flushPromises();
       if (!editing) await wrapper.get("#first-name").setValue("Test");
-      const saveButton = wrapper.findAll("button").find((button) => button.text() === "Speichern");
-      if (!saveButton) throw new Error("Save button not found");
-      await saveButton.trigger("click");
-      await flushPromises();
+      await clickButton(wrapper, "Speichern");
       expect(showNotification).toHaveBeenCalledWith(
         "Für Reverse Charge ist eine Umsatzsteuer-ID erforderlich.",
         "error",
@@ -123,33 +101,17 @@ describe("ClientView", () => {
 
   it("removes a cleared birthday", async () => {
     vi.mocked(getClient).mockResolvedValueOnce({ ...getClientMock(), birthday: "1990-05-01" });
-    vi.mocked(updateClient).mockClear();
-    const wrapper = shallowMount(ClientView, {
-      global: {
-        plugins: [createTestingPinia({ createSpy: vi.fn }), PrimeVue],
-        stubs: {
-          Card: { template: "<div><slot name='content' /></div>" },
-          Button: {
-            props: ["label"],
-            emits: ["click"],
-            template: "<button @click=\"$emit('click')\">{{ label }}</button>",
-          },
-          DatePicker: {
-            props: ["modelValue"],
-            emits: ["update:modelValue"],
-            template: "<button @click=\"$emit('update:modelValue', null)\" />",
-          },
-          "router-link": true,
-        },
+    const wrapper = await mountView({
+      Button: buttonStub,
+      DatePicker: {
+        props: ["modelValue"],
+        emits: ["update:modelValue"],
+        template: "<button @click=\"$emit('update:modelValue', null)\" />",
       },
     });
-    await flushPromises();
 
     await wrapper.get("button#birthday").trigger("click");
-    const saveButton = wrapper.findAll("button").find((button) => button.text() === "Speichern");
-    if (!saveButton) throw new Error("Save button not found");
-    await saveButton.trigger("click");
-    await flushPromises();
+    await clickButton(wrapper, "Speichern");
 
     expect(updateClient).toHaveBeenCalledWith("1", expect.objectContaining({ birthday: null }));
   });
