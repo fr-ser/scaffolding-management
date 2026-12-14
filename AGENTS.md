@@ -44,6 +44,12 @@ Backend Make targets: `db-seed`, `db-seed-overwrite`, `generate-pdf-snapshots`, 
 In production PM2 writes the log file instead.
 Likewise the backend `task-*` targets append to `backend/cron.log` (`DEV_CRON_LOG_FILE` in `backend/Makefile`), like the crontab in production: the backend reads `cron.log` from the folder of `LOG_FILE_PATH`.
 
+## Tests
+
+- Use the shared helpers: `backend/src/tests/` (`api-utils.ts`, `db.ts`, `factories.ts`), `frontend/src/__tests__/helpers/mocks.ts` and `tests/e2e/helpers.ts`.
+- Backend tests load the migrations from the source code, so they need no build first.
+- The PDF snapshot tests render the defaults of the document factories, so changing them requires new snapshots (`make generate-pdf-snapshots`).
+
 ## Architecture
 
 ### Request Flow

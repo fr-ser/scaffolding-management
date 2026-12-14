@@ -1,61 +1,25 @@
-import { mkdtempSync } from "node:fs";
-import { rm } from "node:fs/promises";
-import { Server } from "node:http";
-import os from "node:os";
-import path from "node:path";
+import { describe, expect, test } from "vitest";
 
-import { DataSource } from "typeorm";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
-
-import { closeDatabase, initializeAppDataSource } from "@/db";
 import { Offer } from "@/db/entities/offer";
 import { Order } from "@/db/entities/order";
 import { OfferItem } from "@/db/entities/order_items";
 import { ArticleKind, DocumentKind, OrderStatus } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
-import { getApp } from "@/main";
-import { getRequest } from "@/tests/api-utils";
+import { TestResponse, apiError, getRequest, useTestApp } from "@/tests/api-utils";
 import { getOffer, getOrder } from "@/tests/factories";
 
 const item = { kind: ArticleKind.item, title: "Work", description: "Service", unit: "Stk" };
 
 describe("request validation of orders and documents", () => {
-  let server: Server;
-  let appDataSource: DataSource;
-  const temporaryDirectory = mkdtempSync(path.join(os.tmpdir(), "test-"));
+  const app = useTestApp();
+  const send = app.send;
 
-  beforeAll(async () => {
-    appDataSource = await initializeAppDataSource(path.join(temporaryDirectory, "test.db"));
-    await appDataSource.runMigrations({ transaction: "all" });
-    server = await new Promise((resolve) => {
-      const server = getApp().listen(0, () => resolve(server));
-    });
-  });
-
-  afterAll(async () => {
-    server.close();
-    await closeDatabase();
-    await rm(temporaryDirectory, { recursive: true });
-  });
-
-  async function send(
-    url: string,
-    options: Parameters<typeof getRequest>[2] = {},
-  ): Promise<{ status: number; body: { error?: { code: string; detail?: string } } & object }> {
-    const response = await fetch(getRequest(server, url, options));
-    return { status: response.status, body: await response.json() };
-  }
-
-  function expectRejected(
-    response: Awaited<ReturnType<typeof send>>,
-    code = ErrorCode.INVALID_PAYLOAD,
-  ) {
-    expect(response.status).toBe(400);
-    expect(response.body.error?.code).toBe(code);
+  function expectRejected(response: TestResponse, code = ErrorCode.INVALID_PAYLOAD) {
+    expect(response).toMatchObject(apiError(code));
   }
 
   test("rejects order payloads that do not match the schema", async () => {
-    const order = await getOrder({}, appDataSource);
+    const order = await getOrder({}, app.dataSource);
     const valid = {
       client_id: order.client_id,
       status: OrderStatus.offer,
@@ -75,8 +39,8 @@ describe("request validation of orders and documents", () => {
   });
 
   test("ignores server-managed order fields", async () => {
-    const order = await getOrder({}, appDataSource);
-    const stored = await appDataSource.manager.findOneByOrFail(Order, { id: order.id });
+    const order = await getOrder({}, app.dataSource);
+    const stored = await app.dataSource.manager.findOneByOrFail(Order, { id: order.id });
     const response = await send(`api/orders/${order.id}`, {
       method: "PATCH",
       body: { id: "A-other", created_at: 5, updated_at: 5, title: "Changed" },
@@ -90,13 +54,13 @@ describe("request validation of orders and documents", () => {
   });
 
   test("parses boolean query parameters", async () => {
-    await getOrder({}, appDataSource);
+    await getOrder({}, app.dataSource);
     const notDetailed = await send("api/orders", { params: { detailed: "false" } });
     expect(notDetailed.status).toBe(200);
-    expect((notDetailed.body as { data: object[] }).data[0]).not.toHaveProperty("client");
+    expect(notDetailed.body.data[0]).not.toHaveProperty("client");
 
     const detailed = await send("api/orders", { params: { detailed: "true" } });
-    expect((detailed.body as { data: object[] }).data[0]).toHaveProperty("client");
+    expect(detailed.body.data[0]).toHaveProperty("client");
 
     expectRejected(await send("api/orders", { params: { detailed: "yes" } }));
     expectRejected(await send("api/orders/A1/documents", { params: { withItems: "1" } }));
@@ -114,7 +78,7 @@ describe("request validation of orders and documents", () => {
   });
 
   test("rejects invalid sub-order items and accepts stored items sent back", async () => {
-    const offer = await getOffer({}, appDataSource);
+    const offer = await getOffer({}, app.dataSource);
     const base = {
       order_id: offer.order_id,
       status: offer.status,
@@ -139,18 +103,18 @@ describe("request validation of orders and documents", () => {
       body: { items: [storedItem] },
     });
     expect(response.status).toBe(200);
-    const items = await appDataSource.manager.findBy(OfferItem, { offer_id: offer.id });
+    const items = await app.dataSource.manager.findBy(OfferItem, { offer_id: offer.id });
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ ...item, price: 5, amount: 2 });
     expect(items[0].id).not.toBe(99);
   });
 
   test("rejects unknown sub-order fields without changing the sub-order", async () => {
-    const offer = await getOffer({}, appDataSource);
+    const offer = await getOffer({}, app.dataSource);
     for (const body of [{ order: {} }, { documents: [] }, { status: "Unknown" }]) {
       expectRejected(await send(`api/orders/offers/${offer.id}`, { method: "PATCH", body }));
     }
-    expect(await appDataSource.manager.findOneByOrFail(Offer, { id: offer.id })).toMatchObject({
+    expect(await app.dataSource.manager.findOneByOrFail(Offer, { id: offer.id })).toMatchObject({
       status: offer.status,
     });
   });
@@ -172,14 +136,10 @@ describe("request validation of orders and documents", () => {
 
   test("validates the payload of the send-email form", async () => {
     for (const payload of ["not json", JSON.stringify({ kind: DocumentKind.invoice })]) {
-      const formData = new FormData();
-      formData.append("payload", payload);
-      const request = getRequest(server, "api/documents/send-email", { method: "POST" });
-      const response = await fetch(request.url, {
-        method: "POST",
-        headers: { Authorization: request.headers.get("Authorization") ?? "" },
-        body: formData,
-      });
+      const form = new FormData();
+      form.append("payload", payload);
+      const request = getRequest(app.server, "api/documents/send-email", { method: "POST" });
+      const response = await fetch(new Request(request, { body: form }));
       expect(response.status).toBe(400);
       expect((await response.json()).error.code).toBe(ErrorCode.INVALID_PAYLOAD);
     }

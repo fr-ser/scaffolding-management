@@ -1,7 +1,8 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { mount } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { clickButton } from "@/__tests__/helpers/mocks";
 import { sendDocumentAsEmail } from "@/backendClient";
 import DocumentEmail from "@/components/documents/DocumentEmail.vue";
 import { DocumentKind } from "@/global/types/appTypes";
@@ -101,10 +102,7 @@ describe("DocumentEmail", () => {
   it("sends the edited message rather than forcing the notice", async () => {
     const wrapper = mountEmail(DocumentKind.invoice, "2026-12-01T12:00:00.000Z");
     await wrapper.get("textarea").setValue("Edited message");
-    const sendButton = wrapper.findAll("button").find((button) => button.text() === "Senden");
-    if (!sendButton) throw new Error("Send button not found");
-    await sendButton.trigger("click");
-    await flushPromises();
+    await clickButton(wrapper, "Senden");
 
     expect(sendDocumentAsEmail).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -117,13 +115,9 @@ describe("DocumentEmail", () => {
   });
 
   it("names an empty field instead of sending the e-mail", async () => {
-    vi.mocked(sendDocumentAsEmail).mockClear();
     const wrapper = mountEmail(DocumentKind.invoice, "2026-12-01T12:00:00.000Z");
     await wrapper.get("textarea").setValue("   ");
-    const sendButton = wrapper.findAll("button").find((button) => button.text() === "Senden");
-    if (!sendButton) throw new Error("Send button not found");
-    await sendButton.trigger("click");
-    await flushPromises();
+    await clickButton(wrapper, "Senden");
 
     expect(showNotification).toHaveBeenCalledWith("Bitte geben Sie eine Nachricht an.", "error");
     expect(sendDocumentAsEmail).not.toHaveBeenCalled();

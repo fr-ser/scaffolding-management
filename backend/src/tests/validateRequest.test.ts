@@ -8,6 +8,7 @@ import { ErrorCode } from "@/global/types/backendTypes";
 import { apiErrorHandler } from "@/helpers/middleware";
 import { validateRequest } from "@/helpers/validateRequest";
 import { isoDate, listQuery, optionalText, text } from "@/schemas/common";
+import { getBaseUrl, listen } from "@/tests/api-utils";
 
 let server: Server;
 let baseUrl: string;
@@ -43,12 +44,8 @@ beforeAll(async () => {
     },
   );
   app.use(apiErrorHandler);
-  server = await new Promise((resolve) => {
-    const instance = app.listen(0, () => resolve(instance));
-  });
-  const address = server.address();
-  if (!address || typeof address === "string") throw new Error("Missing test server address");
-  baseUrl = `http://127.0.0.1:${address.port}`;
+  server = await listen(app);
+  baseUrl = getBaseUrl(server);
 });
 
 afterAll(() => {

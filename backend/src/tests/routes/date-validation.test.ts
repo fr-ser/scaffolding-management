@@ -1,14 +1,5 @@
-import { mkdtempSync } from "node:fs";
-import { rm } from "node:fs/promises";
-import { Server } from "node:http";
-import os from "node:os";
-import path from "node:path";
+import { beforeAll, describe, expect, test } from "vitest";
 
-import { Express } from "express";
-import { DataSource } from "typeorm";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
-
-import { closeDatabase, initializeAppDataSource } from "@/db";
 import { Client } from "@/db/entities/client";
 import {
   OfferStatus,
@@ -17,32 +8,18 @@ import {
   PaymentStatus,
 } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
-import { getApp } from "@/main";
-import { getRequest } from "@/tests/api-utils";
+import { apiError, useTestApp } from "@/tests/api-utils";
 import { getClient, getInvoiceDocument, getOrder } from "@/tests/factories";
 
+const invalidDate = apiError(ErrorCode.INVALID_DATE);
+
 describe("date validation on create and update", () => {
-  let app: Express;
-  let server: Server;
-  let dataSource: DataSource;
+  const app = useTestApp();
   let orderId: string;
-  const temporaryDirectory = mkdtempSync(path.join(os.tmpdir(), "test-"));
 
   beforeAll(async () => {
-    dataSource = await initializeAppDataSource(path.join(temporaryDirectory, "test.db"));
-    await dataSource.runMigrations({ transaction: "all" });
-    orderId = (await getOrder({}, dataSource)).id;
-    await getInvoiceDocument({ id: "invoice-1", order_id: orderId }, dataSource);
-    app = getApp();
-    server = await new Promise((resolve) => {
-      const server = app.listen(0, () => resolve(server));
-    });
-  });
-
-  afterAll(async () => {
-    server.close();
-    await closeDatabase();
-    await rm(temporaryDirectory, { recursive: true });
+    orderId = (await getOrder({}, app.dataSource)).id;
+    await getInvoiceDocument({ id: "invoice-1", order_id: orderId }, app.dataSource);
   });
 
   const cases = [
@@ -89,90 +66,64 @@ describe("date validation on create and update", () => {
     async (entry) => {
       const url = `api/orders/${entry.route}`;
       const payload: Record<string, unknown> = { ...entry.payload, order_id: orderId };
-      const created = await fetch(getRequest(server, url, { method: "POST", body: payload }));
+      const countRows = async () =>
+        (await app.dataSource.query(`SELECT COUNT(*) AS count FROM ${entry.table}`))[0].count;
+      const created = await app.send(url, { method: "POST", body: payload });
       expect(created.status).toBe(200);
-      const saved = await created.json();
+      const saved = created.body;
 
       for (const field of entry.dates) {
-        const count = (await dataSource.query(`SELECT COUNT(*) AS count FROM ${entry.table}`))[0]
-          .count;
+        const count = await countRows();
         for (const value of [
           "2024-02-30",
           "2024-02-28T12:30:00.000Z",
           "2024-02-28T00:00:00Z",
           null,
         ]) {
-          const create = await fetch(
-            getRequest(server, url, { method: "POST", body: { ...payload, [field]: value } }),
-          );
-          expect(create.status).toBe(400);
-          expect((await create.json()).error.code).toBe(ErrorCode.INVALID_DATE);
-
-          const update = await fetch(
-            getRequest(server, `${url}/${saved.id}`, {
-              method: "PATCH",
-              body: { [field]: value },
-            }),
-          );
-          expect(update.status).toBe(400);
-          expect((await update.json()).error.code).toBe(ErrorCode.INVALID_DATE);
+          const body = { ...payload, [field]: value };
+          expect(await app.send(url, { method: "POST", body })).toMatchObject(invalidDate);
+          expect(
+            await app.send(`${url}/${saved.id}`, { method: "PATCH", body: { [field]: value } }),
+          ).toMatchObject(invalidDate);
         }
         const { [field]: omitted, ...withoutField } = payload;
         expect(omitted).toBeDefined();
-        const missing = await fetch(
-          getRequest(server, url, { method: "POST", body: withoutField }),
+        expect(await app.send(url, { method: "POST", body: withoutField })).toMatchObject(
+          invalidDate,
         );
-        expect(missing.status).toBe(400);
-        expect((await missing.json()).error.code).toBe(ErrorCode.INVALID_DATE);
-        expect(
-          (await dataSource.query(`SELECT COUNT(*) AS count FROM ${entry.table}`))[0].count,
-        ).toBe(count);
-        const current = await fetch(getRequest(server, `${url}/${saved.id}`));
-        expect((await current.json())[field]).toBe(saved[field]);
+        expect(await countRows()).toBe(count);
+        expect((await app.send(`${url}/${saved.id}`)).body[field]).toBe(saved[field]);
       }
 
-      const update = await fetch(
-        getRequest(server, `${url}/${saved.id}`, {
-          method: "PATCH",
-          body: { [entry.dates[0]]: "2024-02-28" },
-        }),
-      );
+      const update = await app.send(`${url}/${saved.id}`, {
+        method: "PATCH",
+        body: { [entry.dates[0]]: "2024-02-28" },
+      });
       expect(update.status).toBe(200);
     },
   );
 
   test("validates optional client birthdays and allows clearing them", async () => {
-    const client = getClient();
-    await dataSource.manager.save(Client, client);
-    for (const value of ["2023-02-29", "2024-02-29T12:30:00.000Z", 123]) {
-      const create = await fetch(
-        getRequest(server, "api/clients", { method: "POST", body: { birthday: value } }),
+    const client = await app.dataSource.manager.save(Client, getClient());
+    const updateClient = (body: Record<string, unknown>) =>
+      app.send(`api/clients/${client.id}`, { method: "PATCH", body });
+
+    for (const birthday of ["2023-02-29", "2024-02-29T12:30:00.000Z", 123]) {
+      expect(await app.send("api/clients", { method: "POST", body: { birthday } })).toMatchObject(
+        invalidDate,
       );
-      expect(create.status).toBe(400);
-      expect((await create.json()).error.code).toBe(ErrorCode.INVALID_DATE);
-      const update = await fetch(
-        getRequest(server, `api/clients/${client.id}`, {
-          method: "PATCH",
-          body: { birthday: value, first_name: "Changed" },
-        }),
-      );
-      expect(update.status).toBe(400);
-      expect((await update.json()).error.code).toBe(ErrorCode.INVALID_DATE);
+      expect(await updateClient({ birthday, first_name: "Changed" })).toMatchObject(invalidDate);
     }
-    expect(await dataSource.manager.findOneByOrFail(Client, { id: client.id })).toMatchObject({
+    expect(await app.dataSource.manager.findOneByOrFail(Client, { id: client.id })).toMatchObject({
       birthday: client.birthday,
       first_name: client.first_name,
     });
+
     for (const birthday of ["2024-02-29", null]) {
-      const update = await fetch(
-        getRequest(server, `api/clients/${client.id}`, { method: "PATCH", body: { birthday } }),
-      );
-      expect(update.status).toBe(200);
-      expect((await update.json()).birthday).toBe(birthday);
+      expect(await updateClient({ birthday })).toMatchObject({ status: 200, body: { birthday } });
     }
     for (const body of [{}, { birthday: null }, { birthday: "2024-02-29" }]) {
-      const create = await fetch(getRequest(server, "api/clients", { method: "POST", body }));
-      expect(create.status).toBe(200);
+      expect((await app.send("api/clients", { method: "POST", body })).status).toBe(200);
     }
   });
 });

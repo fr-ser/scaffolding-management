@@ -1,7 +1,7 @@
-import { flushPromises, shallowMount } from "@vue/test-utils";
+import { shallowMount } from "@vue/test-utils";
 import { expect, test, vi } from "vitest";
 
-import { getOrderMock } from "@/__tests__/helpers/mocks";
+import { buttonStub, clickButton, getOrderMock } from "@/__tests__/helpers/mocks";
 import {
   createCreditNote,
   getDocumentsByOrder,
@@ -30,7 +30,6 @@ vi.mock("@/composables/useOrderLogic", () => ({
 test.each([false, true])(
   "shows an error when the referenced invoices do not exist (editing: %s)",
   async (editing) => {
-    showNotification.mockClear();
     vi.mocked(getDocumentsByOrder).mockResolvedValue([]);
     const order = getOrderMock();
     const creditNote: CreditNote = {
@@ -49,24 +48,14 @@ test.each([false, true])(
     vi.mocked(isAppErrorCode).mockImplementation(
       (value, code) => value === error && code === ErrorCode.CREDIT_NOTE_INVOICE_NOT_FOUND,
     );
-    if (editing) vi.mocked(updateCreditNote).mockRejectedValueOnce(error);
-    else vi.mocked(createCreditNote).mockRejectedValueOnce(error);
+    vi.mocked(editing ? updateCreditNote : createCreditNote).mockRejectedValueOnce(error);
     const wrapper = shallowMount(CreditNoteEdit, {
       props: { order, existingCreditNote: editing ? creditNote : undefined },
-      global: {
-        stubs: {
-          Button: {
-            props: ["label"],
-            emits: ["click"],
-            template: "<button @click=\"$emit('click')\">{{ label }}</button>",
-          },
-        },
-      },
+      global: { stubs: { Button: buttonStub } },
     });
-    const button = wrapper.findAll("button").find((item) => item.text() === "Gutschrift speichern");
-    if (!button) throw new Error("Save button not found");
-    await button.trigger("click");
-    await flushPromises();
+
+    await clickButton(wrapper, "Gutschrift speichern");
+
     expect(showNotification).toHaveBeenCalledWith(
       "Mindestens eine der zugehörigen Rechnungen dieser Gutschrift existiert nicht mehr. Bitte passen Sie die zugehörigen Rechnungen an.",
       "error",

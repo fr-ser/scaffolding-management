@@ -7,6 +7,7 @@ import { ErrorCode } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import * as logging from "@/helpers/logging";
 import { apiErrorHandler } from "@/helpers/middleware";
+import { getBaseUrl, listen } from "@/tests/api-utils";
 
 let server: Server;
 let baseUrl: string;
@@ -23,12 +24,8 @@ beforeAll(async () => {
     next(new Error("Internal detail"));
   });
   app.use(apiErrorHandler);
-  server = await new Promise((resolve) => {
-    const instance = app.listen(0, () => resolve(instance));
-  });
-  const address = server.address();
-  if (!address || typeof address === "string") throw new Error("Missing test server address");
-  baseUrl = `http://127.0.0.1:${address.port}`;
+  server = await listen(app);
+  baseUrl = getBaseUrl(server);
 });
 
 afterAll(() => {

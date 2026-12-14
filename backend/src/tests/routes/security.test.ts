@@ -1,5 +1,4 @@
 import { Server } from "node:http";
-import { AddressInfo } from "node:net";
 
 import express from "express";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -8,7 +7,7 @@ import { USER_ADMIN_NAME } from "@/config";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { getRequestUser } from "@/helpers/middleware";
 import { getApp } from "@/main";
-import { getRequest } from "@/tests/api-utils";
+import { apiError, getBaseUrl, getRequest, listen, send } from "@/tests/api-utils";
 
 describe("HTTPS redirect", () => {
   let server: Server;
@@ -16,10 +15,8 @@ describe("HTTPS redirect", () => {
 
   beforeAll(async () => {
     const app = getApp({ httpsRedirectPort: 8443 });
-    server = await new Promise((resolve) => {
-      const instance = app.listen(0, () => resolve(instance));
-    });
-    baseUrl = `http://localhost:${(server.address() as AddressInfo).port}`;
+    server = await listen(app);
+    baseUrl = getBaseUrl(server);
   });
 
   afterAll(() => {
@@ -33,7 +30,7 @@ describe("HTTPS redirect", () => {
   });
 
   test("keeps the requested IP address as host", async () => {
-    const port = (server.address() as AddressInfo).port;
+    const { port } = new URL(baseUrl);
     const response = await fetch(`http://127.0.0.1:${port}/orders`, { redirect: "manual" });
     expect(response.headers.get("location")).toBe("https://127.0.0.1:8443/orders");
   });
@@ -54,11 +51,8 @@ describe("HTTPS redirect", () => {
 
   test("leaves the redirect off by default", async () => {
     const app = getApp();
-    const plainServer: Server = await new Promise((resolve) => {
-      const instance = app.listen(0, () => resolve(instance));
-    });
-    const port = (plainServer.address() as AddressInfo).port;
-    const response = await fetch(`http://localhost:${port}/api/clients`, { redirect: "manual" });
+    const plainServer: Server = await listen(app);
+    const response = await fetch(`${getBaseUrl(plainServer)}/api/clients`, { redirect: "manual" });
     plainServer.close();
     expect(response.status).toBe(401);
   });
@@ -71,10 +65,8 @@ describe("failed login limiter", () => {
 
   beforeAll(async () => {
     const app = getApp({ failedLoginLimit: { limit: 3, windowMs: 60_000 } });
-    server = await new Promise((resolve) => {
-      const instance = app.listen(0, () => resolve(instance));
-    });
-    baseUrl = `http://localhost:${(server.address() as AddressInfo).port}`;
+    server = await listen(app);
+    baseUrl = getBaseUrl(server);
   });
 
   afterAll(() => {
@@ -127,9 +119,7 @@ describe("cross-site request guard", () => {
   let server: Server;
 
   beforeAll(async () => {
-    server = await new Promise((resolve) => {
-      const instance = getApp().listen(0, () => resolve(instance));
-    });
+    server = await listen(getApp());
   });
 
   afterAll(() => {
@@ -153,10 +143,9 @@ describe("cross-site request guard", () => {
   });
 
   test("allows requests of the app itself", async () => {
-    const { port } = server.address() as AddressInfo;
     const sameSite = await postWithHeaders({ "Sec-Fetch-Site": "same-origin" });
     expect(sameSite.status).not.toBe(403);
-    const sameOrigin = await postWithHeaders({ Origin: `http://localhost:${port}` });
+    const sameOrigin = await postWithHeaders({ Origin: getBaseUrl(server) });
     expect(sameOrigin.status).not.toBe(403);
   });
 
@@ -176,9 +165,7 @@ describe("request errors", () => {
   let server: Server;
 
   beforeAll(async () => {
-    server = await new Promise((resolve) => {
-      const instance = getApp().listen(0, () => resolve(instance));
-    });
+    server = await listen(getApp());
   });
 
   afterAll(() => {
@@ -187,14 +174,8 @@ describe("request errors", () => {
 
   function patchWithBody(body: string) {
     const request = getRequest(server, "api/clients/K1", { method: "PATCH" });
-    return fetch(request.url, {
-      method: "PATCH",
-      headers: {
-        Authorization: request.headers.get("Authorization")!,
-        "Content-Type": "application/json",
-      },
-      body,
-    });
+    request.headers.set("Content-Type", "application/json");
+    return fetch(new Request(request, { body }));
   }
 
   test("answers invalid JSON with a 400", async () => {
@@ -210,8 +191,8 @@ describe("request errors", () => {
   });
 
   test("answers an unknown API route with a JSON 404", async () => {
-    const response = await fetch(getRequest(server, "api/unknown"));
-    expect(response.status).toBe(404);
-    expect(await response.json()).toEqual({ error: { code: ErrorCode.ROUTE_NOT_FOUND } });
+    expect(await send(server, "api/unknown")).toMatchObject(
+      apiError(ErrorCode.ROUTE_NOT_FOUND, 404),
+    );
   });
 });

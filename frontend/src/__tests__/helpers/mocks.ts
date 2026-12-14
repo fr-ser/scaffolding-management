@@ -1,4 +1,14 @@
-import { ClientSalutation, OrderStatus } from "@/global/types/appTypes";
+import type { VueWrapper } from "@vue/test-utils";
+import { flushPromises } from "@vue/test-utils";
+
+import {
+  ClientSalutation,
+  OrderStatus,
+  OverdueNoticeLevel,
+  OverdueNoticePaymentStatus,
+  PaymentStatus,
+} from "@/global/types/appTypes";
+import type { Invoice, Order, OverdueNotice } from "@/global/types/entities";
 
 export function getClientMock() {
   return {
@@ -36,4 +46,59 @@ export function getOrderMock() {
     discount_duration: 7,
     discount_percentage: 0,
   };
+}
+
+export function getInvoiceMock(order: Order, override: Partial<Invoice> = {}): Invoice {
+  return {
+    id: 1,
+    order_id: order.id,
+    order,
+    status: PaymentStatus.initial,
+    service_dates: ["2026-01-01"],
+    invoice_date: "2026-01-01",
+    payment_target: "2026-01-15",
+    description: "",
+    items: [],
+    created_at: 0,
+    updated_at: 0,
+    ...override,
+  };
+}
+
+export function getOverdueNoticeMock(
+  order: Order,
+  override: Partial<OverdueNotice> = {},
+): OverdueNotice {
+  return {
+    id: 1,
+    order_id: order.id,
+    order,
+    invoice_documents: [],
+    description: "",
+    notice_date: "2026-01-01",
+    payments_until: "2026-01-01",
+    payment_target: "2026-01-15",
+    notice_level: OverdueNoticeLevel.first,
+    payment_status: OverdueNoticePaymentStatus.initial,
+    notice_costs: 0,
+    default_interest: 0,
+    created_at: 0,
+    updated_at: 0,
+    ...override,
+  };
+}
+
+/** Renders PrimeVue's Button as a plain button, so that a shallow mount can click it. */
+export const buttonStub = {
+  props: ["label"],
+  emits: ["click"],
+  template: "<button @click=\"$emit('click')\">{{ label }}</button>",
+};
+
+/** Clicks the button with the given text and waits for the resulting promises. */
+export async function clickButton(wrapper: VueWrapper, text: string) {
+  const button = wrapper.findAll("button").find((item) => item.text() === text);
+  if (!button) throw new Error(`Button "${text}" not found`);
+  await button.trigger("click");
+  await flushPromises();
 }

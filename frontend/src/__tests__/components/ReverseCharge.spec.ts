@@ -1,24 +1,15 @@
 import { mount, shallowMount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 
+import { getOverdueNoticeMock } from "@/__tests__/helpers/mocks";
 import DocumentArticleTable from "@/components/documents/DocumentArticleTable.vue";
 import DocumentInvoiceItemTable from "@/components/documents/DocumentInvoiceItemTable.vue";
 import DocumentText from "@/components/documents/DocumentText.vue";
 import DocumentTitle from "@/components/documents/DocumentTitle.vue";
 import OverdueNoticeEdit from "@/components/orders/OverdueNoticeEdit.vue";
 import SubOrderPositions from "@/components/orders/SubOrderPositions.vue";
-import {
-  ArticleKind,
-  DocumentKind,
-  OverdueNoticeLevel,
-  OverdueNoticePaymentStatus,
-} from "@/global/types/appTypes";
-import type {
-  InvoiceDocument,
-  Order,
-  OverdueNotice,
-  OverdueNoticeDocument,
-} from "@/global/types/entities";
+import { ArticleKind, DocumentKind, OverdueNoticeLevel } from "@/global/types/appTypes";
+import type { InvoiceDocument, Order, OverdueNoticeDocument } from "@/global/types/entities";
 
 vi.mock("@/composables/useNotifications", () => ({
   default: () => ({ showNotification: vi.fn() }),
@@ -63,6 +54,17 @@ const invoice: InvoiceDocument = {
   can_have_cash_discount: false,
   discount_duration: 0,
   discount_percentage: 0,
+};
+
+const subOrderPositionsStubs = {
+  Button: true,
+  Dialog: true,
+  Divider: true,
+  FloatLabel: true,
+  InputNumber: true,
+  InputText: true,
+  UnitSelect: true,
+  Textarea: true,
 };
 
 describe("reverse charge", () => {
@@ -149,18 +151,7 @@ describe("reverse charge", () => {
         hasAutomaticRentalNote: false,
         isReverseVat: true,
       },
-      global: {
-        stubs: {
-          Button: true,
-          Dialog: true,
-          Divider: true,
-          FloatLabel: true,
-          InputNumber: true,
-          InputText: true,
-          UnitSelect: true,
-          Textarea: true,
-        },
-      },
+      global: { stubs: subOrderPositionsStubs },
     });
     expect(wrapper.text()).toContain("USt: -");
     expect(wrapper.text()).toContain("Brutto: -");
@@ -178,18 +169,7 @@ describe("reverse charge", () => {
         vatDate: new Date("2026-01-01"),
         hasAutomaticRentalNote: false,
       },
-      global: {
-        stubs: {
-          Button: true,
-          Dialog: true,
-          Divider: true,
-          FloatLabel: true,
-          InputNumber: true,
-          InputText: true,
-          UnitSelect: true,
-          Textarea: true,
-        },
-      },
+      global: { stubs: subOrderPositionsStubs },
     });
     expect(wrapper.text()).toContain("Netto: 0,05");
     expect(wrapper.text()).toContain("USt: 0,01");
@@ -221,22 +201,11 @@ describe("reverse charge", () => {
 
   it("uses the invoice snapshot when editing a reminder", () => {
     const order = { id: "order-1" } as Order;
-    const notice: OverdueNotice = {
-      id: 1,
-      order_id: order.id,
-      order,
+    const notice = getOverdueNoticeMock(order, {
       invoice_documents: [invoice, { ...invoice, id: "ordinary", client_reverse_vat: false }],
-      description: "",
-      notice_date: "2026-01-01",
-      payments_until: "2026-01-01",
-      payment_target: "2026-01-15",
-      notice_level: OverdueNoticeLevel.first,
-      payment_status: OverdueNoticePaymentStatus.initial,
       notice_costs: 10,
       default_interest: 5,
-      created_at: 0,
-      updated_at: 0,
-    };
+    });
     const wrapper = shallowMount(OverdueNoticeEdit, {
       props: { order, existingOverdueNotice: notice },
     });
@@ -251,22 +220,11 @@ describe("reverse charge", () => {
       client_reverse_vat: false,
       items: [{ ...invoice.items[0], amount: 1, price: 0.045 }],
     };
-    const notice: OverdueNotice = {
-      id: 1,
-      order_id: order.id,
-      order,
+    const notice = getOverdueNoticeMock(order, {
       invoice_documents: [fractionalInvoice],
-      description: "",
-      notice_date: "2026-01-01",
-      payments_until: "2026-01-01",
-      payment_target: "2026-01-15",
-      notice_level: OverdueNoticeLevel.first,
-      payment_status: OverdueNoticePaymentStatus.initial,
       notice_costs: 0.045,
       default_interest: 0.045,
-      created_at: 0,
-      updated_at: 0,
-    };
+    });
     const editor = shallowMount(OverdueNoticeEdit, {
       props: { order, existingOverdueNotice: notice },
     });

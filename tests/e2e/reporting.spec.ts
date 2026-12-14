@@ -1,58 +1,22 @@
-import { type Page, expect, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
-import { getOrderListPath, getReportingPath } from "../../frontend/src/helpers/routes";
-
-async function createOrder(page: Page, title: string, statusLabel?: string) {
-  await page.goto(getOrderListPath());
-  await page.getByTestId("order-create-button").click();
-  await page.getByLabel("Bauvorhaben").fill(title);
-  if (statusLabel) {
-    await page.locator("#order-status").click();
-    await page.getByRole("option", { name: statusLabel, exact: true }).click();
-  }
-  await page.getByTestId("order-client-select").locator("input").fill("Company 1");
-  await expect(page.getByRole("option").first()).toBeVisible();
-  await page.getByRole("option").first().click();
-  await page.getByTestId("order-save-button").click();
-  await expect(page.getByText("Ein neuer Auftrag wurde erstellt")).toBeVisible();
-}
-
-async function deleteOrder(page: Page, title: string) {
-  await page.goto(getOrderListPath());
-  await page.getByTestId("order-search-input").fill(title);
-  await expect(page.getByTestId("order-card")).toHaveCount(1);
-  await page.getByTestId("order-card").getByTestId("order-delete-button").click();
-  await page.getByRole("alertdialog").getByText("Bestätigen").click();
-  await expect(page.getByText("Der Auftrag wurde gelöscht")).toBeVisible();
-}
+import { getReportingPath } from "../../frontend/src/helpers/routes";
+import {
+  createOrder,
+  deleteOrder,
+  deleteSubOrder,
+  fillNewInvoice,
+  openOrder,
+  uniqueTitle,
+} from "./helpers";
 
 test("an overdue invoice is listed in the report until it is paid", async ({ page }) => {
-  const title = `Payment Tracking Test ${Date.now()}`;
+  const title = uniqueTitle("Payment Tracking Test");
   await createOrder(page, title);
-
-  await page.getByTestId("order-search-input").fill(title);
-  await expect(page.getByTestId("order-card")).toHaveCount(1);
-  await page.getByTestId("order-card").getByLabel("Anschauen / Bearbeiten").click();
-  await page.waitForURL("**/orders/**/edit");
+  await openOrder(page, title);
 
   // Create an outstanding invoice whose payment target has passed
-  await page.getByRole("button", { name: "Rechnung erstellen" }).click();
-  await page.getByRole("tab", { name: "Neue Rechnung" }).click();
-
-  await page.getByRole("button", { name: "Artikel" }).click();
-  await expect(page.getByText("Artikel hinzugefügt")).toBeVisible();
-  await page.getByLabel("Titel").fill("Scaffolding rental");
-  await page.getByLabel("Bezeichnung").fill("Scaffolding rental description");
-  const amountSection = page.locator('[data-name="amount"]');
-  await amountSection.locator("input").nth(0).pressSequentially("10");
-  await amountSection.getByTestId("unit-select").click();
-  await page.getByRole("option", { name: "m²", exact: true }).click();
-  await amountSection.locator("#price").pressSequentially("50");
-
-  await page.getByRole("button", { name: "Leistungsdatum" }).click();
-  await page.locator("#service-date-1 input").click();
-  await page.locator('[data-p-today="true"]').click();
-
+  await fillNewInvoice(page);
   // PrimeVue's DatePicker ignores fill(), so pick the first day of the previous month
   await page.locator("#payment-target-input input").click();
   const calendar = page.locator("#payment-target-input_panel");
@@ -87,20 +51,12 @@ test("an overdue invoice is listed in the report until it is paid", async ({ pag
   await expect(page.locator(".p-card").first()).toBeVisible();
   await expect(page.locator(".p-card").filter({ hasText: title })).toHaveCount(0);
 
-  // Clean up
-  await page.goto(getOrderListPath());
-  await page.getByTestId("order-search-input").fill(title);
-  await expect(page.getByTestId("order-card")).toHaveCount(1);
-  await page.getByTestId("order-card").getByLabel("Anschauen / Bearbeiten").click();
-  await page.getByRole("tab", { name: /Rechnung/ }).click();
-  await page.getByRole("button", { name: "Rechnung löschen" }).click();
-  await page.getByRole("alertdialog").getByText("Bestätigen").click();
-  await expect(page.getByText("Die Rechnung wurde gelöscht.")).toBeVisible();
+  await deleteSubOrder(page, title, "Rechnung");
   await deleteOrder(page, title);
 });
 
 test("an order with standing scaffolding is listed in the report", async ({ page }) => {
-  const title = `Prepared Order Test ${Date.now()}`;
+  const title = uniqueTitle("Prepared Order Test");
   await createOrder(page, title, "Aufgebaut");
 
   await page.goto(getReportingPath());
