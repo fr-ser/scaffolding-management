@@ -46,12 +46,9 @@ Likewise the backend `task-*` targets append to `backend/cron.log` (`DEV_CRON_LO
 
 ## Tests
 
-- Backend route tests call `useTestApp()` (`tests/api-utils.ts`), which starts the app on a fresh database; `app.send()` returns the status and parsed body, and `expect(response).toMatchObject(apiError(code))` checks an error response.
-- Tests load the migrations from the source code (`loadMigrations` in `tests/db.ts`), so they need no build; migration tests start from `useMigratedDatabase(lastMigration)`.
-- The factories in `tests/factories.ts` save an entity and the entities it needs when given a data source; numeric IDs of saved entities come from the database.
-- The document factory defaults are rendered by the PDF snapshot tests, so changing them requires new snapshots (`make generate-pdf-snapshots`).
-- Frontend specs share entity mocks, `buttonStub` and `clickButton` in `src/__tests__/helpers/mocks.ts`; the vitest config clears mocks before each test.
-- E2E tests share the order, sub-order and document flows in `tests/e2e/helpers.ts`.
+- Use the shared helpers: `backend/src/tests/` (`api-utils.ts`, `db.ts`, `factories.ts`), `frontend/src/__tests__/helpers/mocks.ts` and `tests/e2e/helpers.ts`.
+- Backend tests load the migrations from the source code, so they need no build first.
+- The PDF snapshot tests render the defaults of the document factories, so changing them requires new snapshots (`make generate-pdf-snapshots`).
 
 ## Architecture
 
