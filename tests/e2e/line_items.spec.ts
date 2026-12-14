@@ -1,30 +1,22 @@
 import { expect, test } from "@playwright/test";
 
-import { getDocumentListPath, getOrderListPath } from "../../frontend/src/helpers/routes";
+import {
+  createOrder,
+  deleteDocument,
+  deleteOrder,
+  deleteSubOrder,
+  issueDocument,
+  openOrder,
+  uniqueTitle,
+} from "./helpers";
 
 test("add line items from inventory, manually, and as a heading", async ({ page }) => {
-  await page.goto(getOrderListPath());
-
-  const timestamp = String(Date.now());
-
-  // Create an order to work with
-  await page.getByTestId("order-create-button").click();
-  await page.getByLabel("Bauvorhaben").fill("Line Items Test " + timestamp);
-  await page.getByTestId("order-client-select").locator("input").fill("Company 1");
-  await expect(page.getByRole("option").first()).toBeVisible();
-  await page.getByRole("option").first().click();
-  await page.getByTestId("order-save-button").click();
-  await page.waitForURL("**/orders");
-
-  // Navigate to the created order
-  await page.getByTestId("order-search-input").fill(timestamp);
-  await expect(page.getByTestId("order-card")).toHaveCount(1);
-  await page.getByTestId("order-card").getByLabel("Anschauen / Bearbeiten").click();
-  await page.waitForURL("**/orders/**/edit");
+  const title = uniqueTitle("Line Items Test");
+  await createOrder(page, title);
+  await openOrder(page, title);
 
   // Create an offer as the document vehicle for this test
   await page.getByRole("button", { name: "Angebot erstellen" }).click();
-  await expect(page.getByRole("tab", { name: "Neues Angebot" })).toBeVisible();
   await page.getByRole("tab", { name: "Neues Angebot" }).click();
 
   // Add line item 1: select an existing article from inventory
@@ -67,39 +59,9 @@ test("add line items from inventory, manually, and as a heading", async ({ page 
   await page.getByRole("button", { name: "Angebot speichern" }).click();
   await expect(page.getByText("Ein neues Angebot wurde erstellt.")).toBeVisible();
 
-  await page.getByRole("button", { name: "Dokument Erstellen" }).click();
-  await page.getByRole("alertdialog").getByText("Bestätigen").click();
-  await expect(page.getByText("Ein Dokumente wurde erstellt:")).toBeVisible();
+  await issueDocument(page);
 
-  // Clean up: delete document, offer, and order
-  await page.goto(getDocumentListPath());
-  await page.getByPlaceholder("Suche").fill("Line Items Test " + timestamp);
-  await expect(page.getByText(/Angebot - A/)).toHaveCount(1);
-  await page
-    .getByText(/Angebot - A/)
-    .first()
-    .locator("../..")
-    .getByRole("button", { name: "Löschen" })
-    .click();
-  await page.getByRole("alertdialog").getByText("Bestätigen").click();
-  await expect(page.getByText("Das Dokument wurde gelöscht")).toBeVisible();
-
-  await page.goto(getOrderListPath());
-  await page.getByTestId("order-search-input").fill(timestamp);
-  await expect(page.getByTestId("order-card")).toHaveCount(1);
-  await page.getByTestId("order-card").getByLabel("Anschauen / Bearbeiten").click();
-  await page.waitForURL("**/orders/**/edit");
-
-  await expect(page.getByRole("tab", { name: /Angebot / })).toBeVisible();
-  await page.getByRole("tab", { name: /Angebot / }).click();
-  await page.getByRole("button", { name: "Angebot löschen" }).click();
-  await page.getByRole("alertdialog").getByText("Bestätigen").click();
-  await expect(page.getByText("Das Angebot wurde gelöscht.")).toBeVisible();
-
-  await page.getByTestId("order-return-button").click();
-  await page.getByTestId("order-search-input").fill(timestamp);
-  await expect(page.getByTestId("order-card")).toHaveCount(1);
-  await page.getByTestId("order-card").first().getByTestId("order-delete-button").click();
-  await page.getByRole("alertdialog").getByText("Bestätigen").click();
-  await expect(page.getByText("Der Auftrag wurde gelöscht")).toBeVisible();
+  await deleteDocument(page, title, /Angebot - A/);
+  await deleteSubOrder(page, title, "Angebot");
+  await deleteOrder(page, title);
 });

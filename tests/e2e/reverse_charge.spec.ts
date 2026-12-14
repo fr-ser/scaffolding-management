@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
 
 import { getClientListPath, getOrderListPath } from "../../frontend/src/helpers/routes";
+import { fillNewInvoice, issueDocument, uniqueTitle } from "./helpers";
 
 test("issue an invoice for a reverse-charge client", async ({ page }) => {
-  const name = `Reverse Charge ${Date.now()}`;
+  const name = uniqueTitle("Reverse Charge");
   await page.goto(getClientListPath());
   await page.getByTestId("client-create-button").click();
   await page.getByLabel("Firma").fill(name);
@@ -31,27 +32,12 @@ test("issue an invoice for a reverse-charge client", async ({ page }) => {
   await orderCard.getByLabel("Anschauen / Bearbeiten").click();
   await expect(page.getByText("Reverse Charge (ohne MwSt.)")).toBeVisible();
 
-  await page.getByRole("button", { name: "Rechnung erstellen" }).click();
-  await page.getByRole("tab", { name: "Neue Rechnung" }).click();
-  await page.getByRole("button", { name: "Artikel" }).click();
-  const description = page.locator('[data-name="description"]').first();
-  await description.locator("input").fill("Work");
-  await description.locator("textarea").fill("Scaffolding work");
-  const amount = page.locator('[data-name="amount"]');
-  await amount.locator("input").nth(0).pressSequentially("10");
-  await amount.getByTestId("unit-select").click();
-  await page.getByRole("option", { name: "m²", exact: true }).click();
-  await amount.locator("#price").pressSequentially("50");
+  await fillNewInvoice(page);
   await expect(page.getByText("USt: -")).toBeVisible();
   await expect(page.getByText("Brutto: -", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Leistungsdatum" }).click();
-  await page.locator("#service-date-1 input").click();
-  await page.locator('[data-p-today="true"]').click();
   await page.getByRole("button", { name: "Rechnung speichern" }).click();
   await expect(page.getByText("Eine neue Rechnung wurde erstellt.")).toBeVisible();
-  await page.getByRole("button", { name: "Dokument Erstellen" }).click();
-  await page.getByRole("alertdialog").getByText("Bestätigen").click();
-  await expect(page.getByText("Ein Dokumente wurde erstellt:")).toBeVisible();
+  await issueDocument(page);
   await page.getByRole("button", { name: "Link zum Dokument" }).click();
   await page.waitForURL("**/documents/**");
   await expect(page.getByText("Österreich", { exact: true })).toBeVisible();
