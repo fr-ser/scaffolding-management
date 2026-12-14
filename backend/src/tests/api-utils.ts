@@ -1,8 +1,5 @@
-import { mkdtemp, rm } from "node:fs/promises";
 import { Server } from "node:http";
 import { AddressInfo } from "node:net";
-import os from "node:os";
-import path from "node:path";
 
 import { Express } from "express";
 import { DataSource } from "typeorm";
@@ -10,9 +7,9 @@ import { afterAll, beforeAll } from "vitest";
 
 import { USERS } from "@/authorization";
 import { USER_ADMIN_NAME } from "@/config";
-import { closeDatabase, initializeAppDataSource } from "@/db";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { getApp } from "@/main";
+import { useTestDatabase } from "@/tests/db";
 
 export interface RequestOptions {
   userName?: string;
@@ -88,22 +85,20 @@ export interface TestApp {
  * The fields are set in `beforeAll`, so use them only in hooks and tests.
  */
 export function useTestApp(appOptions?: Parameters<typeof getApp>[0]): TestApp {
-  let directory: string;
+  const database = useTestDatabase();
   const testApp = {
+    get dataSource() {
+      return database.dataSource;
+    },
     send: (url, options) => send(testApp.server, url, options),
   } as TestApp;
 
   beforeAll(async () => {
-    directory = await mkdtemp(path.join(os.tmpdir(), "test-"));
-    testApp.dataSource = await initializeAppDataSource(path.join(directory, "test.db"));
-    await testApp.dataSource.runMigrations({ transaction: "all" });
     testApp.server = await listen(getApp(appOptions));
   });
 
-  afterAll(async () => {
+  afterAll(() => {
     testApp.server.close();
-    await closeDatabase();
-    await rm(directory, { recursive: true });
   });
 
   return testApp;

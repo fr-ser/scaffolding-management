@@ -1,4 +1,4 @@
-import { DataSource } from "typeorm";
+import { DataSource, DataSourceOptions } from "typeorm";
 
 import { getDataSourceConfig } from "@/db/dataSource";
 import { log } from "@/helpers/logging";
@@ -12,8 +12,12 @@ export function getAppDataSource() {
   return AppDataSource;
 }
 
-export async function initializeAppDataSource(databasePath: string) {
-  AppDataSource = new DataSource(getDataSourceConfig(databasePath));
+/** `options` lets tests run the migrations of the source code instead of the build. */
+export async function initializeAppDataSource(
+  databasePath: string,
+  options: Pick<DataSourceOptions, "migrations"> = {},
+) {
+  AppDataSource = new DataSource({ ...getDataSourceConfig(databasePath), ...options });
   await AppDataSource.initialize();
   await AppDataSource.createQueryRunner().query("PRAGMA foreign_keys=ON");
   const foreignKeyResult = await AppDataSource.createQueryRunner().query("PRAGMA foreign_keys");

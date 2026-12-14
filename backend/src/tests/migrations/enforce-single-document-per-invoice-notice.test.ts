@@ -1,16 +1,9 @@
-import { mkdtempSync } from "node:fs";
-import { rm } from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
-
 import { DataSource } from "typeorm";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 
-import { getDataSourceConfig } from "@/db/dataSource";
-import { Init1725292732890 } from "@/migrations/1725292732890-init";
-import { AddCreditNote1742036000000 } from "@/migrations/1742036000000-add-credit-note";
 import { AllowMultipleOffersPerOrder1760000000000 } from "@/migrations/1760000000000-allow-multiple-offers-per-order";
 import { EnforceSingleDocumentPerInvoiceNotice1780420000000 } from "@/migrations/1780420000000-enforce-single-document-per-invoice-notice";
+import { useMigratedDatabase } from "@/tests/db";
 
 type CountResult = {
   count: number;
@@ -25,33 +18,13 @@ type DescriptionResult = {
 };
 
 describe("enforce single document per invoice and overdue notice migration", () => {
-  const temporaryDirectory = mkdtempSync(path.join(os.tmpdir(), "test-"));
-  let dataSource: DataSource;
-
-  beforeAll(async () => {
-    dataSource = new DataSource({
-      ...getDataSourceConfig(path.join(temporaryDirectory, "test.db")),
-      migrations: [
-        Init1725292732890,
-        AddCreditNote1742036000000,
-        AllowMultipleOffersPerOrder1760000000000,
-      ],
-    });
-    await dataSource.initialize();
-    await dataSource.createQueryRunner().query("PRAGMA foreign_keys=ON");
-    await dataSource.runMigrations({ transaction: "all" });
-  });
-
-  afterAll(async () => {
-    await dataSource.destroy();
-    await rm(temporaryDirectory, { recursive: true });
-  });
+  const database = useMigratedDatabase(AllowMultipleOffersPerOrder1760000000000);
 
   test("splits duplicate documents onto copied source rows before adding unique indexes", async () => {
-    await seedDuplicateDocumentData(dataSource);
+    await seedDuplicateDocumentData(database.dataSource);
 
     const migration = new EnforceSingleDocumentPerInvoiceNotice1780420000000();
-    const queryRunner = dataSource.createQueryRunner();
+    const queryRunner = database.dataSource.createQueryRunner();
     await queryRunner.startTransaction();
     try {
       await migration.up(queryRunner);
@@ -63,21 +36,27 @@ describe("enforce single document per invoice and overdue notice migration", () 
       await queryRunner.release();
     }
 
-    expect(await getCount(dataSource, "invoice_document")).toBe(2);
-    expect(await getCount(dataSource, "overdue_notice_document")).toBe(2);
-    expect(await getMaxDocumentsPerSource(dataSource, "invoice_document", "invoice_id")).toBe(1);
+    expect(await getCount(database.dataSource, "invoice_document")).toBe(2);
+    expect(await getCount(database.dataSource, "overdue_notice_document")).toBe(2);
     expect(
-      await getMaxDocumentsPerSource(dataSource, "overdue_notice_document", "overdue_notice_id"),
+      await getMaxDocumentsPerSource(database.dataSource, "invoice_document", "invoice_id"),
+    ).toBe(1);
+    expect(
+      await getMaxDocumentsPerSource(
+        database.dataSource,
+        "overdue_notice_document",
+        "overdue_notice_id",
+      ),
     ).toBe(1);
 
     const duplicateInvoiceId = await getDocumentSourceId(
-      dataSource,
+      database.dataSource,
       "invoice_document",
       "invoice_id",
       "INV-2026-02",
     );
     const duplicateOverdueNoticeId = await getDocumentSourceId(
-      dataSource,
+      database.dataSource,
       "overdue_notice_document",
       "overdue_notice_id",
       "MAHN-2026-02",
@@ -85,21 +64,23 @@ describe("enforce single document per invoice and overdue notice migration", () 
 
     expect(duplicateInvoiceId).not.toBe(1);
     expect(duplicateOverdueNoticeId).not.toBe(1);
-    expect(await getCount(dataSource, "invoice_item", "invoice_id", duplicateInvoiceId)).toBe(2);
+    expect(
+      await getCount(database.dataSource, "invoice_item", "invoice_id", duplicateInvoiceId),
+    ).toBe(2);
     expect(
       await getCount(
-        dataSource,
+        database.dataSource,
         "overdue_notice_invoice_document_junction",
         "overdue_notice_id",
         duplicateOverdueNoticeId,
       ),
     ).toBe(2);
 
-    const [invoiceDescription] = (await dataSource.query(
+    const [invoiceDescription] = (await database.dataSource.query(
       `SELECT "description" FROM "invoice" WHERE "id" = ?`,
       [duplicateInvoiceId],
     )) as DescriptionResult[];
-    const [overdueNoticeDescription] = (await dataSource.query(
+    const [overdueNoticeDescription] = (await database.dataSource.query(
       `SELECT "description" FROM "overdue_notice" WHERE "id" = ?`,
       [duplicateOverdueNoticeId],
     )) as DescriptionResult[];
@@ -112,12 +93,12 @@ describe("enforce single document per invoice and overdue notice migration", () 
     expect(overdueNoticeDescription.description).not.toContain("Original notice");
 
     await expect(
-      dataSource.query(`UPDATE "invoice_document" SET "invoice_id" = 1 WHERE "id" = ?`, [
+      database.dataSource.query(`UPDATE "invoice_document" SET "invoice_id" = 1 WHERE "id" = ?`, [
         "INV-2026-02",
       ]),
     ).rejects.toThrow(/UNIQUE/);
     await expect(
-      dataSource.query(
+      database.dataSource.query(
         `UPDATE "overdue_notice_document" SET "overdue_notice_id" = 1 WHERE "id" = ?`,
         ["MAHN-2026-02"],
       ),

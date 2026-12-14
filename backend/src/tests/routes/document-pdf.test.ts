@@ -1,39 +1,21 @@
 import { describe, expect, test, vi } from "vitest";
 
-import { InvoiceDocumentItem } from "@/db/entities/document_items";
-import { ArticleKind, DocumentKind } from "@/global/types/appTypes";
+import { DocumentKind } from "@/global/types/appTypes";
 import { sendMail } from "@/services/email";
 import { getRequest, useTestApp } from "@/tests/api-utils";
-import { getInvoiceDocument, getOfferDocument } from "@/tests/factories";
+import { getOfferDocument, saveEInvoiceDocument } from "@/tests/factories";
 
 vi.mock("@/services/email", () => ({ sendMail: vi.fn() }));
 
 describe("invoice PDF delivery", () => {
   const app = useTestApp();
 
-  async function createInvoiceDocument(id: string, unit: string) {
-    const invoice = await getInvoiceDocument(
-      { id, client_postal_code: "12345", service_dates: ["2024-01-01"], items: [] },
-      app.dataSource,
-    );
-    await app.dataSource.manager.insert(InvoiceDocumentItem, {
-      invoice_document_id: invoice.id,
-      kind: ArticleKind.item,
-      title: "Work",
-      description: "Work description",
-      unit,
-      price: 10,
-      amount: 2,
-    });
-    return invoice;
-  }
-
   // PDF responses are binary, so these requests bypass `app.send`
   const download = (body: { kind: DocumentKind; id: string }[]) =>
     fetch(getRequest(app.server, "api/documents/pdf-download", { method: "POST", body }));
 
   test("downloads and emails hybrid invoices, while combined PDFs remain visual-only", async () => {
-    const invoice = await createInvoiceDocument("valid-invoice", "m²");
+    const invoice = await saveEInvoiceDocument(app.dataSource, { id: "valid-invoice" });
     const offer = await getOfferDocument({ id: "offer_id" }, app.dataSource);
     const invoicePayload = { kind: DocumentKind.invoice, id: invoice.id };
 
@@ -69,7 +51,7 @@ describe("invoice PDF delivery", () => {
   });
 
   test("returns a JSON error when downloading an invalid invoice", async () => {
-    const invoice = await createInvoiceDocument("invalid-invoice", "");
+    const invoice = await saveEInvoiceDocument(app.dataSource, { id: "invalid-invoice" }, "");
 
     const response = await app.send("api/documents/pdf-download", {
       method: "POST",

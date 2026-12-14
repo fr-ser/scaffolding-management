@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test } from "vitest";
 
 import { CreditNote } from "@/db/entities/credit_note";
-import { CreditNoteDocumentItem, InvoiceDocumentItem } from "@/db/entities/document_items";
+import { CreditNoteDocumentItem } from "@/db/entities/document_items";
 import { CreditNoteDocument, InvoiceDocument } from "@/db/entities/documents";
 import { CreditNoteItem } from "@/db/entities/order_items";
 import { ArticleKind } from "@/global/types/appTypes";
@@ -11,7 +11,12 @@ import {
   InvoiceDocument as InvoiceDocumentData,
 } from "@/global/types/entities";
 import { apiError, useTestApp } from "@/tests/api-utils";
-import { getCreditNote, getInvoiceDocument, getOrder } from "@/tests/factories";
+import {
+  getCreditNote,
+  getInvoiceDocument,
+  getOrder,
+  saveEInvoiceDocument,
+} from "@/tests/factories";
 
 describe("credit note routes", () => {
   const app = useTestApp();
@@ -128,13 +133,6 @@ describe("credit note routes", () => {
   describe("documents", () => {
     let invoice: InvoiceDocumentData;
     let creditNote: CreditNoteData;
-    const workItem = {
-      kind: ArticleKind.item,
-      title: "Work",
-      description: "Work description",
-      unit: "m²",
-      amount: 2,
-    };
     const createDocument = () =>
       app.send(`api/orders/credit_notes/${creditNote.id}/documents`, { method: "POST" });
     const setReferences = (ids: string[]) =>
@@ -144,30 +142,24 @@ describe("credit note routes", () => {
 
     beforeAll(async () => {
       const order = await getOrder({ id: "credit-order" }, app.dataSource);
-      invoice = await getInvoiceDocument(
-        {
-          id: "credit-invoice",
-          order_id: order.id,
-          invoice_date: "2020-08-15",
-          service_dates: ["2020-08-01"],
-          items: [],
-          client_postal_code: "12345",
-        },
-        app.dataSource,
-      );
-      await app.dataSource.manager.insert(InvoiceDocumentItem, {
-        ...workItem,
-        invoice_document_id: invoice.id,
-        price: 10,
+      invoice = await saveEInvoiceDocument(app.dataSource, {
+        id: "credit-invoice",
+        order_id: order.id,
+        invoice_date: "2020-08-15",
+        service_dates: ["2020-08-01"],
       });
       creditNote = await getCreditNote(
         { order, credit_date: "2024-02-20", referenced_invoice_document_ids: [] },
         app.dataSource,
       );
       await app.dataSource.manager.insert(CreditNoteItem, {
-        ...workItem,
         credit_note_id: creditNote.id,
+        kind: ArticleKind.item,
+        title: "Work",
+        description: "Work description",
+        unit: "m²",
         price: -10,
+        amount: 2,
       });
     });
 
