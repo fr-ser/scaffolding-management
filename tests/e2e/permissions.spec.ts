@@ -1,0 +1,82 @@
+import { type Page, expect, test } from "@playwright/test";
+
+import { getClientListPath, getOrderListPath } from "../../frontend/src/helpers/routes";
+
+// The frontend assumes all permissions until it has loaded those of the user,
+// so every check for a missing control follows one that proves they were loaded.
+
+/** Records API requests that failed, e.g. because the page loads data the user may not see. */
+function trackFailedRequests(page: Page) {
+  const failedRequests: string[] = [];
+  page.on("response", (response) => {
+    if (response.url().includes("/api/") && response.status() >= 400) {
+      failedRequests.push(`${response.status()} ${response.request().method()} ${response.url()}`);
+    }
+  });
+  return failedRequests;
+}
+
+test.describe("employee", () => {
+  test.use({ httpCredentials: { username: "mitarbeiter", password: "local4" } });
+
+  test("can only look at orders and clients", async ({ page }) => {
+    const failedRequests = trackFailedRequests(page);
+    await page.goto(getOrderListPath());
+
+    const navigation = page.locator(".p-menubar");
+    await expect(navigation.getByText("Aufträge")).toBeVisible();
+    await expect(navigation.getByText("Berichte")).toHaveCount(0);
+    await expect(navigation.getByText("Dokumente")).toHaveCount(0);
+    await expect(navigation.getByText("Artikel")).toHaveCount(0);
+
+    const orderCard = page.getByTestId("order-card").first();
+    await expect(orderCard.getByRole("button", { name: "Anschauen", exact: true })).toBeVisible();
+    await expect(page.getByTestId("order-create-button")).toHaveCount(0);
+    await expect(page.getByTestId("order-delete-button")).toHaveCount(0);
+
+    await orderCard.getByRole("button", { name: "Anschauen", exact: true }).click();
+    await page.waitForURL("**/orders/**/edit");
+    await expect(page.getByLabel("Bauvorhaben")).not.toHaveValue("");
+    await expect(page.getByTestId("order-save-button")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Löschen" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Rechnung erstellen" })).toHaveCount(0);
+
+    await page.goto(getClientListPath());
+    const clientCard = page.getByTestId("client-card").first();
+    await expect(clientCard.getByRole("button", { name: "Anschauen", exact: true })).toBeVisible();
+    await expect(page.getByTestId("client-create-button")).toHaveCount(0);
+    await expect(clientCard.getByRole("button", { name: "Löschen" })).toHaveCount(0);
+
+    await clientCard.getByRole("button", { name: "Anschauen", exact: true }).click();
+    await page.waitForURL("**/clients/**/edit");
+    await expect(page.getByLabel("Nachname")).not.toHaveValue("");
+    await expect(page.getByRole("button", { name: "Speichern" })).toHaveCount(0);
+
+    expect(failedRequests).toEqual([]);
+  });
+});
+
+test.describe("invoicing user", () => {
+  test.use({ httpCredentials: { username: "rechnungsverwaltung", password: "local3" } });
+
+  test("can work on sub-orders but not create orders or edit clients", async ({ page }) => {
+    const failedRequests = trackFailedRequests(page);
+    await page.goto(getClientListPath());
+    const clientCard = page.getByTestId("client-card").first();
+    await expect(clientCard.getByRole("button", { name: "Anschauen", exact: true })).toBeVisible();
+    await expect(page.getByTestId("client-create-button")).toHaveCount(0);
+
+    await page.goto(getOrderListPath());
+    const orderCard = page.getByTestId("order-card").first();
+    await expect(orderCard.getByRole("button", { name: "Anschauen / Bearbeiten" })).toBeVisible();
+    await expect(page.getByTestId("order-create-button")).toHaveCount(0);
+    await expect(page.getByTestId("order-delete-button")).toHaveCount(0);
+
+    await orderCard.getByRole("button", { name: "Anschauen / Bearbeiten" }).click();
+    await page.waitForURL("**/orders/**/edit");
+    await expect(page.getByTestId("order-save-button")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Rechnung erstellen" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Löschen", exact: true })).toHaveCount(0);
+    expect(failedRequests).toEqual([]);
+  });
+});
