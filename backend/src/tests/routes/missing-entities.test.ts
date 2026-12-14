@@ -1,47 +1,21 @@
-import { mkdtempSync } from "node:fs";
-import { rm } from "node:fs/promises";
-import { Server } from "node:http";
-import os from "node:os";
-import path from "node:path";
+import { beforeAll, describe, expect, test } from "vitest";
 
-import { DataSource } from "typeorm";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
-
-import { closeDatabase, initializeAppDataSource } from "@/db";
 import { CreditNote } from "@/db/entities/credit_note";
 import { Invoice } from "@/db/entities/invoice";
 import { Offer } from "@/db/entities/offer";
 import { OfferStatus, PaymentStatus } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
-import { getApp } from "@/main";
-import { getRequest } from "@/tests/api-utils";
+import { apiError, useTestApp } from "@/tests/api-utils";
 import { getOrder } from "@/tests/factories";
 
 describe("Requests for records that do not exist", () => {
-  let server: Server;
-  let appDataSource: DataSource;
+  const app = useTestApp();
+  const notFound = apiError(ErrorCode.ENTITY_NOT_FOUND);
   let orderId: string;
-  const temporaryDirectory = mkdtempSync(path.join(os.tmpdir(), "test-"));
 
   beforeAll(async () => {
-    appDataSource = await initializeAppDataSource(path.join(temporaryDirectory, "test.db"));
-    await appDataSource.runMigrations({ transaction: "all" });
-    orderId = (await getOrder({}, appDataSource)).id;
-    server = await new Promise((resolve) => {
-      const instance = getApp().listen(0, () => resolve(instance));
-    });
+    orderId = (await getOrder({}, app.dataSource)).id;
   });
-
-  afterAll(async () => {
-    server.close();
-    await closeDatabase();
-    await rm(temporaryDirectory, { recursive: true });
-  });
-
-  async function expectNotFound(response: Response) {
-    expect(response.status).toBe(400);
-    expect((await response.json()).error.code).toBe(ErrorCode.ENTITY_NOT_FOUND);
-  }
 
   test.each([
     {
@@ -71,12 +45,10 @@ describe("Requests for records that do not exist", () => {
       body: () => ({ order_id: orderId, status: PaymentStatus.initial, credit_date: "2024-01-01" }),
     },
   ])("updating a missing $path record does not create it", async ({ path, entity, body }) => {
-    const response = await fetch(
-      getRequest(server, `api/orders/${path}/987654`, { method: "PATCH", body: body() }),
-    );
+    const response = await app.send(`api/orders/${path}/987654`, { method: "PATCH", body: body() });
 
-    await expectNotFound(response);
-    expect(await appDataSource.manager.existsBy(entity, { id: 987654 })).toBe(false);
+    expect(response).toMatchObject(notFound);
+    expect(await app.dataSource.manager.existsBy(entity, { id: 987654 })).toBe(false);
   });
 
   test.each([
@@ -89,6 +61,6 @@ describe("Requests for records that do not exist", () => {
     "api/documents/offers/A2024-01-99",
     "api/documents/overdue_notices/M2024-01-99",
   ])("deleting %s reports that it does not exist", async (url) => {
-    await expectNotFound(await fetch(getRequest(server, url, { method: "DELETE" })));
+    expect(await app.send(url, { method: "DELETE" })).toMatchObject(notFound);
   });
 });
