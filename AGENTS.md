@@ -117,7 +117,7 @@ The central work unit representing a scaffolding job for a client.
 Has a title, description, and status lifecycle: `Angebot` → `Vorbereitung` → `Fertig` → `Abgebaut` (optionally `Gesperrt`).
 Carries optional Skonto (early-payment discount) settings that are inherited by Invoices.
 
-An Order has at most one Offer, and can have multiple Invoices and OverdueNotices.
+An Order can have multiple Offers, Invoices and OverdueNotices.
 
 #### `Article`
 
@@ -127,7 +127,7 @@ Item data is **copied** into the Offer/Invoice at the time of selection — not 
 
 #### `Offer`
 
-A price quote attached to an Order (one-to-one).
+A price quote on an Order (many-to-one).
 Tracks status (`-` / `Ausgestellt` / `Bestätigt` / `Abgelehnt`), validity dates, and a list of line items (**OfferItems**).
 
 #### `Invoice`
