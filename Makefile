@@ -61,8 +61,11 @@ start-playwright-services: ## build, seed, and start the playwright backend with
 	cd backend && CONFIG_PATH=../.env.test npx ts-node --require tsconfig-paths/register scripts/seed-local-data.ts --overwrite
 	cd backend && HTTP_PORT=$${PLAYWRIGHT_BACKEND_PORT:-3099} STATIC_FILE_ROOT=dist/static CONFIG_PATH=../.env.test node ./dist/src/index.js
 
+# Without a window system (e.g. WSL without WSLg) pass PLAYWRIGHT_UI_ARGS=--ui-host=0.0.0.0 and open the printed URL.
+PLAYWRIGHT_UI_ARGS ?= --ui
+
 test-e2e-dev: ## run playwright UI tests against the running development instance
-	PLAYWRIGHT_REUSE_EXISTING_SERVER=true PLAYWRIGHT_BACKEND_PORT=3001 npm run test:e2e -- --ui
+	PLAYWRIGHT_REUSE_EXISTING_SERVER=true PLAYWRIGHT_BACKEND_PORT=3001 npm run test:e2e -- $(PLAYWRIGHT_UI_ARGS)
 
 
 deploy-ssh: ## connect to deploy target via ssh
