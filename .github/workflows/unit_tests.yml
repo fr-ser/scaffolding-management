@@ -14,15 +14,11 @@ jobs:
         working-directory: ./backend
     steps:
       - uses: actions/checkout@v7
-      - name: Use Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 26.14.x
-          cache: npm
-          cache-dependency-path: "./backend/package-lock.json"
       - name: Install dependencies
-        run: npm ci
-      - name: test
+        uses: ./.github/actions/install-dependencies
+        with:
+          directories: backend
+      - name: Run tests
         run: npm run test
 
   test-frontend:
@@ -32,27 +28,20 @@ jobs:
         working-directory: ./frontend
     steps:
       - uses: actions/checkout@v7
-      - name: Use Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 26.14.x
-          cache: npm
-          cache-dependency-path: "./frontend/package-lock.json"
       - name: Install dependencies
-        run: npm ci
-      - name: test
+        uses: ./.github/actions/install-dependencies
+        with:
+          directories: frontend
+      - name: Run tests
         run: npm run test
 
   test-root:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Use Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 26.14.x
-          cache: npm
       - name: Install dependencies
-        run: npm ci
-      - name: test
+        uses: ./.github/actions/install-dependencies
+        with:
+          directories: .
+      - name: Run tests
         run: npm run test

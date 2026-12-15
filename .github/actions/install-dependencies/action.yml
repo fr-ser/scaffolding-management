@@ -1,0 +1,58 @@
+name: install-dependencies
+description: |
+  Set up Node.js and install npm dependencies of the given packages.
+  The installed node_modules folders are cached as a whole,
+  keyed on the Node.js version and the package.json and package-lock.json files of the packages.
+  On a cache hit the install step is skipped entirely.
+
+inputs:
+  directories:
+    description: Space-separated package directories, relative to the repository root
+    default: . backend frontend
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      id: setup-node
+      with:
+        node-version-file: .tool-versions
+        # node_modules is cached below, which makes the npm download cache redundant.
+        package-manager-cache: false
+
+    - name: Compute cache key
+      id: cache-key
+      shell: bash
+      env:
+        DIRECTORIES: ${{ inputs.directories }}
+      run: |
+        paths=""
+        manifests=""
+        for dir in $DIRECTORIES; do
+          paths+="$dir/node_modules"$'\n'
+          manifests+="$dir/package.json $dir/package-lock.json "
+        done
+        # The directory list is part of the hash, so jobs installing different packages never share an entry.
+        hash=$( (echo "$DIRECTORIES"; cat $manifests) | sha256sum | cut -d ' ' -f 1)
+        {
+          echo "key=node-modules-${RUNNER_OS}-${RUNNER_ARCH}-node-${{ steps.setup-node.outputs.node-version }}-$hash"
+          echo "paths<<EOF"
+          printf '%s' "$paths"
+          echo "EOF"
+        } >> "$GITHUB_OUTPUT"
+
+    - uses: actions/cache@v6
+      id: cache
+      with:
+        path: ${{ steps.cache-key.outputs.paths }}
+        key: ${{ steps.cache-key.outputs.key }}
+
+    - name: Install dependencies
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        DIRECTORIES: ${{ inputs.directories }}
+      run: |
+        for dir in $DIRECTORIES; do
+          (cd "$dir" && npm ci --no-audit --no-fund)
+        done

@@ -1,6 +1,6 @@
 # Backend
 
-Common commands are listed in the root `README.md`, all Make targets via `make help`.
+Common commands are listed in the root `DEVELOPMENT.md`, all Make targets via `make help`.
 Local commands use the root `.env.development`.
 Users and their passwords for the basic auth are defined there too.
 
@@ -45,16 +45,18 @@ They are excluded from the TypeScript build, so they may no longer match the cur
 
 ## Migrations
 
-To create a migration (replace `update-post-table` with a descriptive name):
+To create a migration from the entity changes, give it a descriptive name:
 
 ```bash
-CONFIG_PATH=../.env.development NODE_OPTIONS='--require tsconfig-paths/register' npx typeorm-ts-node-commonjs migration:generate ./src/migrations/update-post-table --dataSource ./src/db/dataSource.ts
+make db-create-migration NAME=update-post-table
 ```
 
-To run migrations against the development database:
+Review the generated file in `src/migrations/` and commit it together with the entity change.
+
+To run pending migrations against the development database:
 
 ```bash
-CONFIG_PATH=../.env.development NODE_OPTIONS='--require tsconfig-paths/register' npx typeorm-ts-node-commonjs migration:run --dataSource ./src/db/dataSource.ts
+make db-migrate
 ```
 
 For deployed environments see `deployment/README.md`.

@@ -14,7 +14,13 @@ export default tseslint.config(
     ],
   },
   {
-    files: ["tests/**/*.ts"],
+    files: ["tests/**/*.ts", "playwright.config.ts", "deployment/**/*.js"],
     extends: [js.configs.recommended, ...tseslint.configs.recommended, prettierRecommended],
+  },
+  {
+    // Runs directly with Node.js on the server, as CommonJS outside any package.
+    files: ["deployment/**/*.js"],
+    languageOptions: { sourceType: "commonjs" },
+    rules: { "@typescript-eslint/no-require-imports": "off" },
   },
 );

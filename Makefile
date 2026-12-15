@@ -16,6 +16,8 @@ install-all: ## install all the dependencies for both BE and FE
 	npm install
 	cd backend && npm install
 	cd frontend && npm install
+	@# downloads the browser build that the installed Playwright version expects (no-op if present)
+	npx playwright install chromium
 
 # The dev server output is also appended to this file, so /api/logs has something to show locally.
 # The path is relative to backend/ and must match LOG_FILE_PATH in .env.development.
@@ -83,7 +85,7 @@ deploy-build: test-all deploy-build-no-test ## Build, test, and upload to produc
 	@echo ""
 	@echo "make deploy-upgrade"
 
-deploy-build-no-test:
+deploy-build-no-test: ## build and upload to production machine, without tests
 	@# Vite bakes the VITE_* values of .env.production into the frontend bundle at build time.
 	@test -f .env.production || (echo "Production env for the frontend not found!" && exit 1)
 	$(MAKE) build-all
