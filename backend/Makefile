@@ -19,9 +19,11 @@ db-seed-overwrite: ## seed the development database, overwriting existing data
 	npm run build && CONFIG_PATH=../.env.development npx ts-node --require tsconfig-paths/register scripts/seed-local-data.ts --overwrite
 
 # NAME is the descriptive part of the migration's file name, e.g. make db-create-migration NAME=add-order-notes
-db-create-migration: ## generate a migration from the entity changes (requires NAME)
+# This creates an empty migration on purpose: migration:generate would rebuild the tables without STRICT
+# and with TypeORM's own constraint names (see "Migrations" in README.md).
+db-create-migration: ## create an empty migration to write by hand (requires NAME)
 	@test -n "$(NAME)" || (echo "usage: make db-create-migration NAME=<descriptive-name>" && exit 1)
-	CONFIG_PATH=../.env.development NODE_OPTIONS='--require tsconfig-paths/register' npx typeorm-ts-node-commonjs migration:generate ./src/migrations/$(NAME) --dataSource ./src/db/dataSource.ts
+	npx typeorm-ts-node-commonjs migration:create ./src/migrations/$(NAME)
 
 db-migrate: ## run pending migrations against the development database
 	CONFIG_PATH=../.env.development NODE_OPTIONS='--require tsconfig-paths/register' npx typeorm-ts-node-commonjs migration:run --dataSource ./src/db/dataSource.ts

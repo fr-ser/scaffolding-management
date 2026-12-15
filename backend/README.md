@@ -45,13 +45,25 @@ They are excluded from the TypeScript build, so they may no longer match the cur
 
 ## Migrations
 
-To create a migration from the entity changes, give it a descriptive name:
+Migrations are written by hand.
+To create an empty one, give it a descriptive name:
 
 ```bash
 make db-create-migration NAME=update-post-table
 ```
 
-Review the generated file in `src/migrations/` and commit it together with the entity change.
+Write the SQL in the new file in `src/migrations/`, run `npm run format`, and commit it together with the entity change.
+
+We do not generate migrations from the entities with TypeORM's `migration:generate`:
+
+- SQLite cannot change most columns in place, so TypeORM rebuilds the table, and its rebuilt tables are never `STRICT`.
+- The migrations name constraints and indexes by hand (e.g. `FK_order_id`), so TypeORM would rebuild every table to rename them.
+
+When a migration rebuilds a table, create the new table with `STRICT` and copy the rows into it.
+
+The test `src/tests/migrations/entities-match-migrations.test.ts` compares the schema the migrations create with the one the entities describe, ignoring the names of constraints and indexes.
+It fails when an entity changes without a migration, or a migration without the entity.
+It also checks that the migrations create `STRICT` tables.
 
 To run pending migrations against the development database:
 
