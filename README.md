@@ -19,9 +19,21 @@ The following tools are required to use the development setup
 - nodejs (use a version manager like [asdf](https://asdf-vm.com/) or manually conform to the version in `.tool-versions`)
 - npm
 
+macOS works with its preinstalled `make` and shell tools.
+Its file system ignores the case of file names, so an import whose case does not match the file name works locally but fails in CI on Linux.
+
+WSL is the only way to develop on Windows, and it is not tested:
+
+- Clone the repository inside WSL (e.g. in your home folder), not under `/mnt/c/`.
+  On the Windows drive installs and builds are slow, and the dev servers often miss file changes made by Windows editors.
+- Install Node.js inside WSL and check that `which node` does not point to a Windows installation.
+- Do not share `node_modules` between Windows and WSL: some dependencies install platform-specific binaries.
+- If the browser on Windows cannot reach the frontend, start it with `cd frontend && npm run dev -- --host`.
+
 ### Setup
 
 After the tools above are installed you can run `make install-all` to install all dependencies.
+The e2e tests also need the Playwright browser: run `npx playwright install chromium`, or on Linux and WSL `npx playwright install --with-deps chromium` to install its system libraries too.
 
 Then run `cd backend && make db-seed` to create a local database with seed data.
 
@@ -38,6 +50,7 @@ The e2e tests live in the root workspace:
 
 - `npm run test:e2e` runs them against an isolated test database, regenerated from seed data for each run
 - `make test-e2e-dev` runs them with a UI against the running development instance on port 3001
+  (on WSL without WSLg: `make test-e2e-dev PLAYWRIGHT_UI_ARGS=--ui-host=0.0.0.0`, then open the printed URL in a browser)
 
 ## Deployment
 

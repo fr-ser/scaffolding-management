@@ -1,0 +1,7 @@
+# Check out text files with LF line endings on every platform: Prettier, the Makefiles and the
+# shell scripts uploaded to the server expect LF, but Git for Windows converts them to CRLF by default.
+* text=auto eol=lf
+
+# The PDF snapshots are compared line by line with generated PDFs, so they must never be converted.
+*.pdf binary
+*.png binary
