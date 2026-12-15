@@ -31,7 +31,7 @@ export class OverdueNotice {
   @JoinColumn({ name: "order_id" })
   declare order: Order;
 
-  @ManyToMany(() => InvoiceDocument)
+  @ManyToMany(() => InvoiceDocument, (invoice_document) => invoice_document.overdue_notices)
   @JoinTable({
     name: "overdue_notice_invoice_document_junction",
     joinColumn: { name: "overdue_notice_id", referencedColumnName: "id" },

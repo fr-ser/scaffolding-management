@@ -1,6 +1,7 @@
 import {
   Column,
   Entity,
+  Index,
   JoinColumn,
   JoinTable,
   ManyToMany,
@@ -97,6 +98,8 @@ export class OfferDocument extends BaseDocument {
 
 @Entity()
 export class InvoiceDocument extends BaseDocument {
+  // An invoice has at most one document: the route reports a violation as DUPLICATE_DOCUMENT.
+  @Index("IDX_invoice_document_invoice_id_unique", { unique: true })
   @Column({ type: "text" })
   declare invoice_id: number;
 
@@ -128,11 +131,16 @@ export class InvoiceDocument extends BaseDocument {
   @Column({ type: "real", nullable: true })
   declare discount_percentage: number;
 
-  @ManyToMany(() => OverdueNotice)
+  // RESTRICT: an invoice document referenced by an overdue notice cannot be deleted.
+  @ManyToMany(() => OverdueNotice, (overdue_notice) => overdue_notice.invoice_documents, {
+    onDelete: "RESTRICT",
+    onUpdate: "NO ACTION",
+  })
   declare overdue_notices: OverdueNotice[];
 }
 
 @Entity()
+@Index("IDX_credit_note_document_order_id", ["order_id"])
 export class CreditNoteDocument extends BaseDocument {
   @Column({ type: "text" })
   declare credit_note_id: number;
@@ -156,6 +164,8 @@ export class CreditNoteDocument extends BaseDocument {
 
 @Entity()
 export class OverdueNoticeDocument extends BaseDocument {
+  // An overdue notice has at most one document.
+  @Index("IDX_overdue_notice_document_overdue_notice_id_unique", { unique: true })
   @Column({ type: "text" })
   declare overdue_notice_id: number;
 

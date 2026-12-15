@@ -58,6 +58,7 @@ Likewise the backend `task-*` targets append to `backend/cron.log` (`DEV_CRON_LO
 
 - Use the shared helpers: `backend/src/tests/` (`api-utils.ts`, `db.ts`, `factories.ts`), `frontend/src/__tests__/helpers/mocks.ts` and `tests/e2e/helpers.ts`.
 - Backend tests load the migrations from the source code, so they need no build first.
+- `entities-match-migrations.test.ts` fails when the schema the migrations create differs from the entities, or when a table is not `STRICT`.
 - The PDF snapshot tests render the defaults of the document factories, so changing them requires new snapshots (`make generate-pdf-snapshots`).
 
 ## Architecture
@@ -82,7 +83,7 @@ In production, the frontend build is copied into `backend/dist/static/` and serv
 - `pdf/` — PDFKit-based PDF generation (invoice, offer, reminder)
 - `services/` — `email.ts` (Nodemailer), `dropbox.ts` (cloud backup)
 - `tasks/` — Standalone cron job scripts: `backup/`, `overdue_email/`, `prepared_orders_mail/`
-- `migrations/` — TypeORM migration files
+- `migrations/` — TypeORM migrations, written by hand (`make db-create-migration` creates an empty one, never use `migration:generate`): create tables `STRICT`, also when rebuilding one, and declare every constraint and index in the entities too (see "Migrations" in `backend/README.md`)
 
 Path alias: `@/*` → `src/*` (both frontend and backend).
 The frontend aliases `@/global/*` to `backend/src/global/*`.
