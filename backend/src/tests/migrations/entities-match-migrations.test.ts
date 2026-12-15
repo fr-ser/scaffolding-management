@@ -9,12 +9,6 @@ import { loadMigrations, useTemporaryDirectory } from "@/tests/db";
 /** Tables that are not entities. */
 const INTERNAL_TABLES = ["migrations", "sqlite_sequence", "typeorm_metadata"];
 
-/**
- * Tables that the migrations created without STRICT by mistake.
- * Making one STRICT rebuilds it, which fails if stored values do not match the column types.
- */
-const NON_STRICT_TABLES = ["invoice_document_item"];
-
 interface TableSchema {
   columns: string[];
   foreignKeys: string[];
@@ -133,6 +127,6 @@ describe("entities and migrations", () => {
       .filter((table) => !/\)\s*STRICT\s*$/i.test(table.sql))
       .map((table) => table.name);
 
-    expect(nonStrictTables).toEqual(NON_STRICT_TABLES);
+    expect(nonStrictTables).toEqual([]);
   });
 });
