@@ -1,0 +1,102 @@
+# Development
+
+## Prerequisites
+
+Make sure you have the following installed:
+
+- [Node.js](https://nodejs.org/), in the version from `.tool-versions` (recommended via [asdf](https://asdf-vm.com), which picks it up automatically)
+- npm, which comes with Node.js
+- [Make](https://www.gnu.org/software/make/)
+
+### Operating systems
+
+The project is developed on macOS and Linux.
+macOS works with its preinstalled `make` and shell tools.
+Its file system ignores the case of file names, so an import whose case does not match the file name works locally but fails in CI on Linux.
+
+On Windows, use [WSL 2](https://learn.microsoft.com/windows/wsl/install), not Windows itself: the Makefiles and `package.json` scripts need a POSIX shell.
+WSL is not tested.
+
+In WSL:
+
+- Clone the repository inside WSL (e.g. in your home folder), not under `/mnt/c/`.
+  On the Windows drive installs and builds are slow, and the dev servers often miss file changes made by Windows editors.
+- Install Node.js inside WSL and check that `which node` does not point to a Windows installation.
+- Do not share `node_modules` between Windows and WSL: some dependencies install platform-specific binaries.
+- After `make install-all`, install the system libraries that Chromium needs for the e2e tests once: `sudo npx playwright install-deps chromium`.
+  The same applies to other Linux machines.
+- If the browser on Windows cannot reach the frontend, start it with `cd frontend && npm run dev -- --host`.
+- `make test-e2e-dev` opens a window, which needs WSLg (Windows 11); without it see [Testing](#testing).
+
+The repository's `.gitattributes` checks out text files with LF line endings on every platform.
+A clone made before that rule existed, with Git for Windows and its default `core.autocrlf=true`, may still have CRLF line endings; clone it again.
+
+## Project structure
+
+```txt
+.
+├── backend/      # Backend service (API, database, PDFs, scheduled tasks)
+│   ├── src/      # Backend source code
+│   └── Makefile  # Backend-specific commands
+├── frontend/     # Frontend service (UI application)
+│   └── src/      # Frontend source code
+├── tests/e2e/    # Playwright e2e tests
+├── deployment/   # Scripts and docs for the server
+└── Makefile      # Top-level commands (orchestrates backend & frontend)
+```
+
+## Makefile help
+
+You can always see available commands by running:
+
+```bash
+make help
+```
+
+`make help` in `backend/` lists the backend commands.
+
+## Installation
+
+Install all dependencies for backend and frontend, including the Chromium build used by the Playwright e2e tests:
+
+```bash
+make install-all
+```
+
+Run it again after an update of `@playwright/test`, since every Playwright version expects its own browser build.
+
+## Running the project
+
+On first run, create a local database with seed data:
+
+```bash
+cd backend && make db-seed
+```
+
+Then run the following commands in separate terminals:
+
+- Start backend: `make start-be`
+- Start frontend: `make start-fe`
+
+Now open the URL shown by the frontend command.
+
+The login credentials are the `USER_*` values in `.env.development`; `READONLY_*` is a user that may only read data.
+`make start-be` also writes the backend output to `backend/dev.log`, which the hidden debug page and `/api/logs` show (see [`deployment/README.md`](deployment/README.md#logs-and-data-without-ssh)).
+
+## Build for production
+
+Build backend and frontend assets:
+
+```bash
+make build-all
+```
+
+## Testing
+
+Run tests across the entire project: `make test-all`
+
+The e2e tests live in the root workspace:
+
+- `npm run test:e2e` runs them against an isolated test database, regenerated from seed data for each run
+- `make test-e2e-dev` runs them with a UI against the running development instance on port 3001
+  (on WSL without WSLg: `make test-e2e-dev PLAYWRIGHT_UI_ARGS=--ui-host=0.0.0.0`, then open the printed URL in a browser)

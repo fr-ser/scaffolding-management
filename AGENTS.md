@@ -2,6 +2,8 @@
 
 This file provides guidance to AI agents when working with code in this repository.
 
+Keep this file updated when new patterns emerge.
+
 ## Project Overview
 
 Full-stack business management application for a specific scaffolding rental company.
@@ -20,6 +22,14 @@ Everything else goes in a **Makefile**:
 
 When updating dependencies, keep PrimeVue on version 4, `@primeuix/themes` on 2 and `primeicons` on 7 (see `frontend/README.md` for why).
 
+## Documentation
+
+- `README.md`: short overview for people new to the repository (what the app does, quick start, links); keep it short
+- `DEVELOPMENT.md`: developer setup, operating systems, running, testing and building
+- `backend/README.md`: scheduled tasks, e-invoices, scripts and database migrations
+- `frontend/README.md`: frontend notes, e.g. the PrimeVue version
+- `deployment/README.md`: server, deployment, UAT and operations
+
 ## Commands
 
 Run `make help` (in the root or `backend/`) to list all Make targets.
@@ -35,8 +45,8 @@ cd backend && npx vitest run src/tests/someFile.test.ts  # Single backend test f
 ```
 
 In `backend/` and `frontend/`, `npm run test` includes linting (and type checking in the frontend), `npm run format` auto-fixes ESLint and Prettier issues.
-The root `npm run lint` covers the e2e tests in `tests/`.
-Backend Make targets: `db-seed`, `db-seed-overwrite`, `generate-pdf-snapshots`, and `task-*` to run a cron task locally.
+The root `npm run lint` covers the e2e tests in `tests/`, `playwright.config.ts` and the scripts in `deployment/`.
+Backend Make targets: `db-seed`, `db-seed-overwrite`, `db-create-migration NAME=<name>`, `db-migrate`, `generate-pdf-snapshots`, and `task-*` to run a cron task locally.
 
 `npm run test:e2e` uses `.env.test` and regenerates `backend/test.db` from seed data before each run.
 
@@ -186,7 +196,7 @@ Playwright e2e test env file: `.env.test`
 ### Language
 
 The app UI is in German — all user-facing strings (labels, button text, toast messages, error messages, placeholder text) are and must remain German.
-All code must be in English: variable names, function names, comments, type names, test data values, and any other non-user-facing identifiers.
+All code must be in English: variable names, function names, comments, type names, test data values, commit messages, and any other non-user-facing identifiers.
 In tests, UI selector strings (e.g. `getByRole("button", { name: "Speichern" })`) must match the German app text and are the only acceptable exception.
 
 ### Error Handling
@@ -229,6 +239,12 @@ In tests, UI selector strings (e.g. `getByRole("button", { name: "Speichern" })`
 - Use one sentence per line in prose paragraphs (applies to this file and any other markdown docs in this repo).
 - This file is only for agents: the READMEs are for humans and must not refer to it, so put anything humans need there instead.
 
+## CI (GitHub Actions)
+
+Jobs install npm dependencies through the composite action `.github/actions/install-dependencies`.
+It reads the Node.js version from `.tool-versions`, caches the `node_modules` folders of the given packages, keyed on the Node.js version and their `package.json` and `package-lock.json` files, and skips `npm ci` on a cache hit.
+The `deploy` job deliberately does not use it: production builds always start from a fresh `npm ci`.
+
 ## Deployment
 
 See `deployment/README.md`.
@@ -240,3 +256,21 @@ When updating Node.js, change every place listed in "Updating Node.js" in `deplo
 **IMPORTANT: Never run deployment commands.**
 Do not run the `deploy-*` or `uat-*` Makefile targets, the targets in `deployment/Makefile`, `scp` transfers, or SSH commands targeting the server.
 Deployment must always be done manually by the user.
+
+## AI Agent Instructions
+
+- Plans should not include manual testing steps.
+  Verification sections should only reference automated tests (unit, e2e).
+
+- **CRITICAL: Never touch or read production environment files.**
+  Never read, open, inspect, edit, or touch any production environment files in this repository (such as `.env.production` or any file containing production environment configurations).
+  These files contain sensitive production secrets and credentials and must remain strictly untouched and unread by agents under all circumstances.
+
+- **Never read or write gitignored files without approval.**
+  This includes local configuration and environment files (`.env`, `deployment/production/`, `.envrc`) and any other file listed in `.gitignore`.
+  These may contain secrets or configuration that must not be accessed or modified by an agent unless the user explicitly approved it.
+
+- **The local setup must work on macOS and on Linux, including WSL on Windows** (see "Operating systems" in `DEVELOPMENT.md`).
+  Do not hard-code absolute paths of tools or files (e.g. `/usr/bin/curl`, `/tmp/...`); put local files in the package folder and add them to `.gitignore`.
+  Spawn Node.js with `process.execPath`, not `'node'`.
+  Never override `PATH` as a make variable (e.g. `make foo PATH=bar`): make passes it to the recipes as their search path.

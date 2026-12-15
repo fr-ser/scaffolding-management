@@ -18,6 +18,14 @@ db-seed: ## seed the development database
 db-seed-overwrite: ## seed the development database, overwriting existing data
 	npm run build && CONFIG_PATH=../.env.development npx ts-node --require tsconfig-paths/register scripts/seed-local-data.ts --overwrite
 
+# NAME is the descriptive part of the migration's file name, e.g. make db-create-migration NAME=add-order-notes
+db-create-migration: ## generate a migration from the entity changes (requires NAME)
+	@test -n "$(NAME)" || (echo "usage: make db-create-migration NAME=<descriptive-name>" && exit 1)
+	CONFIG_PATH=../.env.development NODE_OPTIONS='--require tsconfig-paths/register' npx typeorm-ts-node-commonjs migration:generate ./src/migrations/$(NAME) --dataSource ./src/db/dataSource.ts
+
+db-migrate: ## run pending migrations against the development database
+	CONFIG_PATH=../.env.development NODE_OPTIONS='--require tsconfig-paths/register' npx typeorm-ts-node-commonjs migration:run --dataSource ./src/db/dataSource.ts
+
 task-prepared-orders-email: ## run the prepared orders email task
 	npm run build && CONFIG_PATH=../.env.development node ./dist/src/tasks/prepared_orders_mail/task.js 2>&1 | tee -a $(DEV_CRON_LOG_FILE)
 

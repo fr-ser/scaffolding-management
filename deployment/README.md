@@ -284,7 +284,7 @@ grep -i -A3 "hook" /var/log/letsencrypt/letsencrypt.log | tail -n 30
 nvm installs Node and its global packages (PM2) per version, and several places name the exact version.
 Changing the version in the repository alone breaks the next deployment, so update the server in the same go.
 
-In the repository, change the version in `.tool-versions`, `node-version` in `.github/workflows/*.yml`, the `interpreter` in `pm2.config.js` and `pm2.uat.config.js`, the cron jobs above, and `@types/node` in `backend/` and `frontend/`.
+In the repository, change the version in `.tool-versions` (CI reads it from there), the `interpreter` in `pm2.config.js` and `pm2.uat.config.js`, the cron jobs above, and `@types/node` in `backend/` and `frontend/`.
 
 On the server, before deploying the new version:
 
