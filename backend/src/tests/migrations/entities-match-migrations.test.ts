@@ -129,4 +129,21 @@ describe("entities and migrations", () => {
 
     expect(nonStrictTables).toEqual([]);
   });
+
+  test("the migrations keep an updated_at trigger on every table with timestamps", async () => {
+    const tables: { name: string }[] = await migrated.query(
+      `SELECT "name" FROM "sqlite_master" WHERE "type" = 'table' AND "sql" LIKE '%"updated_at"%'`,
+    );
+    const triggers: { name: string }[] = await migrated.query(
+      `SELECT "name" FROM "sqlite_master" WHERE "type" = 'trigger'`,
+    );
+    const triggerNames = triggers.map((trigger) => trigger.name);
+
+    expect(tables.length).toBeGreaterThan(0);
+    expect(
+      tables
+        .map((table) => table.name)
+        .filter((name) => !triggerNames.includes(`${name}_update_updated_at`)),
+    ).toEqual([]);
+  });
 });

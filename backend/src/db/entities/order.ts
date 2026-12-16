@@ -15,11 +15,7 @@ export class Order {
   @Column({ type: "real", default: () => "unixepoch('subsec')" })
   declare created_at: number;
 
-  @Column({
-    type: "real",
-    default: () => "unixepoch('subsec')",
-    onUpdate: "unixepoch('subsec')",
-  })
+  @Column({ type: "real", default: () => "unixepoch('subsec')" })
   declare updated_at: number;
 
   @Column({ type: "text" })

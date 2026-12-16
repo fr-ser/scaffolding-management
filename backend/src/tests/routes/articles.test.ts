@@ -22,6 +22,21 @@ describe("Articles routes", () => {
     expect(response).toMatchObject({ status: 200, body: article });
   });
 
+  test("sets the timestamps of a new article itself, in seconds", async () => {
+    const before = Date.now() / 1000;
+    const response = await app.send("api/articles", {
+      method: "POST",
+      // the frontend once sent milliseconds, which were stored
+      body: { ...article, created_at: Date.now(), updated_at: Date.now() },
+    });
+    expect(response.status).toBe(200);
+    const stored = await app.dataSource.manager.findOneByOrFail(Article, { id: response.body.id });
+    for (const timestamp of [stored.created_at, stored.updated_at]) {
+      expect(timestamp).toBeGreaterThanOrEqual(Math.floor(before));
+      expect(timestamp).toBeLessThanOrEqual(Date.now() / 1000 + 1);
+    }
+  });
+
   test.each([
     ["a missing title", { ...article, title: undefined }],
     ["a missing kind", { ...article, kind: undefined }],
