@@ -207,14 +207,12 @@ Be aware of two things:
 
 ### Debug Page
 
-The app has a hidden page at `/debug` with three tabs.
+The app has a page at `/debug` with three tabs.
 "Logs" has a choice between the application and the cron log, a quick filter for the level ("Alle", "Warnungen und Fehler", "Nur Fehler"), a form for the other filters, a scrollable result, and a download button.
 "Datenbank" shows the overview above as a table, with the time in German local time and how long ago it was.
 "SQL" runs read-only queries as described above (Ctrl/Cmd + Enter runs them) and shows the result as a table.
-Only the system administrator sees the page; the read-only user uses the endpoints above instead.
+Only the system administrator sees the page, through the "Debug" item in the menu bar; the read-only user uses the endpoints above instead.
 Both logins are optional and enabled in the `.env` (see [Configuration](../DEVELOPMENT.md#configuration)).
-A double click (or double tap on a phone) on the company name in the menu bar shows or hides a "Debug" item that links to it.
-Opening `/debug` directly shows the item too.
 
 ## CRON
 

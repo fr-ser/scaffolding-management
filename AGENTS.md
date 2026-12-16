@@ -96,7 +96,7 @@ The frontend aliases `@/global/*` to `backend/src/global/*`.
 - `store.ts` — Pinia stores
 - `backendClient.ts` — Axios instance with Basic Auth headers
 - `views/` — 9 page components (ClientList, Client, OrderList, Order, DocumentList, Document, Article, Reporting, Debug)
-- `views/DebugView.vue` — hidden `/debug` page (only with `DEBUG_PAGE_VIEW`) with the tabs "Logs" (`components/debug/DebugLogs.vue`), "Datenbank" (`components/debug/DatabaseOverview.vue`) and "SQL" (`components/debug/SqlQuery.vue`), the last two only with `DATABASE_QUERY`; a double click or double tap on the title in the `NavigationBar` toggles its menu item
+- `views/DebugView.vue` — `/debug` page (only with `DEBUG_PAGE_VIEW`) with the tabs "Logs" (`components/debug/DebugLogs.vue`), "Datenbank" (`components/debug/DatabaseOverview.vue`) and "SQL" (`components/debug/SqlQuery.vue`), the last two only with `DATABASE_QUERY`; the `NavigationBar` shows its menu item to users with `DEBUG_PAGE_VIEW`
 - `components/` — UI components organized by domain (documents/, orders/, articles/, debug/, NavigationBar)
 - `composables/` — Reusable Vue composables
 - `helpers/` — Utility functions

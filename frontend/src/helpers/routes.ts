@@ -47,7 +47,7 @@ export function getOrderEditPath(orderId: string, kind?: DocumentKind, subOrderI
   return path;
 }
 
-/** Hidden developer page, see the debug item of the NavigationBar. */
+/** Developer page for the system administrator, see the debug item of the NavigationBar. */
 export function getDebugPath() {
   return "/debug";
 }
