@@ -42,7 +42,8 @@ export function getRequest(server: Server, url: string, options: RequestOptions 
   const { userName = USER_ADMIN_NAME, method = "GET", params = {}, body } = options;
   const credentials = Buffer.from(`${userName}:${USERS[userName].password}`).toString("base64");
 
-  return new Request(`${getBaseUrl(server)}/${url}?${new URLSearchParams(params)}`, {
+  const query = new URLSearchParams(params).toString();
+  return new Request(`${getBaseUrl(server)}/${url}${query ? `?${query}` : ""}`, {
     method,
     headers: {
       Authorization: `Basic ${credentials}`,
