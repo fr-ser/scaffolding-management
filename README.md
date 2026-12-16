@@ -40,7 +40,7 @@ Each role is one login, whose name and password are set in the `.env` file.
 | AI assistant (read-only API) | `READONLY_USERNAME`, `READONLY_PASSWORD`         | Reading all data, the logs and SQL queries through the API, but changing nothing (optional)        |
 
 - Invoicing may neither create nor delete orders, nor edit clients, articles or attachments, and does not see the article list.
-- The debug tools are for running the app, not for the business: only the system administrator and the AI assistant may read the logs (`/api/logs`) and query the database (`/api/sql`).
+- The debug tools are for running the app, not for the business: only the system administrator and the AI assistant may read the logs (`/api/logs`) and query the database (`/api/sql`, `/api/database`).
   In the UI only the system administrator sees the debug page.
 - The AI assistant login is meant for AI assistants (e.g. a Claude Code cloud session) and developers that investigate problems in production through the API.
   Its variables are still named `READONLY_*`, after what it may do.

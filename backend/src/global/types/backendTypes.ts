@@ -99,6 +99,14 @@ export interface SqlQueryResult {
   truncated: boolean;
 }
 
+/** How many rows a table of a major entity has and when its newest row was created. */
+export interface DatabaseOverviewEntry {
+  table: string;
+  count: number;
+  /** Unix seconds; null for an empty table. */
+  last_created_at: number | null;
+}
+
 export interface UserData {
   permissions: UserPermissions[];
 }

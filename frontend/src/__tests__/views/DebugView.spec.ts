@@ -3,11 +3,13 @@ import { flushPromises, mount } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { getDatabaseOverview } from "@/backendClient";
 import { UserPermissions } from "@/global/types/backendTypes";
 import DebugView from "@/views/DebugView.vue";
 
 vi.mock("@/backendClient", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/backendClient")>()),
+  getDatabaseOverview: vi.fn().mockResolvedValue([]),
   getLogs: vi.fn(),
   runSqlQuery: vi.fn(),
 }));
@@ -47,20 +49,21 @@ describe("DebugView", () => {
   it("shows the logs first and switches to the SQL tab", async () => {
     const wrapper = mountView();
     expect(wrapper.get("h1").text()).toBe("Debug");
-    expect(tabLabels(wrapper)).toEqual(["Logs", "SQL"]);
+    expect(tabLabels(wrapper)).toEqual(["Logs", "Datenbank", "SQL"]);
     expect(isVisible(wrapper.get("#logs-grep").element.closest('[role="tabpanel"]')!)).toBe(true);
     expect(isVisible(wrapper.get("#sql-query").element.closest('[role="tabpanel"]')!)).toBe(false);
 
-    await wrapper.findAll('[role="tab"]')[1].trigger("click");
+    await wrapper.findAll('[role="tab"]')[2].trigger("click");
     await flushPromises();
     expect(isVisible(wrapper.get("#logs-grep").element.closest('[role="tabpanel"]')!)).toBe(false);
     expect(isVisible(wrapper.get("#sql-query").element.closest('[role="tabpanel"]')!)).toBe(true);
   });
 
-  it("hides the SQL tab from users who may not query the database", () => {
+  it("hides the database tabs from users who may not query the database", () => {
     const wrapper = mountView([UserPermissions.DEBUG_PAGE_VIEW, UserPermissions.LOGS_VIEW]);
     expect(tabLabels(wrapper)).toEqual(["Logs"]);
     expect(wrapper.find("#sql-query").exists()).toBe(false);
+    expect(getDatabaseOverview).not.toHaveBeenCalled();
   });
 
   it("shows nothing but a note to users without the debug page", () => {

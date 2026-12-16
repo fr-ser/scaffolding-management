@@ -198,6 +198,8 @@ curl -u "$READONLY_USERNAME" "https://<address>:<https port>/api/sql" \
   -H 'Content-Type: application/json' -d '{"sql": "SELECT id, title FROM \"order\" LIMIT 10"}'
 ```
 
+`GET /api/database/overview` needs the same permission and returns for each major entity (clients, articles, orders, offers, invoices, credit notes, overdue notices and their documents) the table, the number of rows and when the newest row was created (`created_at` in Unix seconds, `null` for an empty table), e.g. `[{ "table": "client", "count": 120, "last_created_at": 1765880000.5 }, ...]`.
+
 Be aware of two things:
 
 - Both logins that may use it can read every table, including all client data.
@@ -205,8 +207,9 @@ Be aware of two things:
 
 ### Debug Page
 
-The app has a hidden page at `/debug` with two tabs.
+The app has a hidden page at `/debug` with three tabs.
 "Logs" has a choice between the application and the cron log, a quick filter for the level ("Alle", "Warnungen und Fehler", "Nur Fehler"), a form for the other filters, a scrollable result, and a download button.
+"Datenbank" shows the overview above as a table, with the time in German local time and how long ago it was.
 "SQL" runs read-only queries as described above (Ctrl/Cmd + Enter runs them) and shows the result as a table.
 Only the system administrator sees the page; the read-only user uses the endpoints above instead.
 Both logins are optional and enabled in the `.env` (see [Configuration](../DEVELOPMENT.md#configuration)).

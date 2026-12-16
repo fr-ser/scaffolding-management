@@ -40,7 +40,8 @@ describe("Read-only user", () => {
       });
 
     expect((await signIn(READONLY_USER!.password)).status).toBe(200);
-    expect((await signIn(USER_ADMIN_PASSWORD)).status).toBe(401);
+    // not another login's password: locally all logins share one
+    expect((await signIn(`${READONLY_USER!.password}-wrong`)).status).toBe(401);
   });
 
   test("can read data", async () => {

@@ -17,7 +17,7 @@ function trackFailedRequests(page: Page) {
 }
 
 test.describe("employee", () => {
-  test.use({ httpCredentials: { username: "mitarbeiter", password: "local4" } });
+  test.use({ httpCredentials: { username: "mitarbeiter", password: "local" } });
 
   test("can only look at orders and clients", async ({ page }) => {
     const failedRequests = trackFailedRequests(page);
@@ -57,7 +57,7 @@ test.describe("employee", () => {
 });
 
 test.describe("invoicing user", () => {
-  test.use({ httpCredentials: { username: "rechnungsverwaltung", password: "local3" } });
+  test.use({ httpCredentials: { username: "rechnungsverwaltung", password: "local" } });
 
   test("can work on sub-orders but not create orders or edit clients", async ({ page }) => {
     const failedRequests = trackFailedRequests(page);
