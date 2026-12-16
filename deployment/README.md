@@ -150,21 +150,8 @@ Only the Admin, Partner and read-only users may read them (`LOGS_VIEW` permissio
 The cron log is always read as `cron.log` from the folder of the application log, where the crontab writes it.
 A missing log file gives an empty response.
 
-Every line the app writes starts with the UTC timestamp and a level, `INFO`, `WARN` or `ERROR`, padded to the same width:
-
-```txt
-2026-01-01T10:00:00.000Z INFO  127.0.0.1 https example.com admin GET /api/clients 200 4738 - 15 ms
-2026-01-01T10:00:01.000Z WARN  ENTITY_NOT_FOUND - Error: ENTITY_NOT_FOUND
-2026-01-01T10:00:02.000Z ERROR Unexpected error in GET /api/orders/1/attachments
-2026-01-01T10:00:02.000Z ERROR TypeError: fetch failed
-2026-01-01T10:00:02.000Z ERROR     at getFilesInFolder (/root/apps/scaffolding/src/services/dropbox.ts:16:21)
-```
-
-Requests are logged with the level of their response: `ERROR` for server errors (5xx), `WARN` for client errors (4xx) and requests the client cancelled, otherwise `INFO`.
-The 401 that asks a browser for the login on its first request is `INFO`, only a 401 for wrong credentials is `WARN`.
-Multi-line entries, e.g. the stack trace of an error, repeat the timestamp and level on every line, so a filter for a level keeps the whole entry.
-A crash of the app or a cron task is logged as `ERROR` before it exits.
-Lines written by other programs and lines from before the levels were added have no level.
+Every line starts with the UTC timestamp and a level, `INFO`, `WARN` or `ERROR` (see [Logging](../DEVELOPMENT.md#logging)), e.g. `2026-01-01T10:00:02.000Z ERROR Unexpected error in GET /api/orders/1/attachments`.
+Lines written by other programs and lines from before the levels were added have none.
 
 The optional query parameters are applied in this order:
 

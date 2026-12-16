@@ -25,7 +25,7 @@ When updating dependencies, keep PrimeVue on version 4, `@primeuix/themes` on 2 
 ## Documentation
 
 - `README.md`: short overview for people new to the repository (what the app does, quick start, links); keep it short
-- `DEVELOPMENT.md`: developer setup, operating systems, running, testing and building
+- `DEVELOPMENT.md`: developer setup, operating systems, running, logging, testing and building
 - `backend/README.md`: scheduled tasks, e-invoices, scripts and database migrations
 - `frontend/README.md`: frontend notes, e.g. the PrimeVue version
 - `deployment/README.md`: server, deployment, UAT and operations
@@ -206,7 +206,9 @@ In tests, UI selector strings (e.g. `getByRole("button", { name: "Speichern" })`
   Pass a caught error as the second argument of `logWarn` / `logError`: it is logged with its stack trace, cause and properties.
 - Every line starts with the ISO timestamp and the padded level (`getLogLevel` parses it), including each line of a multi-line entry, which the `level` filter of `/api/logs` relies on.
   The morgan request logger (`requestLogger` in `helpers/middleware.ts`) writes the same prefix, with the level from `getRequestLogLevel`.
-- `ERROR` is for failures someone must look at (5xx responses, failed tasks), `WARN` for rejected requests (4xx) and unexpected but handled states.
+- `ERROR` is for failures someone must look at (5xx responses, failed tasks), `WARN` for rejected requests (4xx) and unexpected but handled states (see "Logging" in `DEVELOPMENT.md`).
+- Do not log an error and rethrow it: `apiErrorHandler` logs every error that reaches it, with the request.
+  Log in a route only to add context the request line lacks (e.g. the IDs of the documents in a request body).
 - Entry points (`index.ts`, `tasks/*/task.ts`) call `logUncaughtExceptions()` so that crashes are logged with a level too.
 
 ### Error Handling
