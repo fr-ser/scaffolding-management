@@ -84,7 +84,7 @@ In production, the frontend build is copied into `backend/dist/static/` and serv
 - `pdf/` — PDFKit-based PDF generation (invoice, offer, reminder)
 - `services/` — `email.ts` (Nodemailer), `dropbox.ts` (cloud backup)
 - `tasks/` — Standalone cron job scripts: `backup/`, `overdue_email/`, `prepared_orders_mail/`
-- `migrations/` — TypeORM migrations, written by hand (`make db-create-migration` creates an empty one, never use `migration:generate`): create tables `STRICT`, also when rebuilding one, declare every constraint and index in the entities too, and drop the `updated_at` trigger while correcting data (see "Migrations" in `backend/README.md`)
+- `migrations/` — TypeORM migrations, written by hand (`make db-create-migration` creates an empty one, never use `migration:generate`): create tables `STRICT`, also when rebuilding one, and declare every constraint and index in the entities too (see "Migrations" in `backend/README.md`)
 
 Path alias: `@/*` → `src/*` (both frontend and backend).
 The frontend aliases `@/global/*` to `backend/src/global/*`.

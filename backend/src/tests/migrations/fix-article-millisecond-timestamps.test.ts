@@ -7,7 +7,7 @@ import { useMigratedDatabase } from "@/tests/db";
 describe("fix article millisecond timestamps migration", () => {
   const database = useMigratedDatabase(MakeInvoiceDocumentItemStrict1792000000000);
 
-  test("converts millisecond timestamps to seconds and keeps the others", async () => {
+  test("converts millisecond creation timestamps to seconds and keeps the others", async () => {
     const articles = [
       ["Art1", 1747975416655, 1796495609.202],
       ["Art2", 1747975728976, 1747975728976],
@@ -20,25 +20,20 @@ describe("fix article millisecond timestamps migration", () => {
         [id, createdAt, updatedAt],
       );
     }
+    const before = Date.now() / 1000;
     const queryRunner = database.dataSource.createQueryRunner();
     await new FixArticleMillisecondTimestamps1793000000000().up(queryRunner);
     await queryRunner.release();
 
-    expect(
-      await database.dataSource.query(
-        `SELECT "id", "created_at", "updated_at" FROM "article" ORDER BY "id"`,
-      ),
-    ).toEqual([
-      { id: "Art1", created_at: 1747975416.655, updated_at: 1796495609.202 },
-      { id: "Art2", created_at: 1747975728.976, updated_at: 1747975728.976 },
-      { id: "Art3", created_at: 1743447149.5, updated_at: 1743447149.5 },
-    ]);
-
-    // the trigger is back
-    await database.dataSource.query(`UPDATE "article" SET "title" = 'Changed' WHERE "id" = 'Art3'`);
-    const [changed] = await database.dataSource.query(
-      `SELECT "updated_at" FROM "article" WHERE "id" = 'Art3'`,
+    const rows = await database.dataSource.query(
+      `SELECT "id", "created_at", "updated_at" FROM "article" ORDER BY "id"`,
     );
-    expect(changed.updated_at).toBeGreaterThan(1743447149.5);
+    expect(rows.map((row: { created_at: number }) => row.created_at)).toEqual([
+      1747975416.655, 1747975728.976, 1743447149.5,
+    ]);
+    // the trigger sets updated_at of the corrected articles
+    expect(rows[0].updated_at).toBeGreaterThanOrEqual(Math.floor(before));
+    expect(rows[1].updated_at).toBeGreaterThanOrEqual(Math.floor(before));
+    expect(rows[2].updated_at).toBe(1743447149.5);
   });
 });

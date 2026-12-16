@@ -62,8 +62,7 @@ We do not generate migrations from the entities with TypeORM's `migration:genera
 When a migration rebuilds a table, create the new table with `STRICT` and copy the rows into it.
 
 Every table with timestamps has a trigger (`<table>_update_updated_at`) that sets `updated_at` on each update.
-A migration that only corrects data drops the trigger meanwhile and creates it again from its SQL in `sqlite_master` (see `1793000000000-fix-article-millisecond-timestamps.ts`), so the rows keep their real `updated_at`.
-A table rebuild loses its trigger, so create it again too.
+A table rebuild loses the trigger, so create it again.
 
 The test `src/tests/migrations/entities-match-migrations.test.ts` compares the schema the migrations create with the one the entities describe, ignoring the names of constraints and indexes.
 It fails when an entity changes without a migration, or a migration without the entity.

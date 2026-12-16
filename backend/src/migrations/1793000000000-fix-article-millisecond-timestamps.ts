@@ -6,25 +6,16 @@ const MILLISECONDS_THRESHOLD = 1e11;
 /**
  * The frontend used to send `Date.now()` as the timestamps of a new article and the backend
  * stored them, so articles created in the app have their timestamps in milliseconds.
- * The trigger is dropped meanwhile, so the fix does not set `updated_at` to now.
+ * The trigger sets `updated_at` of the corrected articles.
  */
 export class FixArticleMillisecondTimestamps1793000000000 implements MigrationInterface {
   name = "FixArticleMillisecondTimestamps1793000000000";
 
   public async up(queryRunner: QueryRunner): Promise<void> {
-    const [trigger] = (await queryRunner.query(
-      `SELECT "sql" FROM "sqlite_master" WHERE "type" = 'trigger' AND "name" = 'article_update_updated_at'`,
-    )) as { sql: string }[];
-    await queryRunner.query(`DROP TRIGGER "article_update_updated_at"`);
-
-    for (const column of ["created_at", "updated_at"]) {
-      await queryRunner.query(
-        `UPDATE "article" SET "${column}" = "${column}" / 1000 WHERE "${column}" > ?`,
-        [MILLISECONDS_THRESHOLD],
-      );
-    }
-
-    await queryRunner.query(trigger.sql);
+    await queryRunner.query(
+      `UPDATE "article" SET "created_at" = "created_at" / 1000 WHERE "created_at" > ?`,
+      [MILLISECONDS_THRESHOLD],
+    );
   }
 
   public async down(): Promise<void> {
