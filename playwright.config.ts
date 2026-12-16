@@ -16,7 +16,7 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     httpCredentials: {
       username: "admin",
-      password: "local1",
+      password: "local",
     },
     trace: "on-first-retry",
   },
