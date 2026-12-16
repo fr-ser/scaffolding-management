@@ -90,12 +90,16 @@ function formatAge(timestamp: number): string {
         <tbody>
           <tr v-for="entry in entries" :key="entry.table">
             <td>{{ tableLabels[entry.table] ?? entry.table }}</td>
-            <td class="font-mono">{{ entry.table }}</td>
+            <td class="table-name font-mono">{{ entry.table }}</td>
             <td class="number">{{ entry.count.toLocaleString("de-DE") }}</td>
-            <td v-if="entry.last_created_at === null" class="text-gray-400">–</td>
-            <td v-else>
-              {{ formatDateTime(entry.last_created_at) }}
-              <span class="text-gray-500">({{ formatAge(entry.last_created_at) }})</span>
+            <td class="created">
+              <!-- on small screens the header is hidden and this cell gets its own line -->
+              <span class="sm:hidden text-gray-500">Zuletzt erstellt: </span>
+              <span v-if="entry.last_created_at === null" class="text-gray-400">–</span>
+              <template v-else>
+                {{ formatDateTime(entry.last_created_at) }}
+                <span class="text-gray-500">({{ formatAge(entry.last_created_at) }})</span>
+              </template>
             </td>
           </tr>
         </tbody>
@@ -130,5 +134,47 @@ function formatAge(timestamp: number): string {
 
 .database-overview .number {
   text-align: right;
+}
+
+/* small screens (below the `sm` breakpoint): each entry gets two lines instead of four columns */
+@media (width < 40rem) {
+  .database-overview thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .database-overview table,
+  .database-overview tbody {
+    display: block;
+  }
+
+  .database-overview tbody tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: baseline;
+    column-gap: 0.75rem;
+    padding: 0.4rem 0.75rem;
+    border-bottom: 1px solid var(--p-surface-200);
+  }
+
+  .database-overview td {
+    padding: 0;
+    border-bottom: none;
+  }
+
+  .database-overview .table-name {
+    overflow-wrap: anywhere;
+    white-space: normal;
+    font-size: 0.8rem;
+    color: var(--p-surface-500);
+  }
+
+  .database-overview .created {
+    grid-column: 1 / -1;
+    white-space: normal;
+  }
 }
 </style>

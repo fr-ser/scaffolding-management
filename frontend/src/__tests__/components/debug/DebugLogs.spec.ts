@@ -46,7 +46,7 @@ describe("DebugLogs", () => {
       exclude: "health",
       ignoreCase: true,
       context: 2,
-      tail: 500,
+      tail: 30,
     });
     expect(wrapper.get('[data-testid="logs-output"]').text()).toBe("line 1\nline 2");
     expect(wrapper.get('[data-testid="logs-line-count"]').text()).toBe("2 Zeilen");
@@ -96,7 +96,7 @@ describe("DebugLogs", () => {
     expect(getLogs).toHaveBeenCalledTimes(1);
     expect(getLogs).toHaveBeenCalledWith(expect.objectContaining({ source: "cron" }));
     expect(wrapper.get('[data-testid="logs-download"]').attributes("href")).toBe(
-      "/api/logs?source=cron&ignoreCase=true&tail=500&download=true",
+      "/api/logs?source=cron&ignoreCase=true&tail=30&download=true",
     );
   });
 
@@ -111,7 +111,7 @@ describe("DebugLogs", () => {
     );
     expect(isPressed(wrapper, "logs-level", "Nur Fehler")).toBe(true);
     expect(wrapper.get('[data-testid="logs-download"]').attributes("href")).toBe(
-      "/api/logs?level=error&grep=POST&ignoreCase=true&tail=500&download=true",
+      "/api/logs?level=error&grep=POST&ignoreCase=true&tail=30&download=true",
     );
 
     await choose(wrapper, "logs-level", "Warnungen und Fehler");
@@ -172,11 +172,11 @@ describe("DebugLogs", () => {
   it("links the download to the last searched filter", async () => {
     const wrapper = mountView();
     const download = () => wrapper.get('[data-testid="logs-download"]').attributes("href");
-    expect(download()).toBe("/api/logs?ignoreCase=true&tail=500&download=true");
+    expect(download()).toBe("/api/logs?ignoreCase=true&tail=30&download=true");
 
     await wrapper.get("#logs-grep").setValue("Error");
     await search(wrapper);
     await wrapper.get("#logs-grep").setValue("typed but not searched");
-    expect(download()).toBe("/api/logs?grep=Error&ignoreCase=true&tail=500&download=true");
+    expect(download()).toBe("/api/logs?grep=Error&ignoreCase=true&tail=30&download=true");
   });
 });

@@ -31,7 +31,7 @@ const grep = ref("");
 const exclude = ref("");
 // number fields as text: empty means no limit
 const context = ref("");
-const tail = ref("500");
+const tail = ref("30");
 const ignoreCase = ref(true);
 
 /** Typing does not search: only the last searched filter is used. */
