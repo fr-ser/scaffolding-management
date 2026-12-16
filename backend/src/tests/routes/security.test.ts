@@ -113,6 +113,11 @@ describe("request user in the log", () => {
   test("logs a dash without credentials", () => {
     expect(getRequestUser(requestWith())).toBe("-");
   });
+
+  test("marks the rejection that completes a logout", () => {
+    const res = { locals: { loggedOut: true } } as unknown as express.Response;
+    expect(getRequestUser(requestWith("Basic abc"), res)).toBe("logged-out");
+  });
 });
 
 describe("cross-site request guard", () => {

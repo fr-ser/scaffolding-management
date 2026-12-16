@@ -132,9 +132,16 @@ describe("request logger", () => {
 });
 
 describe("getRequestLogLevel", () => {
-  function getLevel(statusCode: number, options: { authorization?: string; sent?: boolean } = {}) {
+  function getLevel(
+    statusCode: number,
+    options: { authorization?: string; sent?: boolean; loggedOut?: boolean } = {},
+  ) {
     const req = { headers: { authorization: options.authorization } } as express.Request;
-    const res = { statusCode, headersSent: options.sent ?? true } as express.Response;
+    const res = {
+      statusCode,
+      headersSent: options.sent ?? true,
+      locals: { loggedOut: options.loggedOut },
+    } as unknown as express.Response;
     return getRequestLogLevel(req, res);
   }
 
@@ -150,6 +157,10 @@ describe("getRequestLogLevel", () => {
   test("is a warning for rejected credentials but not for the browser's first request", () => {
     expect(getLevel(401, { authorization: "Basic abc" })).toBe("WARN");
     expect(getLevel(401)).toBe("INFO");
+  });
+
+  test("is no warning for the rejection that completes a logout", () => {
+    expect(getLevel(401, { authorization: "Basic abc", loggedOut: true })).toBe("INFO");
   });
 
   test("is a warning if the client closed the connection before the response", () => {

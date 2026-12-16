@@ -25,15 +25,17 @@ export function timeoutCheck(
 morgan.token("protocol", (req: express.Request) => req.protocol);
 
 /**
- * The authenticated user, `invalid-credentials` if credentials were sent but rejected, or `-` without credentials.
+ * The authenticated user, `logged-out` if `logoutChallenge` rejected the request,
+ * `invalid-credentials` if credentials were sent but rejected, or `-` without credentials.
  * Morgan logs when the response finishes, so the basic auth running after the logger has set `req.auth` by then.
  */
-export function getRequestUser(req: express.Request): string {
+export function getRequestUser(req: express.Request, res?: express.Response): string {
   const user = (req as Partial<basicAuth.IBasicAuthedRequest>).auth?.user;
   if (user !== undefined) return user;
+  if (res?.locals?.loggedOut) return "logged-out";
   return req.headers.authorization ? "invalid-credentials" : "-";
 }
-morgan.token("user", getRequestUser);
+morgan.token<express.Request, express.Response>("user", getRequestUser);
 
 /**
  * Server errors are errors, client errors warnings.
@@ -43,6 +45,8 @@ export function getRequestLogLevel(req: express.Request, res: express.Response):
   // the client closed the connection before the response was sent
   if (!res.headersSent) return "WARN";
   if (res.statusCode >= 500) return "ERROR";
+  // the rejection that completes a logout, see `logoutChallenge`
+  if (res.locals?.loggedOut) return "INFO";
   if (res.statusCode === 401 && !req.headers.authorization) return "INFO";
   if (res.statusCode >= 400) return "WARN";
   return "INFO";
@@ -98,6 +102,46 @@ export function failedLoginLimiter(options: { limit: number; windowMs: number })
         .send("Zu viele fehlgeschlagene Anmeldungen. Bitte später erneut versuchen.");
     },
   });
+}
+
+export const BASIC_AUTH_REALM = "scaffolding";
+
+/** Set by `POST /api/users/logout` for `logoutChallenge`. */
+export const LOGGED_OUT_COOKIE = "logged_out";
+
+/** A session cookie, only for this app and invisible to its scripts. */
+export function getLoggedOutCookieOptions(req: express.Request): express.CookieOptions {
+  return { path: "/", httpOnly: true, sameSite: "strict", secure: req.secure };
+}
+
+function hasLoggedOutCookie(req: express.Request): boolean {
+  return (req.headers.cookie ?? "")
+    .split(";")
+    .some((cookie) => cookie.trim() === `${LOGGED_OUT_COOKIE}=1`);
+}
+
+/**
+ * Completes a logout: Basic Auth has none, the browser sends the stored credentials until it is closed.
+ * After `POST /api/users/logout` has set the cookie, the next page load is rejected once with a 401,
+ * even with valid credentials, and the cookie is removed.
+ * Browsers drop stored credentials that were rejected and ask for new ones, so the user can log in again.
+ * API requests pass, as the page that logs out may still send some before it reloads.
+ * It runs before the failed login limiter: this is no failed login.
+ */
+export function logoutChallenge(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction,
+) {
+  if (/^\/api(\/|$)/.test(req.path) || !hasLoggedOutCookie(req)) return next();
+
+  res.locals.loggedOut = true;
+  res.clearCookie(LOGGED_OUT_COOKIE, getLoggedOutCookieOptions(req));
+  res
+    .status(401)
+    .set("WWW-Authenticate", `Basic realm="${BASIC_AUTH_REALM}"`)
+    .type("text/plain")
+    .send("Sie wurden abgemeldet. Laden Sie die Seite neu, um sich wieder anzumelden.");
 }
 
 const SAFE_METHODS = ["GET", "HEAD", "OPTIONS"];

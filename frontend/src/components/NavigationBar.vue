@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Button from "primevue/button";
 import Menubar from "primevue/menubar";
 import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
@@ -117,9 +118,21 @@ function isActive(link: string) {
       </RouterLink>
     </template>
     <template #end>
-      <span class="app-title" data-testid="app-title" @click="onTitleClick">
-        {{ VITE_COMPANY_NAME }}
-      </span>
+      <div class="flex items-center">
+        <span class="app-title" data-testid="app-title" @click="onTitleClick">
+          {{ VITE_COMPANY_NAME }}
+        </span>
+        <Button
+          icon="pi pi-sign-out"
+          text
+          rounded
+          severity="secondary"
+          aria-label="Abmelden"
+          v-tooltip.bottom="'Abmelden'"
+          data-testid="logout-button"
+          @click="userStore.logout()"
+        />
+      </div>
     </template>
   </Menubar>
 </template>

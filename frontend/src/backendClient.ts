@@ -306,6 +306,11 @@ export async function getUserData() {
   return response.data as UserData;
 }
 
+/** Makes the server reject the next page load, so the browser forgets the login (see `logoutChallenge`). */
+export async function logout(): Promise<void> {
+  await axiosInstance.post("/api/users/logout");
+}
+
 /** `app` is the application log, `cron` the log of the cron tasks. */
 export type LogSource = "app" | "cron";
 
