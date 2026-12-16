@@ -20,6 +20,7 @@ import {
 } from "@/helpers/middleware";
 import { articlesRouter } from "@/routes/articles";
 import { clientsRouter } from "@/routes/clients";
+import { databaseRouter } from "@/routes/database";
 import { documentsRouter } from "@/routes/documents";
 import { getLogsRouter } from "@/routes/logs";
 import { ordersRouter } from "@/routes/orders";
@@ -110,6 +111,7 @@ export function getApp(options?: {
     }),
   );
   app.use("/api/sql", sqlRouter);
+  app.use("/api/database", databaseRouter);
   // unknown API routes must not fall through to the frontend's index.html
   app.use("/api", (_req, _res, next) => next(new ApiError(ErrorCode.ROUTE_NOT_FOUND, 404)));
   app.use(apiErrorHandler);

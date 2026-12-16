@@ -4,6 +4,7 @@ import axios from "axios";
 import { neverFunction } from "@/global/helpers";
 import { DocumentKind } from "@/global/types/appTypes";
 import type {
+  DatabaseOverviewEntry,
   DropboxFile,
   ErrorCode,
   PaginationResponse,
@@ -346,6 +347,12 @@ export async function getLogs(filter: LogFilter): Promise<string> {
 /** Runs a read-only SQL query on the server (see the `/api/sql` route). */
 export async function runSqlQuery(sql: string): Promise<SqlQueryResult> {
   const response = await axiosInstance.post("/api/sql", { sql });
+  return response.data;
+}
+
+/** The count and newest creation time of each major entity (see the `/api/database` route). */
+export async function getDatabaseOverview(): Promise<DatabaseOverviewEntry[]> {
+  const response = await axiosInstance.get("/api/database/overview");
   return response.data;
 }
 

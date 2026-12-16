@@ -79,6 +79,7 @@ In production, the frontend build is copied into `backend/dist/static/` and serv
 - `routes/` — Express routers per domain: `clients.ts`, `articles.ts`, `users.ts`, `logs.ts`, `orders/`, `documents/`
 - `routes/logs.ts` — `GET /api/logs` serves the application log file (`LOG_FILE_PATH`), or with `source=cron` the cron log (`cron.log` next to it), as plain text, filtered by the pure `filterLog` in `helpers/logFilter.ts` (level, grep, exclude, ignoreCase, context, tail)
 - `routes/sql.ts` — `POST /api/sql` runs one SQL statement that returns rows on a separate read-only connection (`runReadOnlyQuery` in `helpers/sqlQuery.ts`, at most `MAX_SQL_ROWS`), for users with the `DATABASE_QUERY` permission
+- `routes/database.ts` — `GET /api/database/overview` returns the row count and newest `created_at` of each major entity, for users with the `DATABASE_QUERY` permission
 - `schemas/` — zod schemas for request bodies, query and route parameters, applied with the `validateRequest` middleware
 - `pdf/` — PDFKit-based PDF generation (invoice, offer, reminder)
 - `services/` — `email.ts` (Nodemailer), `dropbox.ts` (cloud backup)
@@ -95,7 +96,7 @@ The frontend aliases `@/global/*` to `backend/src/global/*`.
 - `store.ts` — Pinia stores
 - `backendClient.ts` — Axios instance with Basic Auth headers
 - `views/` — 9 page components (ClientList, Client, OrderList, Order, DocumentList, Document, Article, Reporting, Debug)
-- `views/DebugView.vue` — hidden `/debug` page (only with `DEBUG_PAGE_VIEW`) with the tabs "Logs" (`components/debug/DebugLogs.vue`) and "SQL" (`components/debug/SqlQuery.vue`, only with `DATABASE_QUERY`); a double click or double tap on the title in the `NavigationBar` toggles its menu item
+- `views/DebugView.vue` — hidden `/debug` page (only with `DEBUG_PAGE_VIEW`) with the tabs "Logs" (`components/debug/DebugLogs.vue`), "Datenbank" (`components/debug/DatabaseOverview.vue`) and "SQL" (`components/debug/SqlQuery.vue`), the last two only with `DATABASE_QUERY`; a double click or double tap on the title in the `NavigationBar` toggles its menu item
 - `components/` — UI components organized by domain (documents/, orders/, articles/, debug/, NavigationBar)
 - `composables/` — Reusable Vue composables
 - `helpers/` — Utility functions
@@ -156,7 +157,7 @@ The roles are documented in "Roles" in `README.md`; update it when permissions c
 - **Invoicing** can manage documents and update orders but not edit clients/articles
 - **Employee** is read-only
 - The optional **system administrator** (`USER_SYSADMIN_NAME` / `USER_SYSADMIN_PASSWORD`) has every permission
-- Only the system administrator and the read-only user have the debug endpoint permissions `LOGS_VIEW` (`/api/logs`) and `DATABASE_QUERY` (`/api/sql`)
+- Only the system administrator and the read-only user have the debug endpoint permissions `LOGS_VIEW` (`/api/logs`) and `DATABASE_QUERY` (`/api/sql`, `/api/database`)
 - Only the system administrator has `DEBUG_PAGE_VIEW`, which only the frontend checks, to show the debug page
 
 Users and passwords are configured via environment variables.

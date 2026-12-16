@@ -6,6 +6,7 @@ import TabPanels from "primevue/tabpanels";
 import Tabs from "primevue/tabs";
 import { computed } from "vue";
 
+import DatabaseOverview from "@/components/debug/DatabaseOverview.vue";
 import DebugLogs from "@/components/debug/DebugLogs.vue";
 import SqlQuery from "@/components/debug/SqlQuery.vue";
 import { UserPermissions } from "@/global/types/backendTypes";
@@ -26,11 +27,15 @@ const canQueryDatabase = computed(() =>
     <Tabs v-else value="logs">
       <TabList>
         <Tab value="logs">Logs</Tab>
+        <Tab v-if="canQueryDatabase" value="database">Datenbank</Tab>
         <Tab v-if="canQueryDatabase" value="sql">SQL</Tab>
       </TabList>
       <TabPanels>
         <TabPanel value="logs">
           <DebugLogs />
+        </TabPanel>
+        <TabPanel v-if="canQueryDatabase" value="database">
+          <DatabaseOverview />
         </TabPanel>
         <TabPanel v-if="canQueryDatabase" value="sql">
           <SqlQuery />
