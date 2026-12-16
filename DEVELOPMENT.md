@@ -84,6 +84,40 @@ The login credentials are the `USER_*` values in `.env.development`, one per rol
 `USER_SYSADMIN_*` is the only login that sees the debug page; `READONLY_*` is the API user for AI assistants that may only read data.
 `make start-be` also writes the backend output to `backend/dev.log`, which the hidden debug page and `/api/logs` show (see [`deployment/README.md`](deployment/README.md#logs-and-data-without-ssh)).
 
+## Configuration
+
+The backend reads its configuration from the `.env` file in its working directory, or from the file in `CONFIG_PATH` (e.g. `CONFIG_PATH=../.env.development` for the local commands).
+The frontend build reads the `VITE_*` variables from the same file and builds them into the code, so changing them needs a new build (see [Environment](deployment/README.md#environment) for the production files).
+`.env.development` (local development and backend tests) and `.env.test` (e2e tests) contain every variable with values for local use.
+
+The app does not start if a required variable is missing.
+
+| Variable                                                                                       | Required         | Purpose                                                                                                               |
+| ---------------------------------------------------------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `HTTP_PORT`                                                                                    | no (`3001`)      | Port of the HTTP server                                                                                               |
+| `USE_HTTPS`                                                                                    | no (`false`)     | `true` serves HTTPS and redirects HTTP requests to it                                                                 |
+| `HTTPS_PORT`, `HTTPS_KEY_PATH`, `HTTPS_CERT_PATH`, `HTTPS_CA_PATH`                             | with `USE_HTTPS` | Port, private key, certificate and certificate chain of the HTTPS server                                              |
+| `STATIC_FILE_ROOT`                                                                             | no (`static`)    | Folder of the frontend build and of the logo and favicon (see [Images](deployment/README.md#images-logo-and-favicon)) |
+| `DB_PATH`                                                                                      | yes              | SQLite database file                                                                                                  |
+| `LOG_FILE_PATH`                                                                                | no (`app.log`)   | Application log that the debug tools show; the cron log is `cron.log` in the same folder                              |
+| `DROPBOX_CLIENT_ID`, `DROPBOX_CLIENT_SECRET`, `DROPBOX_REFRESH_TOKEN`                          | yes              | Dropbox app for the backups and the order attachments                                                                 |
+| `APP_MAIL_HOST`, `APP_MAIL_PORT`, `APP_MAIL_USER`, `APP_MAIL_PASSWORD`                         | yes              | SMTP server that sends all emails                                                                                     |
+| `APP_MAIL_FROM`                                                                                | yes              | Sender of the emails of the scheduled tasks                                                                           |
+| `APP_MAIL_INVOICE_FROM`                                                                        | yes              | Sender of the documents sent to clients                                                                               |
+| `APP_MAIL_PAGE_URL`                                                                            | yes              | Address of the app, linked in the emails of the scheduled tasks                                                       |
+| `OWNER_EMAIL`                                                                                  | yes              | Receives the emails about overdue invoices and prepared orders                                                        |
+| `TECH_EMAIL`                                                                                   | yes              | Receives failed backups                                                                                               |
+| `USER_ADMIN_*`, `USER_PARTNER_*`, `USER_INVOICING_*`, `USER_EMPLOYEE_*` (`_NAME`, `_PASSWORD`) | yes              | Logins of the business roles (see [Roles](README.md#roles))                                                           |
+| `USER_SYSADMIN_NAME`, `USER_SYSADMIN_PASSWORD`                                                 | no               | Login of the system administrator, the only one with the debug page                                                   |
+| `READONLY_USERNAME`, `READONLY_PASSWORD`                                                       | no               | Read-only API login for AI assistants and developers                                                                  |
+| `VITE_COMPANY_*`                                                                               | yes              | Company name, address, contact, tax and bank details for the documents, emails and the menu bar                       |
+| `VITE_UAT`                                                                                     | no               | `true` shows the UAT banner; set by the UAT build (`make uat-deploy`), not in the `.env`                              |
+
+All login names must differ from each other.
+The optional logins are only enabled if both of their variables are set; setting only one of them stops the app from starting.
+Without `USER_SYSADMIN_*` nobody can open the debug page, as the business roles have no access to the debug tools.
+To change a variable on the server, edit `~/apps/scaffolding/.env` and restart the app with `pm2 restart scaffolding` (a `VITE_*` variable also needs a new deployment, see [Environment](deployment/README.md#environment)).
+
 ## Logging
 
 The backend logs with `logInfo`, `logWarn` and `logError` from `backend/src/helpers/logging.ts`.

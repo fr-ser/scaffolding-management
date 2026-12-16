@@ -48,7 +48,7 @@ Each role is one login, whose name and password are set in the `.env` file.
   It can log in to the UI too, which then shows only what it may read.
 - The two optional logins are off unless both of their variables are set, and their names must differ from all other logins.
 
-See [deployment/README.md](deployment/README.md#logs-and-data-without-ssh) for the debug tools and how to enable the optional logins.
+See [Configuration](DEVELOPMENT.md#configuration) for the login variables and [deployment/README.md](deployment/README.md#logs-and-data-without-ssh) for the debug tools.
 
 ## Documentation
 

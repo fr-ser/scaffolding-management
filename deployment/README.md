@@ -13,6 +13,8 @@ When the environment files need to be updated it has to be done in two places:
   - This needs to be done on the remote before restarting the backend
   - Each upgrade carries it over from the previous install
 
+All variables, required and optional, are listed in [Configuration](../DEVELOPMENT.md#configuration).
+
 ## Images (Logo and Favicon)
 
 The PNGs in `frontend/public/` (`logo_pdf.png` for the PDF header, `favicon.png`) are placeholders, so the real branding stays out of git and CI.
@@ -207,30 +209,9 @@ The app has a hidden page at `/debug` with two tabs.
 "Logs" has a choice between the application and the cron log, a quick filter for the level ("Alle", "Warnungen und Fehler", "Nur Fehler"), a form for the other filters, a scrollable result, and a download button.
 "SQL" runs read-only queries as described above (Ctrl/Cmd + Enter runs them) and shows the result as a table.
 Only the system administrator sees the page; the read-only user uses the endpoints above instead.
+Both logins are optional and enabled in the `.env` (see [Configuration](../DEVELOPMENT.md#configuration)).
 A double click (or double tap on a phone) on the company name in the menu bar shows or hides a "Debug" item that links to it.
 Opening `/debug` directly shows the item too.
-
-### Optional Logins: System Administrator and Read-Only User
-
-Two logins for the debug tools are optional (see [Roles](../README.md#roles)):
-
-- The system administrator may do everything the Admin may, and also read the logs, query the database and open the debug page.
-- The read-only user is an API login for AI assistants (e.g. a Claude Code cloud session) and developers.
-  It may read all data, the logs and the database, but cannot change anything (only GET requests, the PDF download, and read-only SQL queries).
-
-To enable one, add both of its variables to `~/apps/scaffolding/.env` and restart the app with `pm2 restart scaffolding`:
-
-```txt
-USER_SYSADMIN_NAME=<name>
-USER_SYSADMIN_PASSWORD=<long random password>
-READONLY_USERNAME=<name>
-READONLY_PASSWORD=<long random password>
-```
-
-Set both variables of a login or neither; the names must differ from the other users, otherwise the app does not start.
-Upgrades carry the `.env` over, so this is a one-time setup.
-To disable a login again, remove its two lines and restart the app.
-Without the system administrator, nobody can open the debug page: the Admin and Partner logins no longer have access to the debug tools.
 
 ## CRON
 
