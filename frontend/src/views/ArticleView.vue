@@ -39,8 +39,9 @@ function createNewArticle() {
     kind: ArticleKind.heading,
     title: "",
     description: "",
-    created_at: Date.now(),
-    updated_at: Date.now(),
+    // placeholders: the backend ignores them and sets the timestamps (in seconds) itself
+    created_at: 0,
+    updated_at: 0,
   });
 }
 

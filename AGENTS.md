@@ -58,7 +58,7 @@ Likewise the backend `task-*` targets append to `backend/cron.log` (`DEV_CRON_LO
 
 - Use the shared helpers: `backend/src/tests/` (`api-utils.ts`, `db.ts`, `factories.ts`), `frontend/src/__tests__/helpers/mocks.ts` and `tests/e2e/helpers.ts`.
 - Backend tests load the migrations from the source code, so they need no build first.
-- `entities-match-migrations.test.ts` fails when the schema the migrations create differs from the entities, or when a table is not `STRICT`.
+- `entities-match-migrations.test.ts` fails when the schema the migrations create differs from the entities, when a table is not `STRICT`, or when a table with timestamps lacks its `updated_at` trigger.
 - The PDF snapshot tests render the defaults of the document factories, so changing them requires new snapshots (`make generate-pdf-snapshots`).
 
 ## Architecture
@@ -96,7 +96,7 @@ The frontend aliases `@/global/*` to `backend/src/global/*`.
 - `store.ts` — Pinia stores
 - `backendClient.ts` — Axios instance with Basic Auth headers
 - `views/` — 9 page components (ClientList, Client, OrderList, Order, DocumentList, Document, Article, Reporting, Debug)
-- `views/DebugView.vue` — hidden `/debug` page (only with `DEBUG_PAGE_VIEW`) with the tabs "Logs" (`components/debug/DebugLogs.vue`), "Datenbank" (`components/debug/DatabaseOverview.vue`) and "SQL" (`components/debug/SqlQuery.vue`), the last two only with `DATABASE_QUERY`; a double click or double tap on the title in the `NavigationBar` toggles its menu item
+- `views/DebugView.vue` — `/debug` page (only with `DEBUG_PAGE_VIEW`) with the tabs "Logs" (`components/debug/DebugLogs.vue`), "Datenbank" (`components/debug/DatabaseOverview.vue`) and "SQL" (`components/debug/SqlQuery.vue`), the last two only with `DATABASE_QUERY`; the `NavigationBar` shows its menu item to users with `DEBUG_PAGE_VIEW`
 - `components/` — UI components organized by domain (documents/, orders/, articles/, debug/, NavigationBar)
 - `composables/` — Reusable Vue composables
 - `helpers/` — Utility functions
@@ -246,7 +246,7 @@ In tests, UI selector strings (e.g. `getByRole("button", { name: "Speichern" })`
 
 - Business dates (e.g. `invoice_date`, `offer_date`, `service_dates`) are calendar dates without time or timezone, stored and sent as `YYYY-MM-DD` strings.
   The API rejects anything else.
-- Timestamps are only the database-managed `created_at` / `updated_at` columns, stored as Unix seconds.
+- Timestamps are only the database-managed `created_at` / `updated_at` columns, stored as Unix seconds (`unixepoch('subsec')` defaults and the `updated_at` triggers); the API never stores timestamps sent by a client.
   The `_at` suffix is reserved for them.
 - Calendar dates refer to German local time: use `getBusinessDate()` in the backend for "today" and `formatDateToIsoString` in the frontend (never `toISOString`, which converts to UTC and can shift the day).
 
