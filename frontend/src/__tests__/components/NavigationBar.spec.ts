@@ -1,11 +1,13 @@
 import { createTestingPinia } from "@pinia/testing";
 import { flushPromises, mount } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
+import Tooltip from "primevue/tooltip";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 
 import NavigationBar from "@/components/NavigationBar.vue";
 import { UserPermissions } from "@/global/types/backendTypes";
+import { useUserStore } from "@/store";
 
 /** Menubar switches to its mobile layout (a button that opens the items) if the query matches. */
 function stubMatchMedia(isMobile: boolean) {
@@ -26,6 +28,7 @@ async function mountAt(path: string, permissions?: UserPermissions[]) {
   await router.isReady();
   const wrapper = mount(NavigationBar, {
     global: {
+      directives: { tooltip: Tooltip },
       plugins: [
         router,
         PrimeVue,
@@ -127,6 +130,13 @@ describe("NavigationBar", () => {
     expect(activeLabels(wrapper)).toEqual(["Debug"]);
   });
 
+  it("logs out with the button", async () => {
+    const { wrapper } = await mountAt("/clients");
+    const userStore = useUserStore();
+    await wrapper.get('[data-testid="logout-button"]').trigger("click");
+    expect(userStore.logout).toHaveBeenCalledOnce();
+  });
+
   it("behaves the same in the mobile layout", async () => {
     stubMatchMedia(true);
     const { wrapper, router } = await mountAt("/clients");
@@ -138,5 +148,7 @@ describe("NavigationBar", () => {
     await clickTitle(wrapper, 200);
     expect(router.currentRoute.value.path).toBe("/clients");
     expect(itemLabels(wrapper)).toContain("Debug");
+    // the logout stays visible without opening the menu
+    expect(wrapper.get('[data-testid="logout-button"]').isVisible()).toBe(true);
   });
 });

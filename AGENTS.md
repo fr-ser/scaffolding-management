@@ -162,6 +162,11 @@ The roles are documented in "Roles" in `README.md`; update it when permissions c
 
 Users and passwords are configured via environment variables.
 
+Basic Auth has no logout, so the logout button in the `NavigationBar` calls `POST /api/users/logout`, which sets the session cookie `logged_out`, and reloads the page.
+`logoutChallenge` (`helpers/middleware.ts`) then rejects that page load (not the API requests) once with a 401 and removes the cookie, so the browser drops the stored credentials and asks for new ones.
+It runs before `failedLoginLimiter`, because the rejection is no failed login.
+Playwright answers every login prompt with the `httpCredentials` of its config, also in `browser.newContext()`, so `tests/e2e/logout.spec.ts` passes `httpCredentials: undefined` and logs in through credentials in the URL.
+
 `failedLoginLimiter` (`helpers/middleware.ts`) runs before the Basic Auth and blocks an IP address for 15 minutes after 10 rejected logins.
 Only requests with credentials that get a 401 count, so the browser's first request without credentials does not.
 With `USE_HTTPS`, plain HTTP requests are redirected to HTTPS, except the public health and ACME endpoints.

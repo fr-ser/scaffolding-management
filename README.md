@@ -29,6 +29,8 @@ Then open the URL that `make start-fe` prints and log in with one of the `USER_*
 
 Everyone logs in with HTTP Basic Auth.
 Each role is one login, whose name and password are set in the `.env` file.
+The browser asks for the login and remembers it until it is closed or the user clicks the logout button (the arrow at the top right).
+After the logout the browser asks for a login again, so another user can log in.
 
 | Role                         | Login variables                                  | Access                                                                                             |
 | ---------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |

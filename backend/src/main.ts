@@ -11,10 +11,12 @@ import { CRON_LOG_FILE_PATH, LOG_FILE_PATH, STATIC_FILE_ROOT } from "@/config";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import {
+  BASIC_AUTH_REALM,
   apiErrorHandler,
   crossSiteRequestGuard,
   failedLoginLimiter,
   httpsRedirect,
+  logoutChallenge,
   requestLogger,
   timeoutCheck,
 } from "@/helpers/middleware";
@@ -77,11 +79,13 @@ export function getApp(options?: {
   }
 
   app.use(crossSiteRequestGuard);
+  // before the failed login limiter, as its rejection is no failed login
+  app.use(logoutChallenge);
   app.use(failedLoginLimiter(options?.failedLoginLimit ?? FAILED_LOGIN_LIMIT));
   app.use(
     basicAuth({
       challenge: true,
-      realm: "scaffolding",
+      realm: BASIC_AUTH_REALM,
       users: Object.entries(USERS).reduce(
         (acc, [name, { password }]) => {
           acc[name] = password;

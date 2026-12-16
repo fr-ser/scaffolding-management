@@ -115,6 +115,7 @@ Every line starts with the UTC timestamp and the level, padded to the same width
 
 Requests are logged with the level of their response: 5xx is `ERROR`, 4xx and requests the client cancelled are `WARN`.
 The 401 that asks a browser for the login on its first request is `INFO`, only a 401 for wrong credentials is `WARN`.
+The 401 that completes a logout is `INFO` too, with the user `logged-out`.
 
 An error passed to `logWarn` or `logError` is logged with its stack trace, cause and properties.
 Multi-line entries like these repeat the timestamp and level on every line, so the level filter of the [log endpoint](deployment/README.md#log-endpoint) keeps the whole entry.
