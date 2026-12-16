@@ -1,7 +1,7 @@
 import { DataSource, DataSourceOptions } from "typeorm";
 
 import { getDataSourceConfig } from "@/db/dataSource";
-import { log } from "@/helpers/logging";
+import { logInfo } from "@/helpers/logging";
 
 let AppDataSource: DataSource;
 
@@ -30,6 +30,6 @@ export async function initializeAppDataSource(
 export async function closeDatabase() {
   if (AppDataSource) {
     await AppDataSource.destroy();
-    log(`Closed database`);
+    logInfo("Closed database");
   }
 }

@@ -6,7 +6,7 @@ import Database from "better-sqlite3";
 
 import { DB_PATH, DROPBOX_PATH_PREFIX } from "@/config";
 import { getBusinessDate } from "@/helpers/dates";
-import { log } from "@/helpers/logging";
+import { logInfo } from "@/helpers/logging";
 import { deleteFile, getFilesInFolder, uploadFile } from "@/services/dropbox";
 
 /**
@@ -34,7 +34,7 @@ export async function backupDatabase() {
     await fs.rm(temporaryFolder, { recursive: true, force: true });
   }
 
-  log(`Uploaded database for ${today}`);
+  logInfo(`Uploaded database for ${today}`);
 
   const existingBackups = await getFilesInFolder(`${DROPBOX_PATH_PREFIX}/backup/database/`);
 
@@ -75,14 +75,14 @@ export async function backupDatabase() {
     }
   }
 
-  log(`Found ${fileDates.length} backup files. Keeping ${keep.size}.`);
+  logInfo(`Found ${fileDates.length} backup files. Keeping ${keep.size}.`);
 
   for (const file of fileDates) {
     if (!keep.has(file.filename)) {
       await deleteFile(`${DROPBOX_PATH_PREFIX}/backup/database/${file.filename}`);
-      log(`Deleted: ${file.filename}`);
+      logInfo(`Deleted: ${file.filename}`);
     }
   }
 
-  log("Finished database backup");
+  logInfo("Finished database backup");
 }

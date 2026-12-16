@@ -22,6 +22,11 @@ describe("getLogsUrl", () => {
     );
   });
 
+  it("filters by level", () => {
+    expect(getLogsUrl({ level: "error", tail: 100 })).toBe("/api/logs?level=error&tail=100");
+    expect(getLogsUrl({ source: "cron", level: "warn" })).toBe("/api/logs?source=cron&level=warn");
+  });
+
   it("selects the cron log", () => {
     expect(getLogsUrl({ source: "cron", tail: 100 }, { download: true })).toBe(
       "/api/logs?source=cron&tail=100&download=true",

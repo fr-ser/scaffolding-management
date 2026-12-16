@@ -13,12 +13,14 @@ import {
   USE_HTTPS,
 } from "@/config";
 import { closeDatabase, initializeAppDataSource } from "@/db";
-import { log } from "@/helpers/logging";
+import { logError, logInfo, logUncaughtExceptions } from "@/helpers/logging";
 import { assertRequiredImages } from "@/helpers/requiredImages";
 import { getApp } from "@/main";
 
+logUncaughtExceptions();
+
 async function main() {
-  log("Starting application");
+  logInfo("Starting application");
   assertRequiredImages(STATIC_FILE_ROOT);
 
   const app = getApp({
@@ -27,7 +29,7 @@ async function main() {
   });
 
   await initializeAppDataSource(DB_PATH);
-  log(`Initialized database at ${DB_PATH}`);
+  logInfo(`Initialized database at ${DB_PATH}`);
 
   if (USE_HTTPS) {
     const httpsServer = https
@@ -41,18 +43,18 @@ async function main() {
       )
       .listen(HTTPS_PORT, (error?: Error) => {
         if (error) throw error;
-        log(`HTTPS app started on port ${(httpsServer.address() as AddressInfo).port}`);
+        logInfo(`HTTPS app started on port ${(httpsServer.address() as AddressInfo).port}`);
       });
   }
 
   const httpServer = app.listen(HTTP_PORT, (error?: Error) => {
     if (error) throw error;
-    log(`HTTP app started on port ${(httpServer.address() as AddressInfo).port}`);
+    logInfo(`HTTP app started on port ${(httpServer.address() as AddressInfo).port}`);
   });
 }
 
 main().catch((err) => {
-  log(`Closing due to error: ${err}`);
+  logError("Closing due to an error", err);
   process.exitCode = 1;
   return closeDatabase();
 });

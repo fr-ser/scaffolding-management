@@ -21,7 +21,7 @@ import { ErrorCode } from "@/global/types/backendTypes";
 import { CreditNoteDocument, InvoiceDocument, OrderItem } from "@/global/types/entities";
 import { GENERIC_UNIT_CODE, getItemUnitCode } from "@/global/units";
 import { ApiError } from "@/helpers/apiErrors";
-import { log } from "@/helpers/logging";
+import { logError, logInfo, logWarn } from "@/helpers/logging";
 
 class InvoiceValidationError extends ApiError {
   constructor(detail: string) {
@@ -36,9 +36,9 @@ export class CreditNoteValidationError extends ApiError {
 }
 
 const logger = {
-  log: (message: string) => log(message),
-  warn: (message: string) => log(`Warning: ${message}`),
-  error: (message: string) => log(`Error: ${message}`),
+  log: logInfo,
+  warn: logWarn,
+  error: logError,
 };
 const schema = structuredClone(invoiceSchema);
 new FormatFactoryService().createFormatService("factur-x-en16931", logger).patchSchema(schema);
@@ -50,7 +50,7 @@ const validateInvoiceSchema = new Ajv2019({
 
 export function validateZugferdInvoiceData(invoice: Invoice): void {
   if (!validateInvoiceSchema(structuredClone(invoice))) {
-    log(`Invalid e-invoice data: ${JSON.stringify(validateInvoiceSchema.errors)}`);
+    logWarn(`Invalid e-invoice data: ${JSON.stringify(validateInvoiceSchema.errors)}`);
     throw new InvoiceValidationError("E-invoice data is invalid.");
   }
 }

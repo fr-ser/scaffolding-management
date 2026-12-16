@@ -41,6 +41,7 @@ describe("DebugLogs", () => {
 
     expect(getLogs).toHaveBeenCalledWith({
       source: "app",
+      level: undefined,
       grep: "Error|POST",
       exclude: "health",
       ignoreCase: true,
@@ -62,6 +63,7 @@ describe("DebugLogs", () => {
     await search(wrapper);
     expect(getLogs).toHaveBeenCalledWith({
       source: "app",
+      level: undefined,
       grep: undefined,
       exclude: undefined,
       ignoreCase: false,
@@ -78,6 +80,26 @@ describe("DebugLogs", () => {
     expect(wrapper.get('[data-testid="logs-download"]').attributes("href")).toBe(
       "/api/logs?source=cron&ignoreCase=true&tail=500&download=true",
     );
+  });
+
+  it("searches for errors or warnings with the level filter", async () => {
+    const wrapper = mountView();
+    expect(wrapper.get<HTMLInputElement>("#logs-level-all").element.checked).toBe(true);
+
+    await wrapper.get("#logs-level-error").setValue(true);
+    await search(wrapper);
+    expect(getLogs).toHaveBeenLastCalledWith(expect.objectContaining({ level: "error" }));
+    expect(wrapper.get('[data-testid="logs-download"]').attributes("href")).toBe(
+      "/api/logs?level=error&ignoreCase=true&tail=500&download=true",
+    );
+
+    await wrapper.get("#logs-level-warn").setValue(true);
+    await search(wrapper);
+    expect(getLogs).toHaveBeenLastCalledWith(expect.objectContaining({ level: "warn" }));
+
+    await wrapper.get("#logs-level-all").setValue(true);
+    await search(wrapper);
+    expect(getLogs).toHaveBeenLastCalledWith(expect.objectContaining({ level: undefined }));
   });
 
   it("shows when nothing matches", async () => {

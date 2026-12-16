@@ -29,7 +29,7 @@ vi.mock("@/services/dropbox", () => ({
   getFilesInFolder: vi.fn().mockResolvedValue([]),
   uploadFile: vi.fn(),
 }));
-vi.mock("@/helpers/logging", () => ({ log: vi.fn() }));
+vi.mock("@/helpers/logging", () => ({ logInfo: vi.fn(), logWarn: vi.fn(), logError: vi.fn() }));
 
 describe("database backup", () => {
   const checkDirectory = mkdtempSync(path.join(os.tmpdir(), "database-backup-check-"));

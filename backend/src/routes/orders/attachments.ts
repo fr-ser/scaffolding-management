@@ -7,7 +7,7 @@ import { checkPermissionMiddleware } from "@/authorization";
 import { DROPBOX_PATH_PREFIX } from "@/config";
 import { DropboxFile, ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
-import { log } from "@/helpers/logging";
+import { logError } from "@/helpers/logging";
 import { parsePayload, validateParam } from "@/helpers/validateRequest";
 import { pathSegment } from "@/schemas/documents";
 import { deleteFile, getFileDownloadLink, getFilesInFolder, uploadFile } from "@/services/dropbox";
@@ -21,7 +21,7 @@ attachmentsRouter.get("/", async (req: express.Request, res: express.Response) =
   try {
     files = await getFilesInFolder(`${DROPBOX_PATH_PREFIX}/attachments/${req.params.orderId}/`);
   } catch (error) {
-    log("Error getting files from dropbox", error);
+    logError("Error getting files from dropbox", error);
     throw error;
   }
 
@@ -48,11 +48,11 @@ attachmentsRouter.post(
     try {
       [, files] = await form.parse(req);
     } catch (error) {
-      log("Error getting the files from the request", error);
+      logError("Error getting the files from the request", error);
       throw error;
     }
     if (files.file == null) {
-      log(`File not found in body: ${JSON.stringify(files)}`);
+      logError(`File not found in body: ${JSON.stringify(files)}`);
       throw new ApiError(ErrorCode.INTERNAL);
     }
     const file = files.file[0];
@@ -69,7 +69,7 @@ attachmentsRouter.post(
         file.filepath,
       );
     } catch (error) {
-      log("Error uploading file", error);
+      logError("Error uploading file", error);
       throw error;
     } finally {
       await fs.unlink(file.filepath);

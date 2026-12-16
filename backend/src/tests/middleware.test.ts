@@ -1,12 +1,12 @@
 import { Server } from "node:http";
 
 import express from "express";
-import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 
 import { ErrorCode } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import * as logging from "@/helpers/logging";
-import { apiErrorHandler } from "@/helpers/middleware";
+import { apiErrorHandler, getRequestLogLevel, requestLogger } from "@/helpers/middleware";
 import { getBaseUrl, listen } from "@/tests/api-utils";
 
 let server: Server;
@@ -20,6 +20,9 @@ beforeAll(async () => {
   app.get("/default", (_, __, next) => {
     next(new ApiError(ErrorCode.ENTITY_NOT_FOUND, 404));
   });
+  app.get("/server-error", (_, __, next) => {
+    next(new ApiError(ErrorCode.INTERNAL, 500));
+  });
   app.get("/unexpected", (_, __, next) => {
     next(new Error("Internal detail"));
   });
@@ -32,17 +35,20 @@ afterAll(() => {
   server.close();
 });
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 test("includes explicitly provided error details", async () => {
-  const log = vi.spyOn(logging, "log");
+  const logWarn = vi.spyOn(logging, "logWarn");
   const response = await fetch(`${baseUrl}/custom`);
   expect(response.status).toBe(400);
   expect(await response.json()).toEqual({
     error: { code: ErrorCode.INVALID_INVOICE, detail: "The item unit is required." },
   });
-  expect(log).toHaveBeenCalledWith(
+  expect(logWarn).toHaveBeenCalledWith(
     expect.stringContaining("INVALID_INVOICE - Error: The item unit is required."),
   );
-  log.mockRestore();
 });
 
 test("omits messages for default and unexpected errors", async () => {
@@ -55,4 +61,98 @@ test("omits messages for default and unexpected errors", async () => {
     expect(response.status).toBe(status);
     expect(await response.json()).toEqual({ error: { code } });
   }
+});
+
+test("logs client errors as warnings and server errors as errors", async () => {
+  const logWarn = vi.spyOn(logging, "logWarn");
+  const logError = vi.spyOn(logging, "logError");
+
+  await fetch(`${baseUrl}/default`);
+  expect(logWarn).toHaveBeenCalledWith(expect.stringContaining("ENTITY_NOT_FOUND"));
+  expect(logError).not.toHaveBeenCalled();
+
+  await fetch(`${baseUrl}/server-error`);
+  expect(logError).toHaveBeenCalledWith(expect.stringContaining("INTERNAL"));
+
+  await fetch(`${baseUrl}/unexpected?page=1`);
+  expect(logError).toHaveBeenCalledWith(
+    "Unexpected error in GET /unexpected?page=1",
+    expect.objectContaining({ message: "Internal detail" }),
+  );
+});
+
+describe("request logger", () => {
+  let loggedServer: Server;
+
+  beforeAll(async () => {
+    const app = express();
+    app.use(requestLogger);
+    app.get("/ok", (_, res) => {
+      res.send("ok");
+    });
+    app.get("/not-found", (_, res) => {
+      res.status(404).send("not found");
+    });
+    app.get("/failed", (_, res) => {
+      res.status(500).send("failed");
+    });
+    loggedServer = await listen(app);
+  });
+
+  afterAll(() => {
+    loggedServer.close();
+  });
+
+  /** The request log lines morgan writes to stdout while fetching the path. */
+  async function getRequestLogLines(path: string): Promise<string[]> {
+    const lines: string[] = [];
+    const write = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      if (String(chunk).includes(` ${path} `)) lines.push(String(chunk).trimEnd());
+      return true;
+    });
+    await (await fetch(`${getBaseUrl(loggedServer)}${path}`)).text();
+    // morgan writes when the response has finished
+    await vi.waitFor(() => expect(lines).toHaveLength(1));
+    write.mockRestore();
+    return lines;
+  }
+
+  test("starts every line with the timestamp and the level of the response", async () => {
+    const levels = {
+      "/ok": "INFO",
+      "/not-found": "WARN",
+      "/failed": "ERROR",
+    };
+    for (const [path, level] of Object.entries(levels)) {
+      const [line] = await getRequestLogLines(path);
+      expect(logging.getLogLevel(line)).toBe(level);
+      expect(line).toContain(` GET ${path} `);
+    }
+  });
+});
+
+describe("getRequestLogLevel", () => {
+  function getLevel(statusCode: number, options: { authorization?: string; sent?: boolean } = {}) {
+    const req = { headers: { authorization: options.authorization } } as express.Request;
+    const res = { statusCode, headersSent: options.sent ?? true } as express.Response;
+    return getRequestLogLevel(req, res);
+  }
+
+  test("is an error for server errors and a warning for client errors", () => {
+    expect(getLevel(200)).toBe("INFO");
+    expect(getLevel(304)).toBe("INFO");
+    expect(getLevel(400)).toBe("WARN");
+    expect(getLevel(404)).toBe("WARN");
+    expect(getLevel(500)).toBe("ERROR");
+    expect(getLevel(503)).toBe("ERROR");
+  });
+
+  test("is a warning for rejected credentials but not for the browser's first request", () => {
+    expect(getLevel(401, { authorization: "Basic abc" })).toBe("WARN");
+    expect(getLevel(401)).toBe("INFO");
+  });
+
+  test("is a warning if the client closed the connection before the response", () => {
+    expect(getLevel(200, { sent: false })).toBe("WARN");
+  });
 });

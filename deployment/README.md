@@ -150,19 +150,39 @@ Only the Admin, Partner and read-only users may read them (`LOGS_VIEW` permissio
 The cron log is always read as `cron.log` from the folder of the application log, where the crontab writes it.
 A missing log file gives an empty response.
 
+Every line the app writes starts with the UTC timestamp and a level, `INFO`, `WARN` or `ERROR`, padded to the same width:
+
+```txt
+2026-01-01T10:00:00.000Z INFO  127.0.0.1 https example.com admin GET /api/clients 200 4738 - 15 ms
+2026-01-01T10:00:01.000Z WARN  ENTITY_NOT_FOUND - Error: ENTITY_NOT_FOUND
+2026-01-01T10:00:02.000Z ERROR Unexpected error in GET /api/orders/1/attachments
+2026-01-01T10:00:02.000Z ERROR TypeError: fetch failed
+2026-01-01T10:00:02.000Z ERROR     at getFilesInFolder (/root/apps/scaffolding/src/services/dropbox.ts:16:21)
+```
+
+Requests are logged with the level of their response: `ERROR` for server errors (5xx), `WARN` for client errors (4xx) and requests the client cancelled, otherwise `INFO`.
+The 401 that asks a browser for the login on its first request is `INFO`, only a 401 for wrong credentials is `WARN`.
+Multi-line entries, e.g. the stack trace of an error, repeat the timestamp and level on every line, so a filter for a level keeps the whole entry.
+A crash of the app or a cron task is logged as `ERROR` before it exits.
+Lines written by other programs and lines from before the levels were added have no level.
+
 The optional query parameters are applied in this order:
 
 | Parameter         | Effect                                                               | Like      |
 | ----------------- | -------------------------------------------------------------------- | --------- |
 | `source=cron`     | read the cron log instead of the application log (`source=app`)      |           |
+| `level=error`     | keep only lines of this level or higher (`warn` or `error`)          |           |
 | `grep=<regex>`    | keep only lines matching the regular expression                      | `grep -E` |
 | `exclude=<regex>` | drop lines matching the regular expression                           | `grep -v` |
 | `ignoreCase=true` | match `grep` and `exclude` case-insensitively                        | `grep -i` |
-| `context=<n>`     | also keep `n` lines before and after every `grep` match              | `grep -C` |
+| `context=<n>`     | also keep `n` lines before and after every match                     | `grep -C` |
 | `tail=<n>`        | keep only the last `n` lines after filtering                         | `tail -n` |
 | `download=true`   | download as `scaffolding-<source>-<timestamp>.log` instead of inline |           |
 
-Regular expressions must be URL-encoded, e.g. `|` as `%7C`: `/api/logs?grep=Error%7CPOST&ignoreCase=true&tail=200`.
+A line matches if it has the `level` and matches `grep`; lines without a level never match `level`.
+The context lines around a match can have any level, e.g. `level=error&context=5` shows what happened before each error.
+
+Regular expressions must be URL-encoded, e.g. `|` as `%7C`: `/api/logs?grep=GET%7CPOST&ignoreCase=true&tail=200`.
 An invalid regular expression returns a 400 that names the parameter, and so does one that takes longer than a second to match (e.g. `(a+)+$`), so that it cannot block the server.
 
 The app uses HTTP Basic Auth, so `curl` sends the login with every request (no session cookie needed).
@@ -170,7 +190,7 @@ The app uses HTTP Basic Auth, so `curl` sends the login with every request (no s
 
 ```bash
 curl -G -u "$READONLY_USERNAME" "https://<address>:<https port>/api/logs" \
-  --data-urlencode 'grep=Error|POST' --data-urlencode 'ignoreCase=true' --data-urlencode 'tail=200'
+  --data-urlencode 'level=error' --data-urlencode 'grep=GET|POST' --data-urlencode 'tail=200'
 ```
 
 ### Querying the Database Without SSH
@@ -197,7 +217,7 @@ Be aware of two things:
 ### Debug Page
 
 The app has a hidden page at `/debug` with two tabs.
-"Logs" has a choice between the application and the cron log, a form for the same filters, a scrollable result, and a download button.
+"Logs" has a choice between the application and the cron log, a quick filter for the level ("Alle", "Warnungen und Fehler", "Nur Fehler"), a form for the other filters, a scrollable result, and a download button.
 "SQL" runs read-only queries as described above (Ctrl/Cmd + Enter runs them) and shows the result as a table; it is hidden for users who may not query the database.
 A double click (or double tap on a phone) on the company name in the menu bar shows or hides a "Debug" item that links to it.
 Opening `/debug` directly shows the item too.

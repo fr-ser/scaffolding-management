@@ -7,7 +7,7 @@ import morgan from "morgan";
 
 import { ErrorCode } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
-import { log } from "@/helpers/logging";
+import { LogLevel, formatLogLevel, logError, logWarn } from "@/helpers/logging";
 
 export function timeoutCheck(
   req: express.Request,
@@ -16,7 +16,7 @@ export function timeoutCheck(
 ) {
   setTimeout(function timeoutTimer() {
     if (!res.headersSent) {
-      log(`Possible timeout error: ${req.path} `);
+      logWarn(`Possible timeout error: ${req.path}`);
     }
   }, 30000);
   next();
@@ -35,8 +35,25 @@ export function getRequestUser(req: express.Request): string {
 }
 morgan.token("user", getRequestUser);
 
+/**
+ * Server errors are errors, client errors warnings.
+ * The first request of a browser comes without credentials and gets a 401 to ask for them, which is normal.
+ */
+export function getRequestLogLevel(req: express.Request, res: express.Response): LogLevel {
+  // the client closed the connection before the response was sent
+  if (!res.headersSent) return "WARN";
+  if (res.statusCode >= 500) return "ERROR";
+  if (res.statusCode === 401 && !req.headers.authorization) return "INFO";
+  if (res.statusCode >= 400) return "WARN";
+  return "INFO";
+}
+morgan.token("level", (req: express.Request, res: express.Response) =>
+  formatLogLevel(getRequestLogLevel(req, res)),
+);
+
+/** Starts with the timestamp and level like the lines of `@/helpers/logging`. */
 export const requestLogger = morgan(
-  ":date[iso] :remote-addr :protocol :req[Host] :user :method :url :status :res[content-length] - :response-time[0] ms",
+  ":date[iso] :level :remote-addr :protocol :req[Host] :user :method :url :status :res[content-length] - :response-time[0] ms",
   {
     // eslint-disable-next-line  @typescript-eslint/no-unused-vars
     skip: function shouldLoggerSkip(req: express.Request, _: express.Response): boolean {
@@ -74,7 +91,7 @@ export function failedLoginLimiter(options: { limit: number; windowMs: number })
     standardHeaders: "draft-8",
     legacyHeaders: false,
     handler: (req, res, _, limiterOptions) => {
-      log(`Blocked login attempt after too many failures from ${req.ip}`);
+      logWarn(`Blocked login attempt after too many failures from ${req.ip}`);
       res
         .status(limiterOptions.statusCode)
         .type("text/plain")
@@ -112,7 +129,9 @@ export function crossSiteRequestGuard(
   }
 
   if (isSameOrigin) return next();
-  log(`Blocked cross-site ${req.method} request to ${req.originalUrl} from ${origin ?? fetchSite}`);
+  logWarn(
+    `Blocked cross-site ${req.method} request to ${req.originalUrl} from ${origin ?? fetchSite}`,
+  );
   res.status(403).send("Forbidden");
 }
 
@@ -124,13 +143,15 @@ function getClientErrorStatus(err: unknown): number | undefined {
 
 export function apiErrorHandler(
   err: unknown,
-  _: express.Request,
+  req: express.Request,
   res: express.Response,
-  _2: express.NextFunction, // eslint-disable-line @typescript-eslint/no-unused-vars
+  _: express.NextFunction, // eslint-disable-line @typescript-eslint/no-unused-vars
 ) {
   if (err instanceof ApiError) {
     const status = err.errorStatus;
-    log(`Error: ${err.errorCode} - ${err}`);
+    const message = `${err.errorCode} - ${err}`;
+    if (status >= 500) logError(message);
+    else logWarn(message);
     res.status(status).send({
       error: {
         code: err.errorCode,
@@ -140,10 +161,10 @@ export function apiErrorHandler(
   } else if (getClientErrorStatus(err) !== undefined) {
     const status = getClientErrorStatus(err)!;
     const code = status === 413 ? ErrorCode.PAYLOAD_TOO_LARGE : ErrorCode.INVALID_PAYLOAD;
-    log(`Error: ${code} - ${err}`);
+    logWarn(`${code} - ${err}`);
     res.status(status).send({ error: { code, detail: (err as Error).message } });
   } else {
-    log("Error: Unknown", err);
+    logError(`Unexpected error in ${req.method} ${req.originalUrl}`, err);
     res.status(500).send({ error: { code: ErrorCode.INTERNAL } });
   }
 }

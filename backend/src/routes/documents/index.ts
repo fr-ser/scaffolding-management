@@ -23,7 +23,7 @@ import {
   UserPermissions,
 } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
-import { log } from "@/helpers/logging";
+import { logError } from "@/helpers/logging";
 import { mergeSortedDocuments, sanitizeFilename } from "@/helpers/utils";
 import { parsePayload, validateRequest } from "@/helpers/validateRequest";
 import { renderSinglePDF } from "@/pdf/documentPDF";
@@ -239,7 +239,7 @@ documentsRouter.post(
       res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
       res.send(pdf);
     } catch (error) {
-      log(`Could not generate a PDF for: ${payload.map((item) => item.id)}`, error);
+      logError(`Could not generate a PDF for: ${payload.map((item) => item.id)}`, error);
       throw error;
     }
   },
@@ -257,7 +257,7 @@ documentsRouter.post(
       rawPayload = fields.payload?.[0];
       additionalAttachments = files["additional-attachments"] || [];
     } catch (error) {
-      log("Error getting data from request", error);
+      logError("Error getting data from request", error);
       throw error;
     }
 
@@ -316,7 +316,7 @@ async function sendDocumentEmail(rawPayload: unknown, additionalAttachments: for
   try {
     pdfAsString = (await renderSinglePDF(dataForPdfGeneration as AnyDocument)).toString("base64");
   } catch (error) {
-    log(`Could not generate a PDF for ${payload.kind} - ${payload.id}`, error);
+    logError(`Could not generate a PDF for ${payload.kind} - ${payload.id}`, error);
     throw error;
   }
 

@@ -1,6 +1,6 @@
 import { DB_PATH, TECH_EMAIL } from "@/config";
 import { initializeAppDataSource } from "@/db";
-import { log } from "@/helpers/logging";
+import { logError } from "@/helpers/logging";
 import { sendMail } from "@/services/email";
 import { backupDatabase } from "@/tasks/backup/database_backup";
 import { backupDocuments } from "@/tasks/backup/document_backup";
@@ -43,14 +43,14 @@ export async function runBackup() {
     const dataSource = await initializeAppDataSource(DB_PATH);
     await backupDocuments(dataSource);
   } catch (error) {
-    log("Error in document backup", error);
+    logError("Error in document backup", error);
     failures.push({ step: "Dokumenten-Backup", error });
   }
 
   try {
     await backupDatabase();
   } catch (error) {
-    log("Error in database backup", error);
+    logError("Error in database backup", error);
     failures.push({ step: "Datenbank-Backup", error });
   }
 
@@ -63,7 +63,7 @@ export async function runBackup() {
       getFailureEmailContent(failures),
     );
   } catch (error) {
-    log("Error sending the backup failure e-mail", error);
+    logError("Error sending the backup failure e-mail", error);
   }
 
   throw new Error(`Backup failed: ${failures.map(({ step }) => step).join(", ")}`);

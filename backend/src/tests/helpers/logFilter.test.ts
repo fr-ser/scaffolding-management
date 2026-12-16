@@ -74,6 +74,64 @@ describe("filterLog", () => {
     expect(lines(filterLog(log, { tail: 100 }))).toHaveLength(5);
   });
 
+  describe("level", () => {
+    const leveledLog = [
+      "old line without a level",
+      "2026-01-01T10:00:00.000Z INFO  GET /api/clients 200",
+      "2026-01-01T10:00:01.000Z WARN  POST /api/orders 400",
+      "2026-01-01T10:00:02.000Z INFO  GET /api/orders 200",
+      "2026-01-01T10:00:03.000Z ERROR Unexpected error in GET /api/documents",
+      "2026-01-01T10:00:03.000Z ERROR Error: boom",
+      "2026-01-01T10:00:03.000Z ERROR     at handler (documents.js:1:1)",
+      "2026-01-01T10:00:04.000Z INFO  GET /api/health 200",
+    ]
+      .map((line) => line + "\n")
+      .join("");
+
+    test("keeps only lines of at least the level", () => {
+      expect(lines(filterLog(leveledLog, { level: "ERROR" }))).toEqual([
+        "2026-01-01T10:00:03.000Z ERROR Unexpected error in GET /api/documents",
+        "2026-01-01T10:00:03.000Z ERROR Error: boom",
+        "2026-01-01T10:00:03.000Z ERROR     at handler (documents.js:1:1)",
+      ]);
+      expect(lines(filterLog(leveledLog, { level: "WARN" }))).toEqual([
+        "2026-01-01T10:00:01.000Z WARN  POST /api/orders 400",
+        "2026-01-01T10:00:03.000Z ERROR Unexpected error in GET /api/documents",
+        "2026-01-01T10:00:03.000Z ERROR Error: boom",
+        "2026-01-01T10:00:03.000Z ERROR     at handler (documents.js:1:1)",
+      ]);
+      // lines without a level only match without a level filter
+      expect(lines(filterLog(leveledLog, { level: "INFO" }))).toHaveLength(7);
+    });
+
+    test("keeps the lines that have the level and match grep", () => {
+      expect(lines(filterLog(leveledLog, { level: "WARN", grep: "POST|boom" }))).toEqual([
+        "2026-01-01T10:00:01.000Z WARN  POST /api/orders 400",
+        "2026-01-01T10:00:03.000Z ERROR Error: boom",
+      ]);
+      expect(filterLog(leveledLog, { level: "ERROR", grep: "health" })).toBe("");
+    });
+
+    test("keeps context lines of any level around the matches", () => {
+      expect(
+        lines(filterLog(leveledLog, { level: "WARN", context: 1, exclude: "health" })),
+      ).toEqual([
+        "2026-01-01T10:00:00.000Z INFO  GET /api/clients 200",
+        "2026-01-01T10:00:01.000Z WARN  POST /api/orders 400",
+        "2026-01-01T10:00:02.000Z INFO  GET /api/orders 200",
+        "2026-01-01T10:00:03.000Z ERROR Unexpected error in GET /api/documents",
+        "2026-01-01T10:00:03.000Z ERROR Error: boom",
+        "2026-01-01T10:00:03.000Z ERROR     at handler (documents.js:1:1)",
+      ]);
+    });
+
+    test("applies tail after the level", () => {
+      expect(lines(filterLog(leveledLog, { level: "WARN", tail: 1 }))).toEqual([
+        "2026-01-01T10:00:03.000Z ERROR     at handler (documents.js:1:1)",
+      ]);
+    });
+  });
+
   test("rejects an invalid regular expression and names the parameter", () => {
     for (const param of ["grep", "exclude"] as const) {
       let error: unknown;

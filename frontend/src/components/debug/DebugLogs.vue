@@ -7,6 +7,7 @@ import { computed, ref } from "vue";
 
 import {
   type LogFilter,
+  type LogLevel,
   type LogSource,
   getErrorDetail,
   getLogs,
@@ -18,7 +19,14 @@ const sourceOptions: { label: string; value: LogSource }[] = [
   { label: "Cron", value: "cron" },
 ];
 
+const levelOptions: { label: string; value: LogLevel | "all" }[] = [
+  { label: "Alle", value: "all" },
+  { label: "Warnungen und Fehler", value: "warn" },
+  { label: "Nur Fehler", value: "error" },
+];
+
 const source = ref<LogSource>("app");
+const level = ref<LogLevel | "all">("all");
 const grep = ref("");
 const exclude = ref("");
 // number fields as text: empty means no limit
@@ -41,6 +49,7 @@ function toNumber(value: string): number | undefined {
 function getFormFilter(): LogFilter {
   return {
     source: source.value,
+    level: level.value === "all" ? undefined : level.value,
     grep: grep.value || undefined,
     exclude: exclude.value || undefined,
     ignoreCase: ignoreCase.value,
@@ -104,9 +113,23 @@ const downloadUrl = computed(() =>
             </div>
           </div>
         </fieldset>
+        <fieldset class="flex flex-col gap-1 sm:col-span-2">
+          <legend class="mb-1">Level</legend>
+          <div class="flex flex-wrap gap-x-4 gap-y-2">
+            <div v-for="option in levelOptions" :key="option.value" class="flex items-center gap-2">
+              <RadioButton
+                :inputId="`logs-level-${option.value}`"
+                v-model="level"
+                name="logs-level"
+                :value="option.value"
+              />
+              <label :for="`logs-level-${option.value}`">{{ option.label }}</label>
+            </div>
+          </div>
+        </fieldset>
         <div class="flex flex-col gap-1">
           <label for="logs-grep">Regex-Filter</label>
-          <InputText id="logs-grep" v-model="grep" placeholder="z.B. Error|POST" />
+          <InputText id="logs-grep" v-model="grep" placeholder="z.B. GET|POST" />
         </div>
         <div class="flex flex-col gap-1">
           <label for="logs-exclude">Regex-Ausschluss</label>

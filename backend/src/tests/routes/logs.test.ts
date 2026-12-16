@@ -12,11 +12,11 @@ import { getApp } from "@/main";
 import { getBaseUrl, listen, send } from "@/tests/api-utils";
 
 const LOG = [
-  "\x1b[32m2026-01-01T10:00:00Z\x1b[39m Starting application",
-  "2026-01-01T10:00:01Z GET /api/clients 200",
-  "2026-01-01T10:00:02Z Error: something failed",
-  "2026-01-01T10:00:03Z POST /api/orders 201",
-  "2026-01-01T10:00:04Z GET /api/health 200",
+  "\x1b[32m2026-01-01T10:00:00.000Z\x1b[39m INFO  Starting application",
+  "2026-01-01T10:00:01.000Z INFO  GET /api/clients 200",
+  "2026-01-01T10:00:02.000Z ERROR Error: something failed",
+  "2026-01-01T10:00:03.000Z WARN  POST /api/orders 400",
+  "2026-01-01T10:00:04.000Z INFO  GET /api/health 200",
 ].join("\n");
 
 describe("Logs route", () => {
@@ -25,8 +25,8 @@ describe("Logs route", () => {
   const logFilePath = path.join(temporaryDirectory, "app.log");
   const cronLogFilePath = path.join(temporaryDirectory, "cron.log");
   const CRON_LOG = [
-    "2026-01-01T04:00:00.000Z Starting backup task",
-    "2026-01-01T04:00:05.000Z backup task finished",
+    "2026-01-01T04:00:00.000Z INFO  Starting backup task",
+    "2026-01-01T04:00:05.000Z INFO  backup task finished",
   ].join("\n");
 
   const getLogs = (params: Record<string, string> = {}) => send(server, "api/logs", { params });
@@ -76,18 +76,37 @@ describe("Logs route", () => {
 
   test("filters with grep, exclude, context and tail", async () => {
     expect((await getLogs({ grep: "GET|POST", exclude: "health" })).body).toBe(
-      "2026-01-01T10:00:01Z GET /api/clients 200\n2026-01-01T10:00:03Z POST /api/orders 201\n",
+      "2026-01-01T10:00:01.000Z INFO  GET /api/clients 200\n2026-01-01T10:00:03.000Z WARN  POST /api/orders 400\n",
     );
     expect((await getLogs({ grep: "Error", context: "1" })).body.split("\n")).toHaveLength(4);
-    expect((await getLogs({ tail: "1" })).body).toBe("2026-01-01T10:00:04Z GET /api/health 200\n");
+    expect((await getLogs({ tail: "1" })).body).toBe(
+      "2026-01-01T10:00:04.000Z INFO  GET /api/health 200\n",
+    );
   });
 
   test("matches case-insensitively only with ignoreCase=true", async () => {
     expect((await getLogs({ grep: "error", ignoreCase: "true" })).body).toBe(
-      "2026-01-01T10:00:02Z Error: something failed\n",
+      "2026-01-01T10:00:02.000Z ERROR Error: something failed\n",
     );
     expect((await getLogs({ grep: "error", ignoreCase: "false" })).body).toBe("");
     expect((await getLogs({ grep: "error" })).body).toBe("");
+  });
+
+  test("filters by the minimum level", async () => {
+    expect((await getLogs({ level: "error" })).body).toBe(
+      "2026-01-01T10:00:02.000Z ERROR Error: something failed\n",
+    );
+    expect((await getLogs({ level: "warn", grep: "POST" })).body).toBe(
+      "2026-01-01T10:00:03.000Z WARN  POST /api/orders 400\n",
+    );
+    expect((await getLogs({ level: "warn" })).body.split("\n")).toHaveLength(3);
+  });
+
+  test("rejects an unknown level", async () => {
+    for (const level of ["info", "ERROR", "fatal"]) {
+      const response = await getLogs({ level });
+      expect(response.status).toBe(400);
+    }
   });
 
   test("offers the log as a download", async () => {
@@ -100,10 +119,10 @@ describe("Logs route", () => {
   test("serves the cron log with source=cron and the app log with source=app", async () => {
     expect((await getLogs({ source: "cron" })).body).toBe(CRON_LOG + "\n");
     expect((await getLogs({ source: "cron", grep: "finished" })).body).toBe(
-      "2026-01-01T04:00:05.000Z backup task finished\n",
+      "2026-01-01T04:00:05.000Z INFO  backup task finished\n",
     );
     expect((await getLogs({ source: "app", tail: "1" })).body).toBe(
-      "2026-01-01T10:00:04Z GET /api/health 200\n",
+      "2026-01-01T10:00:04.000Z INFO  GET /api/health 200\n",
     );
   });
 
