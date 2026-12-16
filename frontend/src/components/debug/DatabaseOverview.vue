@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import Button from "primevue/button";
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 
 import { getDatabaseOverview, getErrorDetail } from "@/backendClient";
 import type { DatabaseOverviewEntry } from "@/global/types/backendTypes";
@@ -31,6 +31,13 @@ const entries = ref<DatabaseOverviewEntry[]>();
 const loadedAt = ref(0);
 const errorMessage = ref<string>();
 const isLoading = ref(false);
+
+/** The most recently created first, empty tables (without a timestamp) last. */
+const sortedEntries = computed(() =>
+  entries.value
+    ? [...entries.value].sort((a, b) => (b.last_created_at ?? 0) - (a.last_created_at ?? 0))
+    : undefined,
+);
 
 async function load() {
   isLoading.value = true;
@@ -77,7 +84,7 @@ function formatAge(timestamp: number): string {
     <p v-if="errorMessage" class="text-red-600" data-testid="database-overview-error">
       {{ errorMessage }}
     </p>
-    <div v-else-if="entries" class="database-overview" data-testid="database-overview">
+    <div v-else-if="sortedEntries" class="database-overview" data-testid="database-overview">
       <table>
         <thead>
           <tr>
@@ -88,7 +95,7 @@ function formatAge(timestamp: number): string {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="entry in entries" :key="entry.table">
+          <tr v-for="entry in sortedEntries" :key="entry.table">
             <td>{{ tableLabels[entry.table] ?? entry.table }}</td>
             <td class="table-name font-mono">{{ entry.table }}</td>
             <td class="number">{{ entry.count.toLocaleString("de-DE") }}</td>

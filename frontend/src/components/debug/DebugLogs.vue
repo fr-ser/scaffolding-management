@@ -8,16 +8,10 @@ import { computed, ref } from "vue";
 import {
   type LogFilter,
   type LogLevel,
-  type LogSource,
   getErrorDetail,
   getLogs,
   getLogsUrl,
 } from "@/backendClient";
-
-const sourceOptions: { label: string; value: LogSource }[] = [
-  { label: "App", value: "app" },
-  { label: "Cron", value: "cron" },
-];
 
 const levelOptions: { label: string; value: LogLevel | "all" }[] = [
   { label: "Alle", value: "all" },
@@ -25,7 +19,6 @@ const levelOptions: { label: string; value: LogLevel | "all" }[] = [
   { label: "Nur Fehler", value: "error" },
 ];
 
-const source = ref<LogSource>("app");
 const level = ref<LogLevel | "all">("all");
 const grep = ref("");
 const exclude = ref("");
@@ -48,7 +41,6 @@ function toNumber(value: string): number | undefined {
 
 function getFormFilter(): LogFilter {
   return {
-    source: source.value,
     level: level.value === "all" ? undefined : level.value,
     grep: grep.value || undefined,
     exclude: exclude.value || undefined,
@@ -94,20 +86,8 @@ const downloadUrl = computed(() =>
 <template>
   <div class="flex flex-col gap-3">
     <form class="flex flex-col gap-3" @submit.prevent="search">
-      <!-- quick filters: choosing a log or a level searches right away -->
-      <div class="flex flex-col gap-1">
-        <span id="logs-source-label">Log</span>
-        <SelectButton
-          v-model="source"
-          :options="sourceOptions"
-          optionLabel="label"
-          optionValue="value"
-          :allowEmpty="false"
-          ariaLabelledby="logs-source-label"
-          data-testid="logs-source"
-          @change="search"
-        />
-      </div>
+      <!-- the application and the cron log combined, with the lines of the cron log tagged [cron] -->
+      <!-- a quick filter: choosing a level searches right away -->
       <div class="flex flex-col gap-1">
         <span id="logs-level-label">Level</span>
         <SelectButton
@@ -128,7 +108,7 @@ const downloadUrl = computed(() =>
         </div>
         <div class="flex flex-col gap-1">
           <label for="logs-exclude">Ausschließen (Regex)</label>
-          <InputText id="logs-exclude" v-model="exclude" placeholder="z.B. GET /api" />
+          <InputText id="logs-exclude" v-model="exclude" placeholder="z.B. \[cron\]" />
         </div>
         <div class="flex flex-col gap-1">
           <label for="logs-context">Kontextzeilen</label>

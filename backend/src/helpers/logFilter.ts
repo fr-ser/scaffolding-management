@@ -23,6 +23,11 @@ export interface LogFilter {
 // eslint-disable-next-line no-control-regex
 const ANSI_ESCAPE_CODES = /\x1b\[[0-9;]*m/g;
 
+/** Removes the color codes of a log. */
+export function stripColors(text: string): string {
+  return text.replace(ANSI_ESCAPE_CODES, "");
+}
+
 function toRegExp(pattern: string | undefined, flags: string, param: string) {
   if (pattern === undefined) return undefined;
   try {
@@ -73,7 +78,7 @@ export function filterLog(text: string, filter: LogFilter = {}): string {
   const grep = toRegExp(filter.grep, flags, "grep");
   const exclude = toRegExp(filter.exclude, flags, "exclude");
 
-  const lines = text.replace(ANSI_ESCAPE_CODES, "").split("\n");
+  const lines = stripColors(text).split("\n");
   if (lines.at(-1) === "") lines.pop();
 
   const hasMatchFilter = grep !== undefined || filter.level !== undefined;

@@ -40,7 +40,6 @@ describe("DebugLogs", () => {
     await search(wrapper);
 
     expect(getLogs).toHaveBeenCalledWith({
-      source: "app",
       level: undefined,
       grep: "Error|POST",
       exclude: "health",
@@ -62,7 +61,6 @@ describe("DebugLogs", () => {
     await wrapper.get("#logs-ignore-case").setValue(false);
     await search(wrapper);
     expect(getLogs).toHaveBeenCalledWith({
-      source: "app",
       level: undefined,
       grep: undefined,
       exclude: undefined,
@@ -90,13 +88,14 @@ describe("DebugLogs", () => {
     return button!.attributes("aria-pressed") === "true";
   }
 
-  it("searches the cron log right away and links its download", async () => {
+  it("searches the application and the cron log combined", async () => {
     const wrapper = mountView();
-    await choose(wrapper, "logs-source", "Cron");
-    expect(getLogs).toHaveBeenCalledTimes(1);
-    expect(getLogs).toHaveBeenCalledWith(expect.objectContaining({ source: "cron" }));
+    await search(wrapper);
+    expect(getLogs).toHaveBeenCalledWith(
+      expect.not.objectContaining({ source: expect.anything() }),
+    );
     expect(wrapper.get('[data-testid="logs-download"]').attributes("href")).toBe(
-      "/api/logs?source=cron&ignoreCase=true&tail=30&download=true",
+      "/api/logs?ignoreCase=true&tail=30&download=true",
     );
   });
 

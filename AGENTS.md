@@ -77,7 +77,7 @@ In production, the frontend build is copied into `backend/dist/static/` and serv
 - `authorization.ts` — Basic Auth middleware + permission system with 4 business roles (Admin, Partner, Invoicing, Employee), the optional system administrator and the optional read-only user (`readOnlyGuard`)
 - `db/dataSource.ts` — TypeORM SQLite datasource; entities in `db/entities/`
 - `routes/` — Express routers per domain: `clients.ts`, `articles.ts`, `users.ts`, `logs.ts`, `orders/`, `documents/`
-- `routes/logs.ts` — `GET /api/logs` serves the application log file (`LOG_FILE_PATH`), or with `source=cron` the cron log (`cron.log` next to it), as plain text, filtered by the pure `filterLog` in `helpers/logFilter.ts` (level, grep, exclude, ignoreCase, context, tail)
+- `routes/logs.ts` — `GET /api/logs` serves the application log file (`LOG_FILE_PATH`) and the cron log (`cron.log` next to it) merged by time with `combineLogs` (`helpers/combineLogs.ts`, which tags the cron lines `[cron]`), or only one of them with `source=app` / `source=cron`, as plain text, filtered by the pure `filterLog` in `helpers/logFilter.ts` (level, grep, exclude, ignoreCase, context, tail)
 - `routes/sql.ts` — `POST /api/sql` runs one SQL statement that returns rows on a separate read-only connection (`runReadOnlyQuery` in `helpers/sqlQuery.ts`, at most `MAX_SQL_ROWS`), for users with the `DATABASE_QUERY` permission
 - `routes/database.ts` — `GET /api/database/overview` returns the row count and newest `created_at` of each major entity, for users with the `DATABASE_QUERY` permission
 - `schemas/` — zod schemas for request bodies, query and route parameters, applied with the `validateRequest` middleware

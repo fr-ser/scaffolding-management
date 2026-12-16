@@ -6,7 +6,6 @@ describe("getLogsUrl", () => {
   it("leaves out empty filters", () => {
     expect(getLogsUrl({})).toBe("/api/logs");
     expect(getLogsUrl({ grep: "", exclude: "", ignoreCase: false })).toBe("/api/logs");
-    expect(getLogsUrl({ source: "app" })).toBe("/api/logs");
   });
 
   it("encodes all filters", () => {
@@ -24,13 +23,7 @@ describe("getLogsUrl", () => {
 
   it("filters by level", () => {
     expect(getLogsUrl({ level: "error", tail: 100 })).toBe("/api/logs?level=error&tail=100");
-    expect(getLogsUrl({ source: "cron", level: "warn" })).toBe("/api/logs?source=cron&level=warn");
-  });
-
-  it("selects the cron log", () => {
-    expect(getLogsUrl({ source: "cron", tail: 100 }, { download: true })).toBe(
-      "/api/logs?source=cron&tail=100&download=true",
-    );
+    expect(getLogsUrl({ level: "warn" })).toBe("/api/logs?level=warn");
   });
 
   it("keeps zero values and adds the download flag", () => {

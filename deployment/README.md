@@ -145,8 +145,10 @@ The production logs and data can be read through the app itself, e.g. from a pho
 
 ### Log Endpoint
 
-`GET /api/logs` returns the application log (`~/apps/scaffolding/app.log`, written by PM2) as plain text without color codes.
-With `source=cron` it returns the log of the cron jobs instead (`~/apps/scaffolding/cron.log`, see [CRON](#cron)).
+`GET /api/logs` returns the application log (`~/apps/scaffolding/app.log`, written by PM2) and the log of the cron jobs (`~/apps/scaffolding/cron.log`, see [CRON](#cron)) combined, as plain text without color codes.
+Their lines are ordered by time, and those of the cron log are tagged with `[cron]` after the timestamp and level, e.g. `2026-01-01T04:00:00.000Z ERROR [cron] Error in backup task`.
+Lines without a timestamp stay after the line before them.
+With `source=app` or `source=cron` it returns only that log, without tags.
 Only the system administrator and the read-only user may read them (`LOGS_VIEW` permission, see [Roles](../README.md#roles)).
 `LOG_FILE_PATH` in the `.env` changes the application log; the default `app.log` is relative to the app folder PM2 runs in.
 The cron log is always read as `cron.log` from the folder of the application log, where the crontab writes it.
@@ -157,16 +159,16 @@ Lines written by other programs and lines from before the levels were added have
 
 The optional query parameters are applied in this order:
 
-| Parameter         | Effect                                                               | Like      |
-| ----------------- | -------------------------------------------------------------------- | --------- |
-| `source=cron`     | read the cron log instead of the application log (`source=app`)      |           |
-| `level=error`     | keep only lines of this level or higher (`warn` or `error`)          |           |
-| `grep=<regex>`    | keep only lines matching the regular expression                      | `grep -E` |
-| `exclude=<regex>` | drop lines matching the regular expression                           | `grep -v` |
-| `ignoreCase=true` | match `grep` and `exclude` case-insensitively                        | `grep -i` |
-| `context=<n>`     | also keep `n` lines before and after every match                     | `grep -C` |
-| `tail=<n>`        | keep only the last `n` lines after filtering                         | `tail -n` |
-| `download=true`   | download as `scaffolding-<source>-<timestamp>.log` instead of inline |           |
+| Parameter         | Effect                                                                                     | Like      |
+| ----------------- | ------------------------------------------------------------------------------------------ | --------- |
+| `source=cron`     | read only the cron log (`source=app`: only the application log)                            |           |
+| `level=error`     | keep only lines of this level or higher (`warn` or `error`)                                |           |
+| `grep=<regex>`    | keep only lines matching the regular expression                                            | `grep -E` |
+| `exclude=<regex>` | drop lines matching the regular expression                                                 | `grep -v` |
+| `ignoreCase=true` | match `grep` and `exclude` case-insensitively                                              | `grep -i` |
+| `context=<n>`     | also keep `n` lines before and after every match                                           | `grep -C` |
+| `tail=<n>`        | keep only the last `n` lines after filtering                                               | `tail -n` |
+| `download=true`   | download as `scaffolding-<source>-<timestamp>.log` (`app-cron` for both) instead of inline |           |
 
 A line matches if it has the `level` and matches `grep`; lines without a level never match `level`.
 The context lines around a match can have any level, e.g. `level=error&context=5` shows what happened before each error.
@@ -208,8 +210,8 @@ Be aware of two things:
 ### Debug Page
 
 The app has a page at `/debug` with three tabs.
-"Logs" has quick filters for the log ("App", "Cron") and the level ("Alle", "Warnungen und Fehler", "Nur Fehler"), which search right away, a form for the other filters, a scrollable result, and a button that downloads the logs of the last search.
-"Datenbank" shows the overview above as a table, with the time in German local time and how long ago it was.
+"Logs" shows the application and the cron log combined, with a quick filter for the level ("Alle", "Warnungen und Fehler", "Nur Fehler") that searches right away, a form for the other filters (e.g. `\[cron\]` to include or exclude the cron lines), a scrollable result, and a button that downloads the logs of the last search.
+"Datenbank" shows the overview above as a table, the most recently created first, with the time in German local time and how long ago it was.
 "SQL" runs read-only queries as described above (Ctrl/Cmd + Enter runs them) and shows the result as a table.
 Only the system administrator sees the page, through the "Debug" item in the menu bar; the read-only user uses the endpoints above instead.
 Both logins are optional and enabled in the `.env` (see [Configuration](../DEVELOPMENT.md#configuration)).
