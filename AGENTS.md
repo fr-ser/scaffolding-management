@@ -25,7 +25,7 @@ When updating dependencies, keep PrimeVue on version 4, `@primeuix/themes` on 2 
 ## Documentation
 
 - `README.md`: short overview for people new to the repository (what the app does, quick start, links); keep it short
-- `DEVELOPMENT.md`: developer setup, operating systems, running, configuration (every environment variable), logging, testing and building
+- `DEVELOPMENT.md`: developer setup, operating systems, running, configuration, logging, testing and building
 - `backend/README.md`: scheduled tasks, e-invoices, scripts and database migrations
 - `frontend/README.md`: frontend notes, e.g. the PrimeVue version
 - `deployment/README.md`: server, deployment, UAT and operations
@@ -180,7 +180,6 @@ The backend tests use the optional logins configured there.
 ## Environment Configuration
 
 Config loaded from `.env` (or path specified by `CONFIG_PATH`).
-"Configuration" in `DEVELOPMENT.md` lists every variable; update it when adding or changing one.
 Key variables:
 
 - `HTTP_PORT` (default 3001), `USE_HTTPS`, HTTPS cert paths
