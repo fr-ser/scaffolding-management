@@ -12,6 +12,7 @@ import { UserPermissions } from "@/global/types/backendTypes";
 import { useUserStore } from "@/store";
 
 const userStore = useUserStore();
+const canViewPage = computed(() => userStore.permissions.includes(UserPermissions.DEBUG_PAGE_VIEW));
 const canQueryDatabase = computed(() =>
   userStore.permissions.includes(UserPermissions.DATABASE_QUERY),
 );
@@ -20,8 +21,9 @@ const canQueryDatabase = computed(() =>
 <template>
   <div class="flex flex-col gap-3">
     <h1 class="text-xl font-bold">Debug</h1>
+    <p v-if="!canViewPage">Diese Seite ist nur für die Systemadministration.</p>
     <!-- not lazy: the inputs and results of a tab stay when switching -->
-    <Tabs value="logs">
+    <Tabs v-else value="logs">
       <TabList>
         <Tab value="logs">Logs</Tab>
         <Tab v-if="canQueryDatabase" value="sql">SQL</Tab>

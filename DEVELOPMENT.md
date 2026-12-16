@@ -80,7 +80,8 @@ Then run the following commands in separate terminals:
 
 Now open the URL shown by the frontend command.
 
-The login credentials are the `USER_*` values in `.env.development`; `READONLY_*` is a user that may only read data.
+The login credentials are the `USER_*` values in `.env.development`, one per role (see [Roles](README.md#roles)).
+`USER_SYSADMIN_*` is the only login that sees the debug page; `READONLY_*` is the API user for AI assistants that may only read data.
 `make start-be` also writes the backend output to `backend/dev.log`, which the hidden debug page and `/api/logs` show (see [`deployment/README.md`](deployment/README.md#logs-and-data-without-ssh)).
 
 ## Logging

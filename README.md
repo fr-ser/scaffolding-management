@@ -10,7 +10,7 @@ It runs on a server under PM2, reachable through the browser, with a separate UA
 - Offers, invoices, credit notes and overdue notices as PDF, invoices and credit notes also as ZUGFeRD e-invoices
 - Reporting
 - Scheduled tasks: database and document backups to Dropbox, and emails about overdue invoices and prepared orders
-- Four roles with different permissions, and an optional read-only login
+- [Roles](#roles) with different permissions, from full access to looking only at clients and orders
 
 ## Quick start
 
@@ -24,6 +24,31 @@ make start-fe   # in another terminal
 ```
 
 Then open the URL that `make start-fe` prints and log in with one of the `USER_*` logins from `.env.development`.
+
+## Roles
+
+Everyone logs in with HTTP Basic Auth.
+Each role is one login, whose name and password are set in the `.env` file.
+
+| Role                         | Login variables                                  | Access                                                                                             |
+| ---------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| Admin                        | `USER_ADMIN_NAME`, `USER_ADMIN_PASSWORD`         | Everything in the business: clients, orders, articles, documents, emails, attachments and reports  |
+| Partner                      | `USER_PARTNER_NAME`, `USER_PARTNER_PASSWORD`     | The same as Admin                                                                                  |
+| Invoicing                    | `USER_INVOICING_NAME`, `USER_INVOICING_PASSWORD` | Offers, invoices, credit notes and overdue notices with their documents and emails, editing orders |
+| Employee                     | `USER_EMPLOYEE_NAME`, `USER_EMPLOYEE_PASSWORD`   | Only looking at clients and orders                                                                 |
+| System administrator         | `USER_SYSADMIN_NAME`, `USER_SYSADMIN_PASSWORD`   | Everything Admin may, plus the logs, SQL queries and the debug page (optional)                     |
+| AI assistant (read-only API) | `READONLY_USERNAME`, `READONLY_PASSWORD`         | Reading all data, the logs and SQL queries through the API, but changing nothing (optional)        |
+
+- Invoicing may neither create nor delete orders, nor edit clients, articles or attachments, and does not see the article list.
+- The debug tools are for running the app, not for the business: only the system administrator and the AI assistant may read the logs (`/api/logs`) and query the database (`/api/sql`).
+  In the UI only the system administrator sees the debug page.
+- The AI assistant login is meant for AI assistants (e.g. a Claude Code cloud session) and developers that investigate problems in production through the API.
+  Its variables are still named `READONLY_*`, after what it may do.
+  It may only send GET and HEAD requests, plus the few other requests that only read data (the PDF download and SQL queries), so it cannot change data, send emails or upload files.
+  It can log in to the UI too, which then shows only what it may read.
+- The two optional logins are off unless both of their variables are set, and their names must differ from all other logins.
+
+See [deployment/README.md](deployment/README.md#logs-and-data-without-ssh) for the debug tools and how to enable the optional logins.
 
 ## Documentation
 

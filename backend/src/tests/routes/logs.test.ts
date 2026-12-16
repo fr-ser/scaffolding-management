@@ -6,7 +6,7 @@ import path from "node:path";
 
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 
-import { USER_EMPLOYEE_NAME } from "@/config";
+import { READONLY_USER, SYSADMIN_USER, USER_ADMIN_NAME, USER_EMPLOYEE_NAME } from "@/config";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { getApp } from "@/main";
 import { getBaseUrl, listen, send } from "@/tests/api-utils";
@@ -29,7 +29,9 @@ describe("Logs route", () => {
     "2026-01-01T04:00:05.000Z INFO  backup task finished",
   ].join("\n");
 
-  const getLogs = (params: Record<string, string> = {}) => send(server, "api/logs", { params });
+  // configured in .env.development
+  const getLogs = (params: Record<string, string> = {}) =>
+    send(server, "api/logs", { params, userName: SYSADMIN_USER!.name });
 
   beforeAll(async () => {
     server = await listen(getApp({ logFilePath, cronLogFilePath }));
@@ -50,9 +52,13 @@ describe("Logs route", () => {
     expect(response.status).toBe(401);
   });
 
-  test("is forbidden for users without the log permission", async () => {
-    const response = await send(server, "api/logs", { userName: USER_EMPLOYEE_NAME });
-    expect(response.status).toBe(403);
+  test("is allowed only for the system administrator and the read-only user", async () => {
+    for (const userName of [SYSADMIN_USER!.name, READONLY_USER!.name]) {
+      expect((await send(server, "api/logs", { userName })).status, userName).toBe(200);
+    }
+    for (const userName of [USER_ADMIN_NAME, USER_EMPLOYEE_NAME]) {
+      expect((await send(server, "api/logs", { userName })).status, userName).toBe(403);
+    }
   });
 
   test("rejects a regular expression that takes too long", async () => {

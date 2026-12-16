@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from "vitest";
 
-import { READONLY_USER, USER_ADMIN_NAME, USER_EMPLOYEE_NAME } from "@/config";
+import { READONLY_USER, SYSADMIN_USER, USER_ADMIN_NAME, USER_EMPLOYEE_NAME } from "@/config";
 import { Client } from "@/db/entities/client";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { MAX_SQL_ROWS } from "@/helpers/sqlQuery";
@@ -11,7 +11,8 @@ describe("SQL route", () => {
   const app = useTestApp();
   let client: Client;
 
-  const runSql = (sql: unknown, userName = USER_ADMIN_NAME) =>
+  // configured in .env.development
+  const runSql = (sql: unknown, userName = SYSADMIN_USER!.name) =>
     app.send("api/sql", { method: "POST", body: { sql }, userName });
 
   async function expectRejected(sql: unknown, code = ErrorCode.INVALID_SQL) {
@@ -35,9 +36,13 @@ describe("SQL route", () => {
     expect(response.status).toBe(401);
   });
 
-  test("is allowed for the read-only user but not for users without the permission", async () => {
-    expect((await runSql("SELECT 1", READONLY_USER!.name)).status).toBe(200);
-    expect((await runSql("SELECT 1", USER_EMPLOYEE_NAME)).status).toBe(403);
+  test("is allowed only for the system administrator and the read-only user", async () => {
+    for (const userName of [SYSADMIN_USER!.name, READONLY_USER!.name]) {
+      expect((await runSql("SELECT 1", userName)).status, userName).toBe(200);
+    }
+    for (const userName of [USER_ADMIN_NAME, USER_EMPLOYEE_NAME]) {
+      expect((await runSql("SELECT 1", userName)).status, userName).toBe(403);
+    }
   });
 
   test("returns the columns and rows of a table", async () => {

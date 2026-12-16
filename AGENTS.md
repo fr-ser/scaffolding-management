@@ -74,7 +74,7 @@ In production, the frontend build is copied into `backend/dist/static/` and serv
 - `index.ts` — HTTP/HTTPS server setup
 - `main.ts` — Express app, middleware wiring, route mounting
 - `config.ts` — All config loaded from `.env` file (see `CONFIG_PATH` env var)
-- `authorization.ts` — Basic Auth middleware + 4-role permission system (Admin, Partner, Invoicing, Employee) + optional read-only user (`readOnlyGuard`)
+- `authorization.ts` — Basic Auth middleware + permission system with 4 business roles (Admin, Partner, Invoicing, Employee), the optional system administrator and the optional read-only user (`readOnlyGuard`)
 - `db/dataSource.ts` — TypeORM SQLite datasource; entities in `db/entities/`
 - `routes/` — Express routers per domain: `clients.ts`, `articles.ts`, `users.ts`, `logs.ts`, `orders/`, `documents/`
 - `routes/logs.ts` — `GET /api/logs` serves the application log file (`LOG_FILE_PATH`), or with `source=cron` the cron log (`cron.log` next to it), as plain text, filtered by the pure `filterLog` in `helpers/logFilter.ts` (level, grep, exclude, ignoreCase, context, tail)
@@ -95,7 +95,7 @@ The frontend aliases `@/global/*` to `backend/src/global/*`.
 - `store.ts` — Pinia stores
 - `backendClient.ts` — Axios instance with Basic Auth headers
 - `views/` — 9 page components (ClientList, Client, OrderList, Order, DocumentList, Document, Article, Reporting, Debug)
-- `views/DebugView.vue` — hidden `/debug` page with the tabs "Logs" (`components/debug/DebugLogs.vue`) and "SQL" (`components/debug/SqlQuery.vue`, only with `DATABASE_QUERY`); a double click or double tap on the title in the `NavigationBar` toggles its menu item
+- `views/DebugView.vue` — hidden `/debug` page (only with `DEBUG_PAGE_VIEW`) with the tabs "Logs" (`components/debug/DebugLogs.vue`) and "SQL" (`components/debug/SqlQuery.vue`, only with `DATABASE_QUERY`); a double click or double tap on the title in the `NavigationBar` toggles its menu item
 - `components/` — UI components organized by domain (documents/, orders/, articles/, debug/, NavigationBar)
 - `composables/` — Reusable Vue composables
 - `helpers/` — Utility functions
@@ -150,12 +150,14 @@ Each document type mirrors the data of its source entity (Offer / Invoice / Over
 
 ### Authorization
 
-4 roles:
+The roles are documented in "Roles" in `README.md`; update it when permissions change.
 
-- **Admin** and **Partner** have full access
+- **Admin** and **Partner** have full access to the business data, but not to the debug tools
 - **Invoicing** can manage documents and update orders but not edit clients/articles
 - **Employee** is read-only
-- Only Admin, Partner and the read-only user have `LOGS_VIEW` for `/api/logs` and the debug page
+- The optional **system administrator** (`USER_SYSADMIN_NAME` / `USER_SYSADMIN_PASSWORD`) has every permission
+- Only the system administrator and the read-only user have the debug endpoint permissions `LOGS_VIEW` (`/api/logs`) and `DATABASE_QUERY` (`/api/sql`)
+- Only the system administrator has `DEBUG_PAGE_VIEW`, which only the frontend checks, to show the debug page
 
 Users and passwords are configured via environment variables.
 
@@ -165,7 +167,7 @@ With `USE_HTTPS`, plain HTTP requests are redirected to HTTPS, except the public
 `crossSiteRequestGuard` (`helpers/middleware.ts`) rejects requests other than GET, HEAD and OPTIONS that another website started (`Sec-Fetch-Site`, or else `Origin`), because browsers attach cached Basic Auth credentials to cross-site form submissions.
 The app is same-origin only, so there is no CORS middleware.
 
-An optional read-only user (`READONLY_USERNAME` / `READONLY_PASSWORD`) lets developers read production data and logs.
+An optional read-only user (`READONLY_USERNAME` / `READONLY_PASSWORD`) is an API login for AI assistants and developers to read production data, logs and the database.
 The global `readOnlyGuard` allows it only GET and HEAD requests and the endpoints in `READ_ONLY_ALLOWED_ENDPOINTS` (`authorization.ts`).
 Rules for every endpoint:
 
@@ -173,6 +175,7 @@ Rules for every endpoint:
 - An endpoint with another method that only reads data (e.g. `POST /api/documents/pdf-download`) must be added to `READ_ONLY_ALLOWED_ENDPOINTS`, the counterpart of an `@AllowReadOnly()` decorator, with a comment at its handler.
 
 Read-only credentials belong in `.env.development` and `.env.test`, never in production env files.
+The backend tests use the optional logins configured there.
 
 ## Environment Configuration
 
@@ -182,8 +185,9 @@ Key variables:
 - `HTTP_PORT` (default 3001), `USE_HTTPS`, HTTPS cert paths
 - `DB_PATH` — SQLite file path
 - `STATIC_FILE_ROOT` — served frontend build and PDF logo; startup fails if its images are missing
-- `USER_*_NAME` / `USER_*_PASSWORD` — credentials for 4 roles
-- `READONLY_USERNAME` / `READONLY_PASSWORD` — optional read-only user (both or neither, name distinct from the other users)
+- `USER_*_NAME` / `USER_*_PASSWORD` — credentials for the 4 business roles and the optional system administrator (`USER_SYSADMIN_*`)
+- `READONLY_USERNAME` / `READONLY_PASSWORD` — optional read-only API user for AI assistants
+- Both variables of an optional login are set or neither (`parseOptionalUser`), and its name differs from the other users
 - `LOG_FILE_PATH` — application log served by `/api/logs` (default `app.log` in the working directory, where PM2 writes it)
 - `DROPBOX_*` — Dropbox backup credentials
 - `APP_MAIL_*` — SMTP email config

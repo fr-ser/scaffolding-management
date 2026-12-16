@@ -39,30 +39,46 @@ export const USER_EMPLOYEE_NAME = getRequired("USER_EMPLOYEE_NAME");
 export const USER_EMPLOYEE_PASSWORD = getRequired("USER_EMPLOYEE_PASSWORD");
 
 /**
- * The optional read-only user (e.g. for developers reading production data).
+ * Parses an optional user from its name and password variables.
  * Both variables must be set, or neither; the name must differ from the other users.
  */
-export function parseReadOnlyUser(
+export function parseOptionalUser(
   env: Record<string, string | undefined>,
+  variables: { name: string; password: string },
   otherUserNames: string[],
 ): { name: string; password: string } | undefined {
-  const name = env.READONLY_USERNAME;
-  const password = env.READONLY_PASSWORD;
+  const name = env[variables.name];
+  const password = env[variables.password];
   if (!name && !password) return undefined;
   if (!name || !password) {
-    throw new Error("READONLY_USERNAME and READONLY_PASSWORD must be set together");
+    throw new Error(`${variables.name} and ${variables.password} must be set together`);
   }
   if (otherUserNames.includes(name)) {
-    throw new Error("READONLY_USERNAME must differ from the other user names");
+    throw new Error(`${variables.name} must differ from the other user names`);
   }
   return { name, password };
 }
-export const READONLY_USER = parseReadOnlyUser(process.env, [
+const REQUIRED_USER_NAMES = [
   USER_ADMIN_NAME,
   USER_PARTNER_NAME,
   USER_INVOICING_NAME,
   USER_EMPLOYEE_NAME,
-]);
+];
+/** The optional system administrator: full access, the only user with the debug page. */
+export const SYSADMIN_USER = parseOptionalUser(
+  process.env,
+  { name: "USER_SYSADMIN_NAME", password: "USER_SYSADMIN_PASSWORD" },
+  REQUIRED_USER_NAMES,
+);
+/**
+ * The optional read-only user: an API login for AI assistants and developers
+ * that reads data, logs and the database but changes nothing (see `readOnlyGuard`).
+ */
+export const READONLY_USER = parseOptionalUser(
+  process.env,
+  { name: "READONLY_USERNAME", password: "READONLY_PASSWORD" },
+  [...REQUIRED_USER_NAMES, ...(SYSADMIN_USER ? [SYSADMIN_USER.name] : [])],
+);
 // The application log, written by the process manager (PM2) in production and by `make start-be` locally.
 // Relative paths resolve against the working directory, which is the app folder under PM2.
 export const LOG_FILE_PATH = process.env.LOG_FILE_PATH || "app.log";

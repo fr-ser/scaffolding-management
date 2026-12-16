@@ -3,6 +3,7 @@ import basicAuth from "express-basic-auth";
 
 import {
   READONLY_USER,
+  SYSADMIN_USER,
   USER_ADMIN_NAME,
   USER_ADMIN_PASSWORD,
   USER_EMPLOYEE_NAME,
@@ -14,16 +15,15 @@ import {
 } from "@/config";
 import { UserPermissions } from "@/global/types/backendTypes";
 
+/** All business permissions, without the debug tools (logs, SQL and the debug page). */
 const adminPermissions = [
   UserPermissions.ARTICLES_EDIT,
   UserPermissions.ARTICLES_VIEW,
   UserPermissions.ATTACHMENTS_EDIT,
   UserPermissions.CLIENTS_EDIT,
-  UserPermissions.DATABASE_QUERY,
   UserPermissions.DOCUMENTS_EDIT,
   UserPermissions.DOCUMENTS_SEND_EMAIL,
   UserPermissions.DOCUMENTS_VIEW,
-  UserPermissions.LOGS_VIEW,
   UserPermissions.ORDERS_CREATE_DELETE,
   UserPermissions.ORDERS_UPDATE,
   UserPermissions.SUB_ORDERS_EDIT,
@@ -37,6 +37,11 @@ interface User {
   readOnly?: boolean;
 }
 
+/**
+ * The roles are documented in the README; keep it in step.
+ * Only the system administrator and the read-only user may use the debug endpoints
+ * (`LOGS_VIEW`, `DATABASE_QUERY`), and only the system administrator sees the debug page.
+ */
 export const USERS: Record<string, User> = {
   [USER_ADMIN_NAME]: {
     password: USER_ADMIN_PASSWORD,
@@ -61,6 +66,18 @@ export const USERS: Record<string, User> = {
     password: USER_EMPLOYEE_PASSWORD,
     permissions: [],
   },
+  ...(SYSADMIN_USER && {
+    [SYSADMIN_USER.name]: {
+      password: SYSADMIN_USER.password,
+      permissions: [
+        ...adminPermissions,
+        UserPermissions.DATABASE_QUERY,
+        UserPermissions.DEBUG_PAGE_VIEW,
+        UserPermissions.LOGS_VIEW,
+      ],
+    },
+  }),
+  // an API login for AI assistants and developers, without the debug page
   ...(READONLY_USER && {
     [READONLY_USER.name]: {
       password: READONLY_USER.password,

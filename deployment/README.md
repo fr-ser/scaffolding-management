@@ -145,7 +145,7 @@ The production logs and data can be read through the app itself, e.g. from a pho
 
 `GET /api/logs` returns the application log (`~/apps/scaffolding/app.log`, written by PM2) as plain text without color codes.
 With `source=cron` it returns the log of the cron jobs instead (`~/apps/scaffolding/cron.log`, see [CRON](#cron)).
-Only the Admin, Partner and read-only users may read them (`LOGS_VIEW` permission).
+Only the system administrator and the read-only user may read them (`LOGS_VIEW` permission, see [Roles](../README.md#roles)).
 `LOG_FILE_PATH` in the `.env` changes the application log; the default `app.log` is relative to the app folder PM2 runs in.
 The cron log is always read as `cron.log` from the folder of the application log, where the crontab writes it.
 A missing log file gives an empty response.
@@ -183,7 +183,7 @@ curl -G -u "$READONLY_USERNAME" "https://<address>:<https port>/api/logs" \
 ### Querying the Database Without SSH
 
 `POST /api/sql` with the JSON body `{ "sql": "<statement>" }` runs one SQL statement on the production database and returns `{ "columns": [...], "rows": [[...]], "truncated": false }`.
-Only the admin, partner and read-only users may use it.
+Only the system administrator and the read-only user may use it (`DATABASE_QUERY` permission).
 
 - The query runs on a separate connection that SQLite opens in read-only mode, so any statement that would write fails, including `DELETE ... RETURNING`.
 - Only statements that return rows are allowed (e.g. `SELECT`, `WITH`, `PRAGMA table_info(client)`), and only one per request.
@@ -198,30 +198,39 @@ curl -u "$READONLY_USERNAME" "https://<address>:<https port>/api/sql" \
 
 Be aware of two things:
 
-- Every login that may use it can read every table, including all client data, not only what the app shows to that user.
+- Both logins that may use it can read every table, including all client data.
 - There is no query timeout: SQLite runs the query on the server's only thread, so a slow query (e.g. a large cross join) blocks the whole app until it finishes.
 
 ### Debug Page
 
 The app has a hidden page at `/debug` with two tabs.
 "Logs" has a choice between the application and the cron log, a quick filter for the level ("Alle", "Warnungen und Fehler", "Nur Fehler"), a form for the other filters, a scrollable result, and a download button.
-"SQL" runs read-only queries as described above (Ctrl/Cmd + Enter runs them) and shows the result as a table; it is hidden for users who may not query the database.
+"SQL" runs read-only queries as described above (Ctrl/Cmd + Enter runs them) and shows the result as a table.
+Only the system administrator sees the page; the read-only user uses the endpoints above instead.
 A double click (or double tap on a phone) on the company name in the menu bar shows or hides a "Debug" item that links to it.
 Opening `/debug` directly shows the item too.
 
-### Read-Only User
+### Optional Logins: System Administrator and Read-Only User
 
-An optional user may read all data and the logs, but cannot change anything (only GET requests, the PDF download, and read-only SQL queries).
-To enable it, add both variables to `~/apps/scaffolding/.env` and restart the app with `pm2 restart scaffolding`:
+Two logins for the debug tools are optional (see [Roles](../README.md#roles)):
+
+- The system administrator may do everything the Admin may, and also read the logs, query the database and open the debug page.
+- The read-only user is an API login for AI assistants (e.g. a Claude Code cloud session) and developers.
+  It may read all data, the logs and the database, but cannot change anything (only GET requests, the PDF download, and read-only SQL queries).
+
+To enable one, add both of its variables to `~/apps/scaffolding/.env` and restart the app with `pm2 restart scaffolding`:
 
 ```txt
+USER_SYSADMIN_NAME=<name>
+USER_SYSADMIN_PASSWORD=<long random password>
 READONLY_USERNAME=<name>
 READONLY_PASSWORD=<long random password>
 ```
 
-Set both or neither; the name must differ from the other users, otherwise the app does not start.
+Set both variables of a login or neither; the names must differ from the other users, otherwise the app does not start.
 Upgrades carry the `.env` over, so this is a one-time setup.
-To disable the user again, remove both lines and restart the app.
+To disable a login again, remove its two lines and restart the app.
+Without the system administrator, nobody can open the debug page: the Admin and Partner logins no longer have access to the debug tools.
 
 ## CRON
 

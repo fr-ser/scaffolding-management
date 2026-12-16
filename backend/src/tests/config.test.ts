@@ -1,38 +1,48 @@
 import { describe, expect, test } from "vitest";
 
-import { parseReadOnlyUser } from "@/config";
+import { parseOptionalUser } from "@/config";
 
-describe("parseReadOnlyUser", () => {
+describe("parseOptionalUser", () => {
   const otherUserNames = ["admin", "partner"];
+  const variables = { name: "READONLY_USERNAME", password: "READONLY_PASSWORD" };
 
   test("is optional", () => {
-    expect(parseReadOnlyUser({}, otherUserNames)).toBeUndefined();
+    expect(parseOptionalUser({}, variables, otherUserNames)).toBeUndefined();
     expect(
-      parseReadOnlyUser({ READONLY_USERNAME: "", READONLY_PASSWORD: "" }, otherUserNames),
+      parseOptionalUser(
+        { READONLY_USERNAME: "", READONLY_PASSWORD: "" },
+        variables,
+        otherUserNames,
+      ),
     ).toBeUndefined();
   });
 
   test("returns the configured user", () => {
     expect(
-      parseReadOnlyUser({ READONLY_USERNAME: "dev", READONLY_PASSWORD: "secret" }, otherUserNames),
+      parseOptionalUser(
+        { READONLY_USERNAME: "dev", READONLY_PASSWORD: "secret" },
+        variables,
+        otherUserNames,
+      ),
     ).toEqual({ name: "dev", password: "secret" });
   });
 
   test("fails if only one of the variables is set", () => {
-    expect(() => parseReadOnlyUser({ READONLY_USERNAME: "dev" }, otherUserNames)).toThrow(
-      "must be set together",
-    );
-    expect(() => parseReadOnlyUser({ READONLY_PASSWORD: "secret" }, otherUserNames)).toThrow(
-      "must be set together",
-    );
+    expect(() =>
+      parseOptionalUser({ READONLY_USERNAME: "dev" }, variables, otherUserNames),
+    ).toThrow("READONLY_USERNAME and READONLY_PASSWORD must be set together");
+    expect(() =>
+      parseOptionalUser({ READONLY_PASSWORD: "secret" }, variables, otherUserNames),
+    ).toThrow("READONLY_USERNAME and READONLY_PASSWORD must be set together");
   });
 
   test("fails if the name belongs to another user", () => {
     expect(() =>
-      parseReadOnlyUser(
+      parseOptionalUser(
         { READONLY_USERNAME: "admin", READONLY_PASSWORD: "secret" },
+        variables,
         otherUserNames,
       ),
-    ).toThrow("must differ");
+    ).toThrow("READONLY_USERNAME must differ");
   });
 });
