@@ -208,7 +208,7 @@ Be aware of two things:
 ### Debug Page
 
 The app has a page at `/debug` with three tabs.
-"Logs" has a choice between the application and the cron log, a quick filter for the level ("Alle", "Warnungen und Fehler", "Nur Fehler"), a form for the other filters, a scrollable result, and a download button.
+"Logs" has quick filters for the log ("App", "Cron") and the level ("Alle", "Warnungen und Fehler", "Nur Fehler"), which search right away, a form for the other filters, a scrollable result, and a button that downloads the logs of the last search.
 "Datenbank" shows the overview above as a table, with the time in German local time and how long ago it was.
 "SQL" runs read-only queries as described above (Ctrl/Cmd + Enter runs them) and shows the result as a table.
 Only the system administrator sees the page, through the "Debug" item in the menu bar; the read-only user uses the endpoints above instead.

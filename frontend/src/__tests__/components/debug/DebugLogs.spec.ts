@@ -72,34 +72,62 @@ describe("DebugLogs", () => {
     });
   });
 
-  it("searches the cron log and links its download", async () => {
+  /** Clicks a button of a quick filter, which searches right away. */
+  async function choose(wrapper: ReturnType<typeof mountView>, filter: string, label: string) {
+    const button = wrapper
+      .get(`[data-testid="${filter}"]`)
+      .findAll("button")
+      .find((option) => option.text() === label);
+    await button!.trigger("click");
+    await flushPromises();
+  }
+
+  function isPressed(wrapper: ReturnType<typeof mountView>, filter: string, label: string) {
+    const button = wrapper
+      .get(`[data-testid="${filter}"]`)
+      .findAll("button")
+      .find((option) => option.text() === label);
+    return button!.attributes("aria-pressed") === "true";
+  }
+
+  it("searches the cron log right away and links its download", async () => {
     const wrapper = mountView();
-    await wrapper.get("#logs-source-cron").setValue(true);
-    await search(wrapper);
+    await choose(wrapper, "logs-source", "Cron");
+    expect(getLogs).toHaveBeenCalledTimes(1);
     expect(getLogs).toHaveBeenCalledWith(expect.objectContaining({ source: "cron" }));
     expect(wrapper.get('[data-testid="logs-download"]').attributes("href")).toBe(
       "/api/logs?source=cron&ignoreCase=true&tail=500&download=true",
     );
   });
 
-  it("searches for errors or warnings with the level filter", async () => {
+  it("searches right away when choosing a level, with the other filters of the form", async () => {
     const wrapper = mountView();
-    expect(wrapper.get<HTMLInputElement>("#logs-level-all").element.checked).toBe(true);
+    expect(isPressed(wrapper, "logs-level", "Alle")).toBe(true);
+    await wrapper.get("#logs-grep").setValue("POST");
 
-    await wrapper.get("#logs-level-error").setValue(true);
-    await search(wrapper);
-    expect(getLogs).toHaveBeenLastCalledWith(expect.objectContaining({ level: "error" }));
+    await choose(wrapper, "logs-level", "Nur Fehler");
+    expect(getLogs).toHaveBeenLastCalledWith(
+      expect.objectContaining({ level: "error", grep: "POST" }),
+    );
+    expect(isPressed(wrapper, "logs-level", "Nur Fehler")).toBe(true);
     expect(wrapper.get('[data-testid="logs-download"]').attributes("href")).toBe(
-      "/api/logs?level=error&ignoreCase=true&tail=500&download=true",
+      "/api/logs?level=error&grep=POST&ignoreCase=true&tail=500&download=true",
     );
 
-    await wrapper.get("#logs-level-warn").setValue(true);
-    await search(wrapper);
+    await choose(wrapper, "logs-level", "Warnungen und Fehler");
     expect(getLogs).toHaveBeenLastCalledWith(expect.objectContaining({ level: "warn" }));
 
-    await wrapper.get("#logs-level-all").setValue(true);
-    await search(wrapper);
+    await choose(wrapper, "logs-level", "Alle");
     expect(getLogs).toHaveBeenLastCalledWith(expect.objectContaining({ level: undefined }));
+    expect(getLogs).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps the level when clicking it again", async () => {
+    const wrapper = mountView();
+    await choose(wrapper, "logs-level", "Nur Fehler");
+    await choose(wrapper, "logs-level", "Nur Fehler");
+    expect(isPressed(wrapper, "logs-level", "Nur Fehler")).toBe(true);
+    expect(getLogs).toHaveBeenCalledTimes(1);
   });
 
   it("shows when nothing matches", async () => {

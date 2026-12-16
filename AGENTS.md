@@ -97,6 +97,7 @@ The frontend aliases `@/global/*` to `backend/src/global/*`.
 - `backendClient.ts` — Axios instance with Basic Auth headers
 - `views/` — 9 page components (ClientList, Client, OrderList, Order, DocumentList, Document, Article, Reporting, Debug)
 - `views/DebugView.vue` — `/debug` page (only with `DEBUG_PAGE_VIEW`) with the tabs "Logs" (`components/debug/DebugLogs.vue`), "Datenbank" (`components/debug/DatabaseOverview.vue`) and "SQL" (`components/debug/SqlQuery.vue`), the last two only with `DATABASE_QUERY`; the `NavigationBar` shows its menu item to users with `DEBUG_PAGE_VIEW`
+  The debug page of the sibling project `car-repair-management` has the same tabs, labels and behavior: keep both aligned when changing one.
 - `components/` — UI components organized by domain (documents/, orders/, articles/, debug/, NavigationBar)
 - `composables/` — Reusable Vue composables
 - `helpers/` — Utility functions

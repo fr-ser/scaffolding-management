@@ -59,7 +59,7 @@ const rowCountLabel = computed(() => {
           :loading="isLoading"
           :disabled="!canRun"
         />
-        <span class="text-sm text-gray-500">Strg/Cmd + Enter</span>
+        <span class="text-sm text-gray-500">Strg/Cmd + Enter zum Ausführen</span>
       </div>
     </form>
     <p v-if="errorMessage" class="text-red-600" data-testid="sql-error">{{ errorMessage }}</p>
