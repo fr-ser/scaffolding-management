@@ -10,7 +10,7 @@ vi.mock("@/db", () => ({ initializeAppDataSource: vi.fn().mockResolvedValue({}) 
 vi.mock("@/services/email", () => ({ sendMail: vi.fn() }));
 vi.mock("@/tasks/backup/database_backup", () => ({ backupDatabase: vi.fn() }));
 vi.mock("@/tasks/backup/document_backup", () => ({ backupDocuments: vi.fn() }));
-vi.mock("@/helpers/logging", () => ({ log: vi.fn() }));
+vi.mock("@/helpers/logging", () => ({ logInfo: vi.fn(), logWarn: vi.fn(), logError: vi.fn() }));
 
 describe("backup task", () => {
   beforeEach(() => {

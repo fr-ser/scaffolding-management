@@ -7,7 +7,7 @@ import {
   APP_MAIL_PORT,
   APP_MAIL_USER,
 } from "@/config";
-import { log } from "@/helpers/logging";
+import { logInfo } from "@/helpers/logging";
 
 export interface AttachmentInterface {
   filename: string;
@@ -30,7 +30,7 @@ export async function sendMail(
   attachments = [] as AttachmentInterface[],
   fromEmail: string = APP_MAIL_FROM,
 ) {
-  log(`Sending e-mail for subject: ${subject}`);
+  logInfo(`Sending e-mail for subject: ${subject}`);
 
   return transporter.sendMail({
     from: fromEmail,

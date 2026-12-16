@@ -25,7 +25,7 @@ When updating dependencies, keep PrimeVue on version 4, `@primeuix/themes` on 2 
 ## Documentation
 
 - `README.md`: short overview for people new to the repository (what the app does, quick start, links); keep it short
-- `DEVELOPMENT.md`: developer setup, operating systems, running, testing and building
+- `DEVELOPMENT.md`: developer setup, operating systems, running, logging, testing and building
 - `backend/README.md`: scheduled tasks, e-invoices, scripts and database migrations
 - `frontend/README.md`: frontend notes, e.g. the PrimeVue version
 - `deployment/README.md`: server, deployment, UAT and operations
@@ -77,7 +77,7 @@ In production, the frontend build is copied into `backend/dist/static/` and serv
 - `authorization.ts` — Basic Auth middleware + 4-role permission system (Admin, Partner, Invoicing, Employee) + optional read-only user (`readOnlyGuard`)
 - `db/dataSource.ts` — TypeORM SQLite datasource; entities in `db/entities/`
 - `routes/` — Express routers per domain: `clients.ts`, `articles.ts`, `users.ts`, `logs.ts`, `orders/`, `documents/`
-- `routes/logs.ts` — `GET /api/logs` serves the application log file (`LOG_FILE_PATH`), or with `source=cron` the cron log (`cron.log` next to it), as plain text, filtered by the pure `filterLog` in `helpers/logFilter.ts` (grep, exclude, ignoreCase, context, tail)
+- `routes/logs.ts` — `GET /api/logs` serves the application log file (`LOG_FILE_PATH`), or with `source=cron` the cron log (`cron.log` next to it), as plain text, filtered by the pure `filterLog` in `helpers/logFilter.ts` (level, grep, exclude, ignoreCase, context, tail)
 - `routes/sql.ts` — `POST /api/sql` runs one SQL statement that returns rows on a separate read-only connection (`runReadOnlyQuery` in `helpers/sqlQuery.ts`, at most `MAX_SQL_ROWS`), for users with the `DATABASE_QUERY` permission
 - `schemas/` — zod schemas for request bodies, query and route parameters, applied with the `validateRequest` middleware
 - `pdf/` — PDFKit-based PDF generation (invoice, offer, reminder)
@@ -199,6 +199,17 @@ Playwright e2e test env file: `.env.test`
 The app UI is in German — all user-facing strings (labels, button text, toast messages, error messages, placeholder text) are and must remain German.
 All code must be in English: variable names, function names, comments, type names, test data values, commit messages, and any other non-user-facing identifiers.
 In tests, UI selector strings (e.g. `getByRole("button", { name: "Speichern" })`) must match the German app text and are the only acceptable exception.
+
+### Logging
+
+- Log with `logInfo`, `logWarn` and `logError` from `helpers/logging.ts`, never with `console.log` or a level in the message text (e.g. `"Error: ..."`).
+  Pass a caught error as the second argument of `logWarn` / `logError`: it is logged with its stack trace, cause and properties.
+- Every line starts with the ISO timestamp and the padded level (`getLogLevel` parses it), including each line of a multi-line entry, which the `level` filter of `/api/logs` relies on.
+  The morgan request logger (`requestLogger` in `helpers/middleware.ts`) writes the same prefix, with the level from `getRequestLogLevel`.
+- `ERROR` is for failures someone must look at (5xx responses, failed tasks), `WARN` for rejected requests (4xx) and unexpected but handled states (see "Logging" in `DEVELOPMENT.md`).
+- Do not log an error and rethrow it: `apiErrorHandler` logs every error that reaches it, with the request.
+  Log in a route only to add context the request line lacks (e.g. the IDs of the documents in a request body).
+- Entry points (`index.ts`, `tasks/*/task.ts`) call `logUncaughtExceptions()` so that crashes are logged with a level too.
 
 ### Error Handling
 

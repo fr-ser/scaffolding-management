@@ -7,7 +7,6 @@ import { checkPermissionMiddleware } from "@/authorization";
 import { DROPBOX_PATH_PREFIX } from "@/config";
 import { DropboxFile, ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
-import { log } from "@/helpers/logging";
 import { parsePayload, validateParam } from "@/helpers/validateRequest";
 import { pathSegment } from "@/schemas/documents";
 import { deleteFile, getFileDownloadLink, getFilesInFolder, uploadFile } from "@/services/dropbox";
@@ -17,13 +16,7 @@ export const attachmentsRouter = express.Router({ mergeParams: true });
 attachmentsRouter.param("fileName", validateParam(pathSegment));
 
 attachmentsRouter.get("/", async (req: express.Request, res: express.Response) => {
-  let files: string[];
-  try {
-    files = await getFilesInFolder(`${DROPBOX_PATH_PREFIX}/attachments/${req.params.orderId}/`);
-  } catch (error) {
-    log("Error getting files from dropbox", error);
-    throw error;
-  }
+  const files = await getFilesInFolder(`${DROPBOX_PATH_PREFIX}/attachments/${req.params.orderId}/`);
 
   const getLinkPromises = await Promise.all(
     files.map((fileName) =>
@@ -44,16 +37,13 @@ attachmentsRouter.post(
   async (req: express.Request, res: express.Response) => {
     const form = formidable({ maxFiles: 1 });
 
-    let files: formidable.Files;
-    try {
-      [, files] = await form.parse(req);
-    } catch (error) {
-      log("Error getting the files from the request", error);
-      throw error;
-    }
+    const [, files] = await form.parse(req);
     if (files.file == null) {
-      log(`File not found in body: ${JSON.stringify(files)}`);
-      throw new ApiError(ErrorCode.INTERNAL);
+      throw new ApiError(
+        ErrorCode.INTERNAL,
+        400,
+        `No file in the field 'file', only in: ${Object.keys(files).join(", ") || "-"}`,
+      );
     }
     const file = files.file[0];
 
@@ -68,9 +58,6 @@ attachmentsRouter.post(
         `${DROPBOX_PATH_PREFIX}/attachments/${req.params.orderId}/${fileName.data}`,
         file.filepath,
       );
-    } catch (error) {
-      log("Error uploading file", error);
-      throw error;
     } finally {
       await fs.unlink(file.filepath);
     }

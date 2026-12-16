@@ -14,7 +14,7 @@ import {
 import { neverFunction } from "@/global/helpers";
 import { DocumentKind } from "@/global/types/appTypes";
 import { AnyDocument } from "@/global/types/backendTypes";
-import { log } from "@/helpers/logging";
+import { logInfo, logWarn } from "@/helpers/logging";
 import { renderSinglePDF } from "@/pdf/documentPDF";
 import { getFilesInFolder, renameFile, uploadFile } from "@/services/dropbox";
 
@@ -43,7 +43,7 @@ export async function backupDocuments(dataSource: DataSource) {
 
   const metaFiles = await getFilesInFolder(`${DROPBOX_PATH_PREFIX}/backup/documents/meta/`);
   if (metaFiles.length === 0) {
-    log("Warning: No previous document backup start date found");
+    logWarn("No previous document backup start date found");
   } else {
     documentBackupLastTime = metaFiles[0];
   }
@@ -95,7 +95,7 @@ export async function backupDocuments(dataSource: DataSource) {
     ])) as AnyDocument[][]
   ).flatMap((item) => item);
 
-  log(`Found ${allDocuments.length} to back up since ${documentBackupLastTime}`);
+  logInfo(`Found ${allDocuments.length} to back up since ${documentBackupLastTime}`);
 
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
@@ -114,9 +114,9 @@ export async function backupDocuments(dataSource: DataSource) {
         temporaryPdfPath,
         { overwrite: true },
       );
-      log(`Uploaded ${document.document.id} (date: ${documentDate})`);
+      logInfo(`Uploaded ${document.document.id} (date: ${documentDate})`);
     }
-    log(`All documents are backed up`);
+    logInfo(`All documents are backed up`);
 
     if (metaFiles.length === 0) {
       const tempFilePath = temporaryFolder + "/empty";
@@ -132,10 +132,10 @@ export async function backupDocuments(dataSource: DataSource) {
       );
     }
 
-    log(`Stored new meta information`);
+    logInfo(`Stored new meta information`);
   } finally {
     await fs.rm(temporaryFolder, { recursive: true, force: true });
   }
 
-  log("Finished document backup");
+  logInfo("Finished document backup");
 }

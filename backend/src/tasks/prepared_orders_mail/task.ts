@@ -4,8 +4,10 @@ import { APP_MAIL_PAGE_URL, DB_PATH, OWNER_EMAIL } from "@/config";
 import { initializeAppDataSource } from "@/db";
 import { Order } from "@/db/entities/order";
 import { OrderStatus } from "@/global/types/appTypes";
-import { log } from "@/helpers/logging";
+import { logError, logInfo, logUncaughtExceptions } from "@/helpers/logging";
 import { sendMail } from "@/services/email";
+
+logUncaughtExceptions();
 
 async function getPreparedOrders(dataSource: DataSource) {
   return await dataSource.manager.find(Order, { where: { status: OrderStatus.preparation } });
@@ -30,13 +32,13 @@ ${APP_MAIL_PAGE_URL}/overview?report=preparedOrders
  * Get a reminder about prepared orders
  */
 async function preparedOrdersTask() {
-  log("Starting prepared orders email task");
+  logInfo("Starting prepared orders email task");
 
   const dataSource = await initializeAppDataSource(DB_PATH);
 
   const preparedOrders = await getPreparedOrders(dataSource);
   if (preparedOrders.length === 0) {
-    log("No prepared orders, no e-mail sent");
+    logInfo("No prepared orders, no e-mail sent");
     return;
   }
 
@@ -45,9 +47,9 @@ async function preparedOrdersTask() {
 
 preparedOrdersTask()
   .then(() => {
-    log("prepared orders email task finished");
+    logInfo("prepared orders email task finished");
   })
   .catch((err) => {
-    log("error in prepared orders email task", err);
+    logError("Error in prepared orders email task", err);
     process.exitCode = 1;
   });

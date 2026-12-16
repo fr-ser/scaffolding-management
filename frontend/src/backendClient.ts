@@ -308,8 +308,12 @@ export async function getUserData() {
 /** `app` is the application log, `cron` the log of the cron tasks. */
 export type LogSource = "app" | "cron";
 
+/** The minimum level of the log lines to keep: `warn` keeps warnings and errors. */
+export type LogLevel = "warn" | "error";
+
 export interface LogFilter {
   source?: LogSource;
+  level?: LogLevel;
   grep?: string;
   exclude?: string;
   ignoreCase?: boolean;
@@ -322,6 +326,7 @@ export function getLogsUrl(filter: LogFilter, options: { download?: boolean } = 
   const params = new URLSearchParams();
   // the server defaults to the application log
   if (filter.source && filter.source !== "app") params.set("source", filter.source);
+  if (filter.level) params.set("level", filter.level);
   if (filter.grep) params.set("grep", filter.grep);
   if (filter.exclude) params.set("exclude", filter.exclude);
   if (filter.ignoreCase) params.set("ignoreCase", "true");

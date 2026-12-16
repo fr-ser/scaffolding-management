@@ -2,15 +2,18 @@ import vm from "node:vm";
 
 import { ErrorCode } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
+import { LOG_LEVELS, LogLevel, getLogLevel } from "@/helpers/logging";
 
 export interface LogFilter {
+  /** Keep only lines of at least this level, e.g. `WARN` for warnings and errors. */
+  level?: LogLevel;
   /** Keep only lines matching this regular expression (like `grep -E`). */
   grep?: string;
   /** Drop lines matching this regular expression (like `grep -v -E`). */
   exclude?: string;
   /** Match `grep` and `exclude` case-insensitively (like `grep -i`). */
   ignoreCase?: boolean;
-  /** Also keep this many lines before and after every `grep` match (like `grep -C`). */
+  /** Also keep this many lines before and after every match of `grep` and `level` (like `grep -C`). */
   context?: number;
   /** Keep only the last lines after filtering (like `tail -n`). */
   tail?: number;
@@ -52,7 +55,19 @@ function matchLines(lines: string[], pattern: RegExp, param: string): boolean[] 
   return Array.from(context.matches as boolean[]);
 }
 
-/** Strips color codes from a log and filters its lines like `grep -E -v -i -C | tail -n`. */
+/** Lines without a level (e.g. written before the logger had levels) never match. */
+function matchLevel(lines: string[], minimumLevel: LogLevel): boolean[] {
+  const minimumRank = LOG_LEVELS.indexOf(minimumLevel);
+  return lines.map((line) => {
+    const level = getLogLevel(line);
+    return level !== undefined && LOG_LEVELS.indexOf(level) >= minimumRank;
+  });
+}
+
+/**
+ * Strips color codes from a log and filters its lines like `grep -E -v -i -C | tail -n`.
+ * A line matches if it has the `level` and matches `grep`.
+ */
 export function filterLog(text: string, filter: LogFilter = {}): string {
   const flags = filter.ignoreCase ? "i" : "";
   const grep = toRegExp(filter.grep, flags, "grep");
@@ -61,10 +76,15 @@ export function filterLog(text: string, filter: LogFilter = {}): string {
   const lines = text.replace(ANSI_ESCAPE_CODES, "").split("\n");
   if (lines.at(-1) === "") lines.pop();
 
-  let kept = lines.map(() => grep === undefined);
-  if (grep !== undefined) {
+  const hasMatchFilter = grep !== undefined || filter.level !== undefined;
+  let kept = lines.map(() => !hasMatchFilter);
+  if (hasMatchFilter) {
     const context = filter.context ?? 0;
-    const matches = matchLines(lines, grep, "grep");
+    const levelMatches = filter.level === undefined ? undefined : matchLevel(lines, filter.level);
+    const grepMatches = grep === undefined ? undefined : matchLines(lines, grep, "grep");
+    const matches = lines.map(
+      (_, index) => (levelMatches?.[index] ?? true) && (grepMatches?.[index] ?? true),
+    );
     lines.forEach((_, index) => {
       if (!matches[index]) return;
       const end = Math.min(lines.length - 1, index + context);

@@ -83,6 +83,31 @@ Now open the URL shown by the frontend command.
 The login credentials are the `USER_*` values in `.env.development`; `READONLY_*` is a user that may only read data.
 `make start-be` also writes the backend output to `backend/dev.log`, which the hidden debug page and `/api/logs` show (see [`deployment/README.md`](deployment/README.md#logs-and-data-without-ssh)).
 
+## Logging
+
+The backend logs with `logInfo`, `logWarn` and `logError` from `backend/src/helpers/logging.ts`.
+Every line starts with the UTC timestamp and the level, padded to the same width:
+
+```txt
+2026-01-01T10:00:00.000Z INFO  127.0.0.1 https example.com admin GET /api/clients 200 4738 - 15 ms
+2026-01-01T10:00:01.000Z WARN  ENTITY_NOT_FOUND - Error: ENTITY_NOT_FOUND
+2026-01-01T10:00:02.000Z ERROR Unexpected error in GET /api/orders/1/attachments
+2026-01-01T10:00:02.000Z ERROR TypeError: fetch failed
+2026-01-01T10:00:02.000Z ERROR     at getFilesInFolder (/root/apps/scaffolding/src/services/dropbox.ts:16:21)
+```
+
+- `ERROR` is for failures someone must look at, e.g. a 500 response or a failed cron task.
+- `WARN` is for rejected requests (4xx) and unexpected states the app handles.
+- Everything else is `INFO`.
+
+Requests are logged with the level of their response: 5xx is `ERROR`, 4xx and requests the client cancelled are `WARN`.
+The 401 that asks a browser for the login on its first request is `INFO`, only a 401 for wrong credentials is `WARN`.
+
+An error passed to `logWarn` or `logError` is logged with its stack trace, cause and properties.
+Multi-line entries like these repeat the timestamp and level on every line, so the level filter of the [log endpoint](deployment/README.md#log-endpoint) keeps the whole entry.
+A route does not need to log an error it throws: the error handler logs it together with the method and URL of the request.
+A crash of the app or a cron task is logged as `ERROR` before it exits.
+
 ## Build for production
 
 Build backend and frontend assets:

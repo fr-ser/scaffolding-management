@@ -1,6 +1,6 @@
 import { DB_PATH } from "@/config";
 import { initializeAppDataSource } from "@/db";
-import { log } from "@/helpers/logging";
+import { logError, logInfo, logUncaughtExceptions } from "@/helpers/logging";
 import {
   getBlockedOrders,
   getOverdueInvoices,
@@ -8,6 +8,8 @@ import {
   getOverdueOverdueNotices,
 } from "@/tasks/overdue_email/data";
 import { sendNotificationEmail } from "@/tasks/overdue_email/email";
+
+logUncaughtExceptions();
 
 /**
  * Get a reminder about about:
@@ -17,7 +19,7 @@ import { sendNotificationEmail } from "@/tasks/overdue_email/email";
  * - overdue "overdue notices"
  */
 async function overdueEmailTask() {
-  log("starting overdue email task");
+  logInfo("Starting overdue email task");
 
   const dataSource = await initializeAppDataSource(DB_PATH);
 
@@ -29,7 +31,7 @@ async function overdueEmailTask() {
   ]);
 
   if (data.every((items) => items.length === 0)) {
-    log("Nothing to remind of, no e-mail sent");
+    logInfo("Nothing to remind of, no e-mail sent");
     return;
   }
 
@@ -43,9 +45,9 @@ async function overdueEmailTask() {
 
 overdueEmailTask()
   .then(() => {
-    log("overdue email task finished");
+    logInfo("overdue email task finished");
   })
   .catch((err) => {
-    log("Error in overdue email task", err);
+    logError("Error in overdue email task", err);
     process.exitCode = 1;
   });
