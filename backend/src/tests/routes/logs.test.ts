@@ -39,7 +39,8 @@ describe("Logs route", () => {
 
   beforeEach(async () => {
     await writeFile(logFilePath, LOG + "\n");
-    await writeFile(cronLogFilePath, CRON_LOG + "\n");
+    // empty unless a test needs it, so that the combined log is the application log
+    await writeFile(cronLogFilePath, "");
   });
 
   afterAll(async () => {
@@ -118,17 +119,33 @@ describe("Logs route", () => {
   test("offers the log as a download", async () => {
     const response = await getLogs({ download: "true" });
     expect(response.headers.get("content-disposition")).toMatch(
-      /^attachment; filename="scaffolding-app-[\dT-]+Z\.log"$/,
+      /^attachment; filename="scaffolding-app-cron-[\dT-]+Z\.log"$/,
+    );
+  });
+
+  test("combines the application and the cron log by default", async () => {
+    await writeFile(cronLogFilePath, CRON_LOG + "\n");
+    const lines = (await getLogs()).body.split("\n");
+    expect(lines.slice(0, 3)).toEqual([
+      "2026-01-01T04:00:00.000Z INFO  [cron] Starting backup task",
+      "2026-01-01T04:00:05.000Z INFO  [cron] backup task finished",
+      "2026-01-01T10:00:00.000Z INFO  Starting application",
+    ]);
+    expect(lines).toHaveLength(LOG.split("\n").length + CRON_LOG.split("\n").length + 1);
+
+    expect((await getLogs({ grep: "\\[cron\\]", tail: "1" })).body).toBe(
+      "2026-01-01T04:00:05.000Z INFO  [cron] backup task finished\n",
     );
   });
 
   test("serves the cron log with source=cron and the app log with source=app", async () => {
+    await writeFile(cronLogFilePath, CRON_LOG + "\n");
     expect((await getLogs({ source: "cron" })).body).toBe(CRON_LOG + "\n");
     expect((await getLogs({ source: "cron", grep: "finished" })).body).toBe(
       "2026-01-01T04:00:05.000Z INFO  backup task finished\n",
     );
-    expect((await getLogs({ source: "app", tail: "1" })).body).toBe(
-      "2026-01-01T10:00:04.000Z INFO  GET /api/health 200\n",
+    expect((await getLogs({ source: "app" })).body).toBe(
+      LOG.replace("\x1b[32m", "").replace("\x1b[39m", "") + "\n",
     );
   });
 
@@ -161,6 +178,7 @@ describe("Logs route", () => {
 
   test("returns an empty body if there is no log file", async () => {
     await unlink(logFilePath);
+    await unlink(cronLogFilePath);
     const response = await getLogs();
     expect(response.status).toBe(200);
     expect(response.body).toBe("");

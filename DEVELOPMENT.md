@@ -113,6 +113,7 @@ Every line starts with the UTC timestamp and the level, padded to the same width
 - `WARN` is for rejected requests (4xx) and unexpected states the app handles.
 - Everything else is `INFO`.
 
+Request lines name the user after the host: the user name, `invalid-credentials` for rejected credentials, or `-` without credentials.
 Requests are logged with the level of their response: 5xx is `ERROR`, 4xx and requests the client cancelled are `WARN`.
 The 401 that asks a browser for the login on its first request is `INFO`, only a 401 for wrong credentials is `WARN`.
 The 401 that completes a logout is `INFO` too, with the user `logged-out`.

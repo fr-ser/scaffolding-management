@@ -50,11 +50,12 @@ describe("DatabaseOverview", () => {
       "Zuletzt erstellt",
     ]);
     expect(tableRows(wrapper)).toEqual([
-      ["Kunden", "client", "1.234", "14.12.2026, 12:00 (vor 2 Tagen)"],
-      ["Artikel", "article", "0", "–"],
-      ["Aufträge", "order", "5", "16.12.2026, 12:30 (vor 30 Minuten)"],
+      // the most recently created first, empty tables last
+      ["Aufträge", "order", "5", "Zuletzt erstellt: 16.12.2026, 12:30 (vor 30 Minuten)"],
       // a table without a label is named by its table name
-      ["new_table", "new_table", "1", "16.12.2026, 10:00 (vor 3 Stunden)"],
+      ["new_table", "new_table", "1", "Zuletzt erstellt: 16.12.2026, 10:00 (vor 3 Stunden)"],
+      ["Kunden", "client", "1.234", "Zuletzt erstellt: 14.12.2026, 12:00 (vor 2 Tagen)"],
+      ["Artikel", "article", "0", "Zuletzt erstellt: –"],
     ]);
   });
 
@@ -70,7 +71,7 @@ describe("DatabaseOverview", () => {
 
     expect(getDatabaseOverview).toHaveBeenCalledTimes(2);
     expect(tableRows(wrapper)).toEqual([
-      ["Kunden", "client", "1.235", "16.12.2026, 13:00 (gerade eben)"],
+      ["Kunden", "client", "1.235", "Zuletzt erstellt: 16.12.2026, 13:00 (gerade eben)"],
     ]);
   });
 

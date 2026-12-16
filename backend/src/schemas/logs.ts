@@ -3,7 +3,7 @@ import { z } from "zod";
 import { LogLevel } from "@/helpers/logging";
 import { Payload, queryBoolean } from "@/schemas/common";
 
-/** The log files `/api/logs` can serve: the application log and the log of the cron tasks. */
+/** The log files `/api/logs` can serve on their own: the application log and the log of the cron tasks. */
 export const LOG_SOURCES = ["app", "cron"] as const;
 export type LogSource = (typeof LOG_SOURCES)[number];
 
@@ -11,6 +11,7 @@ export type LogSource = (typeof LOG_SOURCES)[number];
 export const LOG_LEVEL_FILTERS = ["warn", "error"] as const;
 
 export const logsQuery = z.strictObject({
+  // without a source both logs are combined
   source: z.enum(LOG_SOURCES).optional(),
   level: z
     .enum(LOG_LEVEL_FILTERS)

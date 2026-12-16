@@ -4,6 +4,7 @@ import express from "express";
 
 import { checkPermissionMiddleware } from "@/authorization";
 import { UserPermissions } from "@/global/types/backendTypes";
+import { combineLogs } from "@/helpers/combineLogs";
 import { filterLog } from "@/helpers/logFilter";
 import { validateRequest } from "@/helpers/validateRequest";
 import { LogSource, LogsQuery, logsQuery } from "@/schemas/logs";
@@ -19,7 +20,7 @@ async function readLogFile(logFilePath: string): Promise<string> {
 }
 
 /**
- * Serves the application log or the cron log (`source=cron`) as plain text,
+ * Serves the application log and the cron log combined (or only one of them with `source`) as plain text,
  * so developers can read them without SSH.
  */
 export function getLogsRouter(logFilePaths: Record<LogSource, string>) {
@@ -29,8 +30,12 @@ export function getLogsRouter(logFilePaths: Record<LogSource, string>) {
     "",
     [checkPermissionMiddleware(UserPermissions.LOGS_VIEW), validateRequest({ query: logsQuery })],
     async (req: express.Request<object, unknown, unknown, LogsQuery>, res: express.Response) => {
-      const { download, source = "app", ...filter } = req.query;
-      const text = filterLog(await readLogFile(logFilePaths[source]), filter);
+      const { download, source, ...filter } = req.query;
+      const log =
+        source === undefined
+          ? combineLogs(await readLogFile(logFilePaths.app), await readLogFile(logFilePaths.cron))
+          : await readLogFile(logFilePaths[source]);
+      const text = filterLog(log, filter);
 
       res.setHeader("Content-Type", "text/plain; charset=utf-8");
       res.setHeader("Cache-Control", "no-store");
@@ -38,7 +43,7 @@ export function getLogsRouter(logFilePaths: Record<LogSource, string>) {
         const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
         res.setHeader(
           "Content-Disposition",
-          `attachment; filename="scaffolding-${source}-${timestamp}.log"`,
+          `attachment; filename="scaffolding-${source ?? "app-cron"}-${timestamp}.log"`,
         );
       }
       res.send(text);

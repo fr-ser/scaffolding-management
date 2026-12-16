@@ -311,14 +311,10 @@ export async function logout(): Promise<void> {
   await axiosInstance.post("/api/users/logout");
 }
 
-/** `app` is the application log, `cron` the log of the cron tasks. */
-export type LogSource = "app" | "cron";
-
 /** The minimum level of the log lines to keep: `warn` keeps warnings and errors. */
 export type LogLevel = "warn" | "error";
 
 export interface LogFilter {
-  source?: LogSource;
   level?: LogLevel;
   grep?: string;
   exclude?: string;
@@ -327,11 +323,9 @@ export interface LogFilter {
   tail?: number;
 }
 
-/** URL of the application or cron log, filtered on the server (see the `/api/logs` route). */
+/** URL of the application and cron log combined, filtered on the server (see the `/api/logs` route). */
 export function getLogsUrl(filter: LogFilter, options: { download?: boolean } = {}): string {
   const params = new URLSearchParams();
-  // the server defaults to the application log
-  if (filter.source && filter.source !== "app") params.set("source", filter.source);
   if (filter.level) params.set("level", filter.level);
   if (filter.grep) params.set("grep", filter.grep);
   if (filter.exclude) params.set("exclude", filter.exclude);

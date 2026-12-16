@@ -2,22 +2,16 @@
 import Button from "primevue/button";
 import Checkbox from "primevue/checkbox";
 import InputText from "primevue/inputtext";
-import RadioButton from "primevue/radiobutton";
+import SelectButton from "primevue/selectbutton";
 import { computed, ref } from "vue";
 
 import {
   type LogFilter,
   type LogLevel,
-  type LogSource,
   getErrorDetail,
   getLogs,
   getLogsUrl,
 } from "@/backendClient";
-
-const sourceOptions: { label: string; value: LogSource }[] = [
-  { label: "App", value: "app" },
-  { label: "Cron", value: "cron" },
-];
 
 const levelOptions: { label: string; value: LogLevel | "all" }[] = [
   { label: "Alle", value: "all" },
@@ -25,13 +19,12 @@ const levelOptions: { label: string; value: LogLevel | "all" }[] = [
   { label: "Nur Fehler", value: "error" },
 ];
 
-const source = ref<LogSource>("app");
 const level = ref<LogLevel | "all">("all");
 const grep = ref("");
 const exclude = ref("");
 // number fields as text: empty means no limit
 const context = ref("");
-const tail = ref("500");
+const tail = ref("30");
 const ignoreCase = ref(true);
 
 /** Typing does not search: only the last searched filter is used. */
@@ -48,7 +41,6 @@ function toNumber(value: string): number | undefined {
 
 function getFormFilter(): LogFilter {
   return {
-    source: source.value,
     level: level.value === "all" ? undefined : level.value,
     grep: grep.value || undefined,
     exclude: exclude.value || undefined,
@@ -94,46 +86,29 @@ const downloadUrl = computed(() =>
 <template>
   <div class="flex flex-col gap-3">
     <form class="flex flex-col gap-3" @submit.prevent="search">
+      <!-- the application and the cron log combined, with the lines of the cron log tagged [cron] -->
+      <!-- a quick filter: choosing a level searches right away -->
+      <div class="flex flex-col gap-1">
+        <span id="logs-level-label">Level</span>
+        <SelectButton
+          v-model="level"
+          :options="levelOptions"
+          optionLabel="label"
+          optionValue="value"
+          :allowEmpty="false"
+          ariaLabelledby="logs-level-label"
+          data-testid="logs-level"
+          @change="search"
+        />
+      </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <fieldset class="flex flex-col gap-1 sm:col-span-2">
-          <legend class="mb-1">Log</legend>
-          <div class="flex gap-4">
-            <div
-              v-for="option in sourceOptions"
-              :key="option.value"
-              class="flex items-center gap-2"
-            >
-              <RadioButton
-                :inputId="`logs-source-${option.value}`"
-                v-model="source"
-                name="logs-source"
-                :value="option.value"
-              />
-              <label :for="`logs-source-${option.value}`">{{ option.label }}</label>
-            </div>
-          </div>
-        </fieldset>
-        <fieldset class="flex flex-col gap-1 sm:col-span-2">
-          <legend class="mb-1">Level</legend>
-          <div class="flex flex-wrap gap-x-4 gap-y-2">
-            <div v-for="option in levelOptions" :key="option.value" class="flex items-center gap-2">
-              <RadioButton
-                :inputId="`logs-level-${option.value}`"
-                v-model="level"
-                name="logs-level"
-                :value="option.value"
-              />
-              <label :for="`logs-level-${option.value}`">{{ option.label }}</label>
-            </div>
-          </div>
-        </fieldset>
         <div class="flex flex-col gap-1">
-          <label for="logs-grep">Regex-Filter</label>
-          <InputText id="logs-grep" v-model="grep" placeholder="z.B. GET|POST" />
+          <label for="logs-grep">Filter (Regex)</label>
+          <InputText id="logs-grep" v-model="grep" placeholder="z.B. POST|Dropbox" />
         </div>
         <div class="flex flex-col gap-1">
-          <label for="logs-exclude">Regex-Ausschluss</label>
-          <InputText id="logs-exclude" v-model="exclude" placeholder="z.B. /api/health" />
+          <label for="logs-exclude">Ausschließen (Regex)</label>
+          <InputText id="logs-exclude" v-model="exclude" placeholder="z.B. \[cron\]" />
         </div>
         <div class="flex flex-col gap-1">
           <label for="logs-context">Kontextzeilen</label>
@@ -146,8 +121,16 @@ const downloadUrl = computed(() =>
           />
         </div>
         <div class="flex flex-col gap-1">
-          <label for="logs-tail">Letzte Zeilen (leer = alle)</label>
-          <InputText id="logs-tail" v-model="tail" type="number" min="0" inputmode="numeric" />
+          <label for="logs-tail">Letzte Zeilen</label>
+          <InputText
+            id="logs-tail"
+            v-model="tail"
+            type="number"
+            min="1"
+            inputmode="numeric"
+            aria-describedby="logs-tail-hint"
+          />
+          <small id="logs-tail-hint" class="text-gray-500">Leer lassen für alle Zeilen</small>
         </div>
       </div>
       <div class="flex items-center gap-2">
