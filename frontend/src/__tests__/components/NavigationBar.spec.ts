@@ -73,9 +73,10 @@ describe("NavigationBar", () => {
     expect(itemLabels(wrapper)).toEqual(["Kunden", "Aufträge", "Berichte", "Dokumente", "Artikel"]);
   });
 
-  it("never shows the debug item to users who cannot read the logs", async () => {
+  it("never shows the debug item to users without the debug page", async () => {
+    // e.g. the read-only user, which may read the logs only through the API
     const permissions = Object.values(UserPermissions).filter(
-      (permission) => permission !== UserPermissions.LOGS_VIEW,
+      (permission) => permission !== UserPermissions.DEBUG_PAGE_VIEW,
     );
     const { wrapper } = await mountAt("/debug", permissions);
     expect(itemLabels(wrapper)).not.toContain("Debug");

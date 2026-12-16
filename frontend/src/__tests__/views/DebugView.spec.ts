@@ -58,8 +58,20 @@ describe("DebugView", () => {
   });
 
   it("hides the SQL tab from users who may not query the database", () => {
-    const wrapper = mountView([UserPermissions.DOCUMENTS_VIEW]);
+    const wrapper = mountView([UserPermissions.DEBUG_PAGE_VIEW, UserPermissions.LOGS_VIEW]);
     expect(tabLabels(wrapper)).toEqual(["Logs"]);
     expect(wrapper.find("#sql-query").exists()).toBe(false);
+  });
+
+  it("shows nothing but a note to users without the debug page", () => {
+    // e.g. the read-only user, which may read the logs only through the API
+    const wrapper = mountView(
+      Object.values(UserPermissions).filter(
+        (permission) => permission !== UserPermissions.DEBUG_PAGE_VIEW,
+      ),
+    );
+    expect(wrapper.text()).toContain("nur für die Systemadministration");
+    expect(tabLabels(wrapper)).toEqual([]);
+    expect(wrapper.find("#logs-grep").exists()).toBe(false);
   });
 });

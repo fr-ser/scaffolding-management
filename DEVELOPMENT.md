@@ -80,8 +80,20 @@ Then run the following commands in separate terminals:
 
 Now open the URL shown by the frontend command.
 
-The login credentials are the `USER_*` values in `.env.development`; `READONLY_*` is a user that may only read data.
+The login credentials are the `USER_*` values in `.env.development`, one per role (see [Roles](README.md#roles)).
+`USER_SYSADMIN_*` is the only login that sees the debug page; `READONLY_*` is the API user for AI assistants that may only read data.
 `make start-be` also writes the backend output to `backend/dev.log`, which the hidden debug page and `/api/logs` show (see [`deployment/README.md`](deployment/README.md#logs-and-data-without-ssh)).
+
+## Configuration
+
+The backend reads its configuration from the `.env` file in its working directory, or from the file in `CONFIG_PATH`.
+`backend/src/config.ts` reads every variable and fails at startup if a required one is missing; `.env.development` has all of them with local values.
+
+- The `VITE_*` variables are also built into the frontend, so changing them needs a new build (see [Environment](deployment/README.md#environment)).
+- The logins `USER_SYSADMIN_NAME` / `USER_SYSADMIN_PASSWORD` and `READONLY_USERNAME` / `READONLY_PASSWORD` are optional (see [Roles](README.md#roles)).
+  Set both variables of a login or neither, with a name that no other login uses, otherwise the app does not start.
+  Without the system administrator nobody can open the debug page.
+- On the server, edit `~/apps/scaffolding/.env` and restart the app with `pm2 restart scaffolding`.
 
 ## Logging
 
