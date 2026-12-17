@@ -6,8 +6,7 @@ import { getRequest, useTestApp } from "@/tests/api-utils";
 const LOGGED_OUT_COOKIE = "logged_out=1";
 
 describe("Logout", () => {
-  // a limit of one: a single rejection counted as a failed login would block the next login
-  const app = useTestApp({ failedLoginLimit: { limit: 1, windowMs: 60_000 } });
+  const app = useTestApp();
 
   /** An authenticated request, as admin, with the cookie the logout sets. */
   function fetchWithLoggedOutCookie(url: string) {
@@ -44,13 +43,6 @@ describe("Logout", () => {
 
   test("lets the API requests of the page pass", async () => {
     expect((await fetchWithLoggedOutCookie("api/users")).status).toBe(200);
-  });
-
-  test("counts no failed login", async () => {
-    for (let i = 0; i < 3; i++) {
-      expect((await fetchWithLoggedOutCookie("")).status).toBe(401);
-    }
-    expect((await fetch(getRequest(app.server, "api/users"))).status).toBe(200);
   });
 
   test("is not needed by the read-only API user", async () => {

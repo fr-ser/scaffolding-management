@@ -2,7 +2,6 @@ import { setTimeout } from "node:timers";
 
 import express from "express";
 import basicAuth from "express-basic-auth";
-import { rateLimit } from "express-rate-limit";
 import morgan from "morgan";
 
 import { ErrorCode } from "@/global/types/backendTypes";
@@ -28,12 +27,14 @@ morgan.token("protocol", (req: express.Request) => req.protocol);
  * The authenticated user, `logged-out` if `logoutChallenge` rejected the request,
  * `invalid-credentials` if credentials were sent but rejected, or `-` without credentials.
  * Morgan logs when the response finishes, so the basic auth running after the logger has set `req.auth` by then.
+ * The basic auth sets `req.auth` before it checks the password, so a rejected login is told apart by its 401.
  */
 export function getRequestUser(req: express.Request, res?: express.Response): string {
-  const user = (req as Partial<basicAuth.IBasicAuthedRequest>).auth?.user;
-  if (user !== undefined) return user;
   if (res?.locals?.loggedOut) return "logged-out";
-  return req.headers.authorization ? "invalid-credentials" : "-";
+  if (!req.headers.authorization) return "-";
+  const user = (req as Partial<basicAuth.IBasicAuthedRequest>).auth?.user;
+  if (user === undefined || res?.statusCode === 401) return "invalid-credentials";
+  return user;
 }
 morgan.token<express.Request, express.Response>("user", getRequestUser);
 
@@ -55,7 +56,11 @@ morgan.token("level", (req: express.Request, res: express.Response) =>
   formatLogLevel(getRequestLogLevel(req, res)),
 );
 
-/** Starts with the timestamp and level like the lines of `@/helpers/logging`. */
+/**
+ * Starts with the timestamp and level like the lines of `@/helpers/logging`.
+ * fail2ban blocks IP addresses after too many lines with `invalid-credentials` and status 401,
+ * so a change of this format needs the same change in `deployment/fail2ban/filter.d/scaffolding.conf`.
+ */
 export const requestLogger = morgan(
   ":date[iso] :level :remote-addr :protocol :req[Host] :user :method :url :status :res[content-length] - :response-time[0] ms",
   {
@@ -80,30 +85,6 @@ export function httpsRedirect(httpsPort: number | string) {
   };
 }
 
-/**
- * Blocks an IP address after too many rejected logins, against password guessing.
- * It must run before the basic auth: only requests sending credentials count, and only if they are rejected (401),
- * so the browser's first request without credentials and normal use never count.
- * While an IP is blocked, all its requests with credentials are refused, even correct ones.
- */
-export function failedLoginLimiter(options: { limit: number; windowMs: number }) {
-  return rateLimit({
-    ...options,
-    skip: (req) => !req.headers.authorization,
-    requestWasSuccessful: (_, res) => res.statusCode !== 401,
-    skipSuccessfulRequests: true,
-    standardHeaders: "draft-8",
-    legacyHeaders: false,
-    handler: (req, res, _, limiterOptions) => {
-      logWarn(`Blocked login attempt after too many failures from ${req.ip}`);
-      res
-        .status(limiterOptions.statusCode)
-        .type("text/plain")
-        .send("Zu viele fehlgeschlagene Anmeldungen. Bitte später erneut versuchen.");
-    },
-  });
-}
-
 export const BASIC_AUTH_REALM = "scaffolding";
 
 /** Set by `POST /api/users/logout` for `logoutChallenge`. */
@@ -126,7 +107,7 @@ function hasLoggedOutCookie(req: express.Request): boolean {
  * even with valid credentials, and the cookie is removed.
  * Browsers drop stored credentials that were rejected and ask for new ones, so the user can log in again.
  * API requests pass, as the page that logs out may still send some before it reloads.
- * It runs before the failed login limiter: this is no failed login.
+ * Its rejection is logged with the user `logged-out`, so fail2ban does not count it as a failed login.
  */
 export function logoutChallenge(
   req: express.Request,

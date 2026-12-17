@@ -1,0 +1,7 @@
+# Symlinked to /etc/fail2ban/filter.d/sshd.local on the server, see "fail2ban" in deployment/README.md.
+# OpenSSH 9.8+ (e.g. Debian 13) logs logins from the process sshd-session instead of sshd.
+[DEFAULT]
+_daemon = sshd(?:-session)?
+
+[Definition]
+journalmatch = _SYSTEMD_UNIT=sshd.service + _SYSTEMD_UNIT=ssh.service + _COMM=sshd + _COMM=sshd-session

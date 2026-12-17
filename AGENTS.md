@@ -164,11 +164,11 @@ Users and passwords are configured via environment variables.
 
 Basic Auth has no logout, so the logout button in the `NavigationBar` calls `POST /api/users/logout`, which sets the session cookie `logged_out`, and reloads the page.
 `logoutChallenge` (`helpers/middleware.ts`) then rejects that page load (not the API requests) once with a 401 and removes the cookie, so the browser drops the stored credentials and asks for new ones.
-It runs before `failedLoginLimiter`, because the rejection is no failed login.
+Its rejection is logged with the user `logged-out`, so fail2ban does not count it as a failed login.
 Playwright answers every login prompt with the `httpCredentials` of its config, also in `browser.newContext()`, so `tests/e2e/logout.spec.ts` passes `httpCredentials: undefined` and logs in through credentials in the URL.
 
-`failedLoginLimiter` (`helpers/middleware.ts`) runs before the Basic Auth and blocks an IP address for 15 minutes after 10 rejected logins.
-Only requests with credentials that get a 401 count, so the browser's first request without credentials does not.
+The app itself does not limit failed logins: fail2ban on the server blocks IP addresses after too many (see "fail2ban" in `deployment/README.md`).
+Its filter (`deployment/fail2ban/filter.d/scaffolding.conf`) matches the request log lines of rejected logins (user `invalid-credentials`, status 401), so a change of the request log format needs a change there too; `fail2ban.test.ts` checks the filter against real log lines.
 With `USE_HTTPS`, plain HTTP requests are redirected to HTTPS, except the public health and ACME endpoints.
 `crossSiteRequestGuard` (`helpers/middleware.ts`) rejects requests other than GET, HEAD and OPTIONS that another website started (`Sec-Fetch-Site`, or else `Origin`), because browsers attach cached Basic Auth credentials to cross-site form submissions.
 The app is same-origin only, so there is no CORS middleware.
