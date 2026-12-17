@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from "vue";
 
 import { getDatabaseOverview, getErrorDetail } from "@/backendClient";
 import type { DatabaseOverviewEntry } from "@/global/types/backendTypes";
+import { formatRelativeTime, formatTimestamp } from "@/helpers/timestamps";
 
 const tableLabels: Record<string, string> = {
   client: "Kunden",
@@ -18,13 +19,6 @@ const tableLabels: Record<string, string> = {
   credit_note_document: "Gutschriftsdokumente",
   overdue_notice_document: "Mahnungsdokumente",
 };
-
-const dateTimeFormat = new Intl.DateTimeFormat("de-DE", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "Europe/Berlin",
-});
-const relativeTimeFormat = new Intl.RelativeTimeFormat("de");
 
 const entries = ref<DatabaseOverviewEntry[]>();
 /** When the overview was loaded, in milliseconds, so the ages do not change until it is reloaded. */
@@ -55,19 +49,6 @@ async function load() {
 }
 
 onMounted(load);
-
-function formatDateTime(timestamp: number): string {
-  return dateTimeFormat.format(new Date(timestamp * 1000));
-}
-
-function formatAge(timestamp: number): string {
-  const minutes = Math.round((timestamp * 1000 - loadedAt.value) / 60_000);
-  if (minutes === 0) return "gerade eben";
-  if (Math.abs(minutes) < 60) return relativeTimeFormat.format(minutes, "minute");
-  const hours = Math.round(minutes / 60);
-  if (Math.abs(hours) < 24) return relativeTimeFormat.format(hours, "hour");
-  return relativeTimeFormat.format(Math.round(hours / 24), "day");
-}
 </script>
 
 <template>
@@ -104,8 +85,10 @@ function formatAge(timestamp: number): string {
               <span class="sm:hidden text-gray-500">Zuletzt erstellt: </span>
               <span v-if="entry.last_created_at === null" class="text-gray-400">–</span>
               <template v-else>
-                {{ formatDateTime(entry.last_created_at) }}
-                <span class="text-gray-500">({{ formatAge(entry.last_created_at) }})</span>
+                {{ formatTimestamp(entry.last_created_at) }}
+                <span class="text-gray-500"
+                  >({{ formatRelativeTime(entry.last_created_at, loadedAt) }})</span
+                >
               </template>
             </td>
           </tr>

@@ -7,6 +7,7 @@ import type {
   DatabaseOverviewEntry,
   DropboxFile,
   ErrorCode,
+  Fail2banStatus,
   PaginationResponse,
   SaveDocumentsAsPdfPayload,
   SendDocumentsAsEMail,
@@ -352,6 +353,12 @@ export async function runSqlQuery(sql: string): Promise<SqlQueryResult> {
 /** The count and newest creation time of each major entity (see the `/api/database` route). */
 export async function getDatabaseOverview(): Promise<DatabaseOverviewEntry[]> {
   const response = await axiosInstance.get("/api/database/overview");
+  return response.data;
+}
+
+/** The jails and bans of fail2ban on the server (see the `/api/fail2ban` route). */
+export async function getFail2banStatus(): Promise<Fail2banStatus> {
+  const response = await axiosInstance.get("/api/fail2ban/status");
   return response.data;
 }
 

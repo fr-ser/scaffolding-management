@@ -209,8 +209,9 @@ Be aware of two things:
 
 ### Debug Page
 
-The app has a page at `/debug` with three tabs.
+The app has a page at `/debug` with four tabs.
 "Logs" shows the application and the cron log combined, with a quick filter for the level ("Alle", "Warnungen und Fehler", "Nur Fehler") that searches right away, a form for the other filters (e.g. `\[cron\]` to include or exclude the cron lines), a scrollable result, and a button that downloads the logs of the last search.
+"fail2ban" shows the status of [fail2ban](#fail2ban): for each jail the failed logins and the banned addresses with when their ban started and ends, or that fail2ban is not installed or not running.
 "Datenbank" shows the overview above as a table, the most recently created first, with the time in German local time and how long ago it was.
 "SQL" runs read-only queries as described above (Ctrl/Cmd + Enter runs them) and shows the result as a table.
 Only the system administrator sees the page, through the "Debug" item in the menu bar; the read-only user uses the endpoints above instead.
@@ -317,6 +318,10 @@ fail2ban-client status scaffolding            # failed logins and banned address
 fail2ban-client set scaffolding unbanip <ip>  # e.g. someone who mistyped the app password
 tail -n 50 /var/log/fail2ban.log              # bans, and logins of localhost it ignored
 ```
+
+The "fail2ban" tab of the [debug page](#debug-page) and `GET /api/fail2ban/status` show the same without SSH: for each jail the failed logins and the banned addresses, with when each ban started and ends (Unix seconds, `null` for a permanent ban).
+They run `fail2ban-client`, which needs root, as the app runs in production.
+Only the system administrator and the read-only user may use them (`LOGS_VIEW` permission).
 
 ## Updating Node.js
 

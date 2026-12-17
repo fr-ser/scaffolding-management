@@ -107,6 +107,34 @@ export interface DatabaseOverviewEntry {
   last_created_at: number | null;
 }
 
+/** An IP address that a fail2ban jail blocks in the firewall. */
+export interface Fail2banBan {
+  ip: string;
+  /** Unix seconds. */
+  banned_since: number;
+  /** Unix seconds; null for a permanent ban. */
+  banned_until: number | null;
+}
+
+/** A fail2ban jail, which bans IP addresses after too many failed logins of one kind (e.g. SSH). */
+export interface Fail2banJail {
+  name: string;
+  /** Failed logins within the jail's time window, which count towards a ban. */
+  currently_failed: number;
+  /** Failed logins since fail2ban started. */
+  total_failed: number;
+  /** Bans since fail2ban started. */
+  total_banned: number;
+  /** The current bans, the soonest to end first. */
+  bans: Fail2banBan[];
+}
+
+/** fail2ban on the server: not installed (e.g. in development), not running, or its jails. */
+export type Fail2banStatus =
+  | { state: "not_installed" }
+  | { state: "not_running"; detail: string }
+  | { state: "running"; jails: Fail2banJail[] };
+
 export interface UserData {
   permissions: UserPermissions[];
 }

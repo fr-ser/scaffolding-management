@@ -76,8 +76,9 @@ In production, the frontend build is copied into `backend/dist/static/` and serv
 - `config.ts` — All config loaded from `.env` file (see `CONFIG_PATH` env var)
 - `authorization.ts` — Basic Auth middleware + permission system with 4 business roles (Admin, Partner, Invoicing, Employee), the optional system administrator and the optional read-only user (`readOnlyGuard`)
 - `db/dataSource.ts` — TypeORM SQLite datasource; entities in `db/entities/`
-- `routes/` — Express routers per domain: `clients.ts`, `articles.ts`, `users.ts`, `logs.ts`, `orders/`, `documents/`
+- `routes/` — Express routers per domain: `clients.ts`, `articles.ts`, `users.ts`, `logs.ts`, `fail2ban.ts`, `orders/`, `documents/`
 - `routes/logs.ts` — `GET /api/logs` serves the application log file (`LOG_FILE_PATH`) and the cron log (`cron.log` next to it) merged by time with `combineLogs` (`helpers/combineLogs.ts`, which tags the cron lines `[cron]`), or only one of them with `source=app` / `source=cron`, as plain text, filtered by the pure `filterLog` in `helpers/logFilter.ts` (level, grep, exclude, ignoreCase, context, tail)
+- `routes/fail2ban.ts` — `GET /api/fail2ban/status` returns the jails, failed logins and current bans from `fail2ban-client` (`getFail2banStatus` in `helpers/fail2ban.ts`, which also reports when fail2ban is not installed or not running), for users with the `LOGS_VIEW` permission
 - `routes/sql.ts` — `POST /api/sql` runs one SQL statement that returns rows on a separate read-only connection (`runReadOnlyQuery` in `helpers/sqlQuery.ts`, at most `MAX_SQL_ROWS`), for users with the `DATABASE_QUERY` permission
 - `routes/database.ts` — `GET /api/database/overview` returns the row count and newest `created_at` of each major entity, for users with the `DATABASE_QUERY` permission
 - `schemas/` — zod schemas for request bodies, query and route parameters, applied with the `validateRequest` middleware
@@ -96,7 +97,7 @@ The frontend aliases `@/global/*` to `backend/src/global/*`.
 - `store.ts` — Pinia stores
 - `backendClient.ts` — Axios instance with Basic Auth headers
 - `views/` — 9 page components (ClientList, Client, OrderList, Order, DocumentList, Document, Article, Reporting, Debug)
-- `views/DebugView.vue` — `/debug` page (only with `DEBUG_PAGE_VIEW`) with the tabs "Logs" (`components/debug/DebugLogs.vue`), "Datenbank" (`components/debug/DatabaseOverview.vue`) and "SQL" (`components/debug/SqlQuery.vue`), the last two only with `DATABASE_QUERY`; the `NavigationBar` shows its menu item to users with `DEBUG_PAGE_VIEW`
+- `views/DebugView.vue` — `/debug` page (only with `DEBUG_PAGE_VIEW`) with the tabs "Logs" (`components/debug/DebugLogs.vue`), "fail2ban" (`components/debug/Fail2banOverview.vue`), both only with `LOGS_VIEW`, "Datenbank" (`components/debug/DatabaseOverview.vue`) and "SQL" (`components/debug/SqlQuery.vue`), the last two only with `DATABASE_QUERY`; the `NavigationBar` shows its menu item to users with `DEBUG_PAGE_VIEW`
 - `components/` — UI components organized by domain (documents/, orders/, articles/, debug/, NavigationBar)
 - `composables/` — Reusable Vue composables
 - `helpers/` — Utility functions
@@ -157,7 +158,7 @@ The roles are documented in "Roles" in `README.md`; update it when permissions c
 - **Invoicing** can manage documents and update orders but not edit clients/articles
 - **Employee** is read-only
 - The optional **system administrator** (`USER_SYSADMIN_NAME` / `USER_SYSADMIN_PASSWORD`) has every permission
-- Only the system administrator and the read-only user have the debug endpoint permissions `LOGS_VIEW` (`/api/logs`) and `DATABASE_QUERY` (`/api/sql`, `/api/database`)
+- Only the system administrator and the read-only user have the debug endpoint permissions `LOGS_VIEW` (`/api/logs`, `/api/fail2ban`) and `DATABASE_QUERY` (`/api/sql`, `/api/database`)
 - Only the system administrator has `DEBUG_PAGE_VIEW`, which only the frontend checks, to show the debug page
 
 Users and passwords are configured via environment variables.
