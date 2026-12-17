@@ -110,6 +110,13 @@ describe("request user in the log", () => {
     expect(getRequestUser(requestWith("Basic abc"))).toBe("invalid-credentials");
   });
 
+  test("marks a wrong password, although the basic auth has set the user", () => {
+    const res = { locals: {}, statusCode: 401 } as unknown as express.Response;
+    expect(getRequestUser(requestWith("Basic abc", USER_ADMIN_NAME), res)).toBe(
+      "invalid-credentials",
+    );
+  });
+
   test("logs a dash without credentials", () => {
     expect(getRequestUser(requestWith())).toBe("-");
   });

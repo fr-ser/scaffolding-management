@@ -28,12 +28,14 @@ morgan.token("protocol", (req: express.Request) => req.protocol);
  * The authenticated user, `logged-out` if `logoutChallenge` rejected the request,
  * `invalid-credentials` if credentials were sent but rejected, or `-` without credentials.
  * Morgan logs when the response finishes, so the basic auth running after the logger has set `req.auth` by then.
+ * The basic auth sets `req.auth` before it checks the password, so a rejected login is told apart by its 401.
  */
 export function getRequestUser(req: express.Request, res?: express.Response): string {
-  const user = (req as Partial<basicAuth.IBasicAuthedRequest>).auth?.user;
-  if (user !== undefined) return user;
   if (res?.locals?.loggedOut) return "logged-out";
-  return req.headers.authorization ? "invalid-credentials" : "-";
+  if (!req.headers.authorization) return "-";
+  const user = (req as Partial<basicAuth.IBasicAuthedRequest>).auth?.user;
+  if (user === undefined || res?.statusCode === 401) return "invalid-credentials";
+  return user;
 }
 morgan.token<express.Request, express.Response>("user", getRequestUser);
 
