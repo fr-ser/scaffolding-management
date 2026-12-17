@@ -13,6 +13,7 @@ update: ensure-pm2 prepare-next stop-production
 	@$(MAKE) backup-database copy-production-state migrate-next || $(MAKE) restart-after-failure
 	$(MAKE) activate-next
 	$(MAKE) start-production
+	$(MAKE) fail2ban-reload
 
 # PM2 is a global npm package, which nvm installs per Node version: after the default Node version
 # changes, `pm2` is missing until it is installed again. Every target that uses PM2 depends on this,
@@ -30,6 +31,12 @@ ensure-pm2:
 start-production: ensure-pm2
 	pm2 start pm2.config.js
 	pm2 save
+
+# Applies the fail2ban configuration in this folder, which the symlinks in /etc/fail2ban point to.
+# A deployment copies a new version of it here, so `update` runs this too; without fail2ban it does nothing.
+fail2ban-reload:
+	@if ! command -v fail2ban-client > /dev/null; then echo "fail2ban is not installed: skipping its reload"; exit 0; fi; \
+		fail2ban-client -t && systemctl reload-or-restart fail2ban && systemctl is-active fail2ban
 
 restart-after-failure:
 	@echo ""

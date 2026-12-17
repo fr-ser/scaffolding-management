@@ -1,0 +1,31 @@
+# Symlinked to /etc/fail2ban/jail.local on the server, see "fail2ban" in deployment/README.md.
+
+[DEFAULT]
+# only localhost: the admins have dynamic IP addresses
+ignoreip = 127.0.0.1/8 ::1
+bantime  = 1h
+findtime = 1h
+# repeat offenders get longer bans each time (1h, 2h, 4h, ... up to a week)
+bantime.increment = true
+bantime.maxtime   = 1w
+
+# Failed SSH logins, read from the systemd journal, as Debian 12 writes no /var/log/auth.log
+[sshd]
+enabled   = true
+backend   = systemd
+maxretry  = 5
+# every port, so the SSH port need not be named here
+banaction = %(banaction_allports)s
+
+# Failed logins to the app (production and UAT), in the logs that PM2 writes
+[scaffolding]
+enabled  = true
+filter   = scaffolding
+logpath  = /root/apps/scaffolding/app.log
+           /root/apps/uat-scaffolding/app.log
+# polling, because every deployment moves the whole ~/apps/scaffolding folder
+backend  = polling
+maxretry = 10
+# Every port until /etc/fail2ban/jail.d/scaffolding-ports.local, which only exists on the server,
+# narrows it to the ports of the app: then someone who mistyped the app password can still use SSH.
+port     = 0:65535

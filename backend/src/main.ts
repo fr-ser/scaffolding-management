@@ -14,7 +14,6 @@ import {
   BASIC_AUTH_REALM,
   apiErrorHandler,
   crossSiteRequestGuard,
-  failedLoginLimiter,
   httpsRedirect,
   logoutChallenge,
   requestLogger,
@@ -29,17 +28,12 @@ import { ordersRouter } from "@/routes/orders";
 import { sqlRouter } from "@/routes/sql";
 import { usersRouter } from "@/routes/users";
 
-/** 10 rejected logins per IP address within 15 minutes, which leaves room for typos. */
-const FAILED_LOGIN_LIMIT = { limit: 10, windowMs: 15 * 60 * 1000 };
-
 export function getApp(options?: {
   requestLogging?: boolean;
   logFilePath?: string;
   cronLogFilePath?: string;
   /** Redirect HTTP requests (except the public endpoints) to HTTPS on this port. */
   httpsRedirectPort?: number | string;
-  /** Rejected logins allowed per IP address within the window before it is blocked. */
-  failedLoginLimit?: { limit: number; windowMs: number };
 }) {
   const app = express();
 
@@ -79,9 +73,8 @@ export function getApp(options?: {
   }
 
   app.use(crossSiteRequestGuard);
-  // before the failed login limiter, as its rejection is no failed login
+  // before the basic auth, as it rejects even valid credentials
   app.use(logoutChallenge);
-  app.use(failedLoginLimiter(options?.failedLoginLimit ?? FAILED_LOGIN_LIMIT));
   app.use(
     basicAuth({
       challenge: true,
