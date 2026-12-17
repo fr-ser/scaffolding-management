@@ -261,6 +261,7 @@ ln -s ~/apps/deployment/certbot-restart-app.sh /etc/letsencrypt/renewal-hooks/de
 ```
 
 The hook script itself is checked into [`deployment/certbot-restart-app.sh`](./certbot-restart-app.sh).
+It also restarts UAT, which uses the same certificate, but only while UAT runs.
 It loads nvm when `pm2` is not on the PATH, because certbot runs from cron without the nvm setup of a login shell.
 
 To check the setup:
@@ -364,6 +365,9 @@ ssh -p ${SSH_PORT} ${SSH_USER}@${SSH_ADDRESS} 'mkdir -p ~/apps/uat-scaffolding'
 scp -P ${SSH_PORT} .env.development ${SSH_USER}@${SSH_ADDRESS}:~/apps/uat-scaffolding/.env
 ```
 
-Then edit that `.env` on the server: set `STATIC_FILE_ROOT=./dist/static` and adjust the port and database name if needed.
+Then edit that `.env` on the server: set `STATIC_FILE_ROOT=./dist/static`, adjust the ports and database name if needed, and replace the users and passwords of `.env.development`, which are public.
+
+For HTTPS, set `USE_HTTPS=true` and copy the `HTTPS_*_PATH` lines from the production `.env`: the certificate is valid for the domain on any port.
+Plain HTTP requests on the `HTTP_PORT` of UAT are then redirected to its `HTTPS_PORT`, like in production, and the [certbot hook](#cron) restarts UAT after a renewal.
 
 The UAT build shows a small banner above the navigation bar, so it is not mistaken for production.
