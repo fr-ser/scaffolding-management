@@ -23,6 +23,7 @@ import { articlesRouter } from "@/routes/articles";
 import { clientsRouter } from "@/routes/clients";
 import { databaseRouter } from "@/routes/database";
 import { documentsRouter } from "@/routes/documents";
+import { fail2banRouter } from "@/routes/fail2ban";
 import { getLogsRouter } from "@/routes/logs";
 import { ordersRouter } from "@/routes/orders";
 import { sqlRouter } from "@/routes/sql";
@@ -109,6 +110,7 @@ export function getApp(options?: {
   );
   app.use("/api/sql", sqlRouter);
   app.use("/api/database", databaseRouter);
+  app.use("/api/fail2ban", fail2banRouter);
   // unknown API routes must not fall through to the frontend's index.html
   app.use("/api", (_req, _res, next) => next(new ApiError(ErrorCode.ROUTE_NOT_FOUND, 404)));
   app.use(apiErrorHandler);

@@ -1,15 +1,16 @@
 import { createTestingPinia } from "@pinia/testing";
 import { flushPromises, mount } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getDatabaseOverview } from "@/backendClient";
+import { getDatabaseOverview, getFail2banStatus } from "@/backendClient";
 import { UserPermissions } from "@/global/types/backendTypes";
 import DebugView from "@/views/DebugView.vue";
 
 vi.mock("@/backendClient", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/backendClient")>()),
   getDatabaseOverview: vi.fn().mockResolvedValue([]),
+  getFail2banStatus: vi.fn().mockResolvedValue({ state: "not_installed" }),
   getLogs: vi.fn(),
   runSqlQuery: vi.fn(),
 }));
@@ -44,16 +45,24 @@ describe("DebugView", () => {
         disconnect() {}
       },
     );
+    // the tab list positions its ink bar in a timeout of 150 ms that unmounting does not cancel
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+  });
+
+  afterEach(() => {
+    // so that it does not run after the test environment is gone
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
   });
 
   it("shows the logs first and switches to the SQL tab", async () => {
     const wrapper = mountView();
     expect(wrapper.get("h1").text()).toBe("Debug");
-    expect(tabLabels(wrapper)).toEqual(["Logs", "Datenbank", "SQL"]);
+    expect(tabLabels(wrapper)).toEqual(["Logs", "fail2ban", "Datenbank", "SQL"]);
     expect(isVisible(wrapper.get("#logs-grep").element.closest('[role="tabpanel"]')!)).toBe(true);
     expect(isVisible(wrapper.get("#sql-query").element.closest('[role="tabpanel"]')!)).toBe(false);
 
-    await wrapper.findAll('[role="tab"]')[2].trigger("click");
+    await wrapper.findAll('[role="tab"]')[3].trigger("click");
     await flushPromises();
     expect(isVisible(wrapper.get("#logs-grep").element.closest('[role="tabpanel"]')!)).toBe(false);
     expect(isVisible(wrapper.get("#sql-query").element.closest('[role="tabpanel"]')!)).toBe(true);
@@ -61,9 +70,15 @@ describe("DebugView", () => {
 
   it("hides the database tabs from users who may not query the database", () => {
     const wrapper = mountView([UserPermissions.DEBUG_PAGE_VIEW, UserPermissions.LOGS_VIEW]);
-    expect(tabLabels(wrapper)).toEqual(["Logs"]);
+    expect(tabLabels(wrapper)).toEqual(["Logs", "fail2ban"]);
     expect(wrapper.find("#sql-query").exists()).toBe(false);
     expect(getDatabaseOverview).not.toHaveBeenCalled();
+  });
+
+  it("hides the fail2ban tab from users who may not view the logs", () => {
+    const wrapper = mountView([UserPermissions.DEBUG_PAGE_VIEW]);
+    expect(tabLabels(wrapper)).toEqual(["Logs"]);
+    expect(getFail2banStatus).not.toHaveBeenCalled();
   });
 
   it("shows nothing but a note to users without the debug page", () => {

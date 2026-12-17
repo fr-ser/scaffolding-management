@@ -1,0 +1,108 @@
+import { ExecFileException, execFile } from "node:child_process";
+
+import { Fail2banBan, Fail2banJail, Fail2banStatus } from "@/global/types/backendTypes";
+
+/** fail2ban answers within milliseconds; a hanging client must not keep the request open. */
+const CLIENT_TIMEOUT_MS = 5000;
+
+/** Runs `fail2ban-client` with the arguments and resolves with its output, or rejects like `execFile`. */
+export type Fail2banClient = (args: string[]) => Promise<string>;
+
+/**
+ * Runs `fail2ban-client` without a shell, so the arguments are passed as they are.
+ * It needs root, as the app runs on the server (see "fail2ban" in deployment/README.md).
+ */
+export const runFail2banClient: Fail2banClient = (args) =>
+  new Promise((resolve, reject) => {
+    execFile("fail2ban-client", args, { timeout: CLIENT_TIMEOUT_MS }, (error, stdout, stderr) => {
+      if (error) reject(Object.assign(error, { stderr }));
+      else resolve(stdout);
+    });
+  });
+
+/**
+ * Why `fail2ban-client` failed, e.g. that fail2ban is not running, from the last line it printed.
+ * Its log lines start with a timestamp and the logger (`2026-12-17 09:53:46,143 fail2ban [123]: ERROR   ...`).
+ */
+function getClientErrorDetail(error: ExecFileException): string {
+  if (error.killed)
+    return `fail2ban-client did not answer within ${CLIENT_TIMEOUT_MS / 1000} seconds`;
+  const lines = String(error.stderr ?? "")
+    .split("\n")
+    .filter((line) => line.trim() !== "");
+  const lastLine = lines.at(-1);
+  if (lastLine === undefined) return error.message;
+  return lastLine.replace(/^.*?\b(?:ERROR|WARNING|CRITICAL)\s+/, "").trim();
+}
+
+/** The jail names in the output of `fail2ban-client status`, e.g. `` `- Jail list:\tscaffolding, sshd``. */
+export function parseJailNames(output: string): string[] {
+  const jailList = /Jail list:\s*(.*)$/m.exec(output);
+  if (!jailList) throw new Error(`Unexpected output of fail2ban-client status: ${output}`);
+  return jailList[1].split(/,\s*/).filter((name) => name !== "");
+}
+
+function parseCounter(output: string, label: string): number {
+  const counter = new RegExp(`${label}:\\s*(\\d+)`).exec(output);
+  if (!counter) throw new Error(`No "${label}" in the output of fail2ban-client: ${output}`);
+  return Number(counter[1]);
+}
+
+/**
+ * A time that fail2ban printed: the local time of the server, on which the backend runs too.
+ * @returns Unix seconds
+ */
+function parseLocalTime(text: string): number {
+  const [year, month, day, hours, minutes, seconds] = text.split(/[- :]/).map(Number);
+  return new Date(year, month - 1, day, hours, minutes, seconds).getTime() / 1000;
+}
+
+/**
+ * The bans in the output of `fail2ban-client get <jail> banip --with-time`, one per line:
+ * `<ip> \t<start> + <ban seconds> = <end>`, where -1 ban seconds is a permanent ban.
+ */
+export function parseBans(output: string): Fail2banBan[] {
+  return output
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => {
+      const ban = /^(\S+)\s+(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) \+ (-?\d+) = /.exec(line);
+      if (!ban) throw new Error(`Unexpected ban in the output of fail2ban-client: ${line}`);
+      const bannedSince = parseLocalTime(ban[2]);
+      const banSeconds = Number(ban[3]);
+      return {
+        ip: ban[1],
+        banned_since: bannedSince,
+        banned_until: banSeconds < 0 ? null : bannedSince + banSeconds,
+      };
+    });
+}
+
+async function getJail(name: string, client: Fail2banClient): Promise<Fail2banJail> {
+  const [status, bans] = await Promise.all([
+    client(["status", name]),
+    client(["get", name, "banip", "--with-time"]),
+  ]);
+  return {
+    name,
+    currently_failed: parseCounter(status, "Currently failed"),
+    total_failed: parseCounter(status, "Total failed"),
+    total_banned: parseCounter(status, "Total banned"),
+    bans: parseBans(bans),
+  };
+}
+
+/** The jails of fail2ban and their bans, or why there are none. */
+export async function getFail2banStatus(
+  client: Fail2banClient = runFail2banClient,
+): Promise<Fail2banStatus> {
+  let overview: string;
+  try {
+    overview = await client(["status"]);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { state: "not_installed" };
+    return { state: "not_running", detail: getClientErrorDetail(error as ExecFileException) };
+  }
+  const jails = await Promise.all(parseJailNames(overview).map((name) => getJail(name, client)));
+  return { state: "running", jails };
+}
