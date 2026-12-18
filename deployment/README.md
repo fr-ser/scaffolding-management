@@ -296,20 +296,16 @@ The app itself does not limit failed logins.
 - A ban lasts an hour, and every further ban of the same address lasts twice as long as the one before, up to a week.
 - Only localhost is never banned, as the admins have dynamic IP addresses.
 
-The configuration is in [`fail2ban/`](./fail2ban), laid out like `/etc/fail2ban`, which links to these files.
-Every deployment copies them to `~/apps/deployment/fail2ban/`, and `make update` (the `upgrade` step) applies them with `make fail2ban-reload`, which checks the configuration first.
+The configuration is in [`fail2ban/`](./fail2ban), laid out like `/etc/fail2ban`.
+Every deployment copies it to `~/apps/deployment/fail2ban/`, and `make update` (the `upgrade` step) applies it with `make fail2ban-reload`.
+That links `jail.local` and every filter into `/etc/fail2ban` (`make fail2ban-link`), removes the links to deleted filters, checks the configuration and reloads fail2ban, so a new filter needs no step on the server.
 The ports of the app are not in the public repository: they are set only on the server, in `/etc/fail2ban/jail.d/scaffolding-ports.local`.
 Without that file the `scaffolding` jail blocks every port.
-A new filter needs its link in `/etc/fail2ban/filter.d` (see below) before the deployment that adds it to `jail.local`, or the configuration check of `make fail2ban-reload` fails that deployment.
 
 To set it up on the server, after a deployment or `upload` has copied the `deployment` folder there:
 
 ```bash
 apt-get install -y fail2ban python3-systemd
-ln -sf ~/apps/deployment/fail2ban/jail.local /etc/fail2ban/jail.local
-ln -sf ~/apps/deployment/fail2ban/filter.d/scaffolding.conf /etc/fail2ban/filter.d/scaffolding.conf
-ln -sf ~/apps/deployment/fail2ban/filter.d/scaffolding-scanner.conf /etc/fail2ban/filter.d/scaffolding-scanner.conf
-ln -sf ~/apps/deployment/fail2ban/filter.d/sshd.local /etc/fail2ban/filter.d/sshd.local
 # the HTTP and HTTPS ports of production and UAT, comma-separated (`ss -tlnp | grep node` lists them)
 printf '[scaffolding]\nport = %s\n' '<ports>' > /etc/fail2ban/jail.d/scaffolding-ports.local
 cd ~/apps/deployment && make fail2ban-reload

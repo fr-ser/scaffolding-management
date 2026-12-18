@@ -32,11 +32,23 @@ start-production: ensure-pm2
 	pm2 start pm2.config.js
 	pm2 save
 
-# Applies the fail2ban configuration in this folder, which the symlinks in /etc/fail2ban point to.
+# Applies the fail2ban configuration in this folder: links it into /etc/fail2ban, checks it and reloads fail2ban.
 # A deployment copies a new version of it here, so `update` runs this too; without fail2ban it does nothing.
 fail2ban-reload:
 	@if ! command -v fail2ban-client > /dev/null; then echo "fail2ban is not installed: skipping its reload"; exit 0; fi; \
+		$(MAKE) --no-print-directory fail2ban-link && \
 		fail2ban-client -t && systemctl reload-or-restart fail2ban && systemctl is-active fail2ban
+
+FAIL2BAN_CONFIG := $(CURDIR)/fail2ban
+FAIL2BAN_ETC := /etc/fail2ban
+
+# Links jail.local and every filter of this folder into /etc/fail2ban, whose filter.d also holds the filters
+# of the fail2ban package, so each file gets its own link. Removes the links to filters deleted from this folder.
+# The server-only /etc/fail2ban/jail.d/scaffolding-ports.local is not touched.
+fail2ban-link:
+	@ln -sfv $(FAIL2BAN_CONFIG)/jail.local $(FAIL2BAN_ETC)/jail.local
+	@for file in $(FAIL2BAN_CONFIG)/filter.d/*; do ln -sfv "$$file" $(FAIL2BAN_ETC)/filter.d/; done
+	@find $(FAIL2BAN_ETC)/filter.d -maxdepth 1 -type l -lname '$(FAIL2BAN_CONFIG)/*' ! -exec test -e {} \; -exec rm -v {} +
 
 restart-after-failure:
 	@echo ""

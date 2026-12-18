@@ -172,6 +172,7 @@ The app itself does not limit failed logins: fail2ban on the server blocks IP ad
 Its filter (`deployment/fail2ban/filter.d/scaffolding.conf`) matches the request log lines of rejected logins (user `invalid-credentials`, status 401).
 A second filter (`scaffolding-scanner.conf`) matches requests without credentials (user `-`) for paths the app never serves but vulnerability scanners probe (`.php`, `/.env`, `/.git`, ...), and requests for absolute URLs.
 A change of the request log format needs a change in both; `fail2ban.test.ts` checks them against real log lines.
+Every deployment links `deployment/fail2ban/jail.local` and each file in its `filter.d` into `/etc/fail2ban` (`fail2ban-link` in `deployment/Makefile`), so a new filter needs no step on the server.
 With `USE_HTTPS`, plain HTTP requests are redirected to HTTPS, except the public health and ACME endpoints.
 `crossSiteRequestGuard` (`helpers/middleware.ts`) rejects requests other than GET, HEAD and OPTIONS that another website started (`Sec-Fetch-Site`, or else `Origin`), because browsers attach cached Basic Auth credentials to cross-site form submissions.
 The app is same-origin only, so there is no CORS middleware.
