@@ -11,6 +11,7 @@ It runs on a server under PM2, reachable through the browser, with a separate UA
 - Reporting
 - Scheduled tasks: database and document backups to Dropbox, and emails about overdue invoices and prepared orders
 - [Roles](#roles) with different permissions, from full access to looking only at clients and orders
+- [Business rules](#business-rules) such as the automatic rental note of offers and invoices
 
 ## Quick start
 
@@ -51,6 +52,19 @@ After the logout the browser asks for a login again, so another user can log in.
 - The two optional logins are off unless both of their variables are set, and their names must differ from all other logins.
 
 See [Configuration](DEVELOPMENT.md#configuration) for the login variables and [deployment/README.md](deployment/README.md#logs-and-data-without-ssh) for the debug tools.
+
+## Business rules
+
+### Automatic rental note
+
+New offers and invoices get a "Hinweis Standmiete" heading as their last position.
+It tells the client how much rent is charged per calendar week when the scaffolding stays longer than four weeks:
+5 % of the net sum if the net sum of the line items is above 1000 €, 10 % if it is 1000 € or less.
+The note only informs the client: it has no amount or price, and the app does not charge the extension.
+
+While the offer or invoice is new, the note cannot be edited and its percentage follows the line items; it can be deleted.
+On save, it is stored as a normal heading, so it can be edited later and its percentage no longer changes with the line items.
+Credit notes do not get the note.
 
 ## Documentation
 

@@ -31,7 +31,7 @@ When updating dependencies, keep PrimeVue on version 4, `@primeuix/themes` on 2 
 
 ## Documentation
 
-- `README.md`: short overview for people new to the repository (what the app does, quick start, roles, links); keep it short
+- `README.md`: short overview for people new to the repository (what the app does, quick start, roles, links) and the business rules, e.g. how positions are calculated; keep it short and do not spread business rules over the package READMEs
 - `DEVELOPMENT.md`: developer setup, operating systems, running, configuration, logging, testing and building
 - `backend/README.md`: scheduled tasks, e-invoices, scripts and database migrations
 - `frontend/README.md`: frontend notes, e.g. the PrimeVue version
