@@ -297,7 +297,7 @@ The app itself does not limit failed logins.
 - Only localhost is never banned, as the admins have dynamic IP addresses.
 
 The configuration is in [`fail2ban/`](./fail2ban), laid out like `/etc/fail2ban`.
-Every deployment copies it to `~/apps/deployment/fail2ban/`, and `make update` (the `upgrade` step) applies it with `make fail2ban-reload`.
+Every deployment replaces `~/apps/deployment/fail2ban/` with it, and `make update` (the `upgrade` step) applies it with `make fail2ban-reload`.
 That links `jail.local` and every filter into `/etc/fail2ban` (`make fail2ban-link`), removes the links to deleted filters, checks the configuration and reloads fail2ban, so a new filter needs no step on the server.
 The ports of the app are not in the public repository: they are set only on the server, in `/etc/fail2ban/jail.d/scaffolding-ports.local`.
 Without that file the `scaffolding` jail blocks every port.
