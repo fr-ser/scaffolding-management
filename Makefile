@@ -92,7 +92,9 @@ deploy-build-no-test: ## build and upload to production machine, without tests
 	$(MAKE) deploy-upload
 
 deploy-upload: ## upload an existing production build (see build-all) to the production machine
-	$(SSH_CMD) $(SSH_HOST) 'rm -rf ~/apps/next-scaffolding && mkdir -p ~/apps/next-scaffolding'
+	@# scp only adds and overwrites files: the fail2ban folder is replaced, so that filters deleted here are
+	@# gone on the server too, and `make fail2ban-reload` of the upgrade removes their links in /etc/fail2ban
+	$(SSH_CMD) $(SSH_HOST) 'rm -rf ~/apps/next-scaffolding ~/apps/deployment/fail2ban && mkdir -p ~/apps/next-scaffolding'
 	$(SCP_CMD) -r ./backend/dist $(SSH_HOST):~/apps/next-scaffolding
 	$(SCP_CMD) ./backend/package*.json $(SSH_HOST):~/apps/next-scaffolding
 	$(SCP_CMD) -r ./deployment $(SSH_HOST):~/apps
