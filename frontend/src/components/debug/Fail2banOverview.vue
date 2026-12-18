@@ -10,6 +10,7 @@ import { formatRelativeTime, formatTimestamp } from "@/helpers/timestamps";
 const jailLabels: Record<string, string> = {
   sshd: "SSH-Anmeldungen",
   scaffolding: "Anmeldungen in der App",
+  "scaffolding-scanner": "Schwachstellen-Scanner",
 };
 
 const status = ref<Fail2banStatus>();
