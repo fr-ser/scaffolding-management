@@ -169,7 +169,9 @@ Its rejection is logged with the user `logged-out`, so fail2ban does not count i
 Playwright answers every login prompt with the `httpCredentials` of its config, also in `browser.newContext()`, so `tests/e2e/logout.spec.ts` passes `httpCredentials: undefined` and logs in through credentials in the URL.
 
 The app itself does not limit failed logins: fail2ban on the server blocks IP addresses after too many (see "fail2ban" in `deployment/README.md`).
-Its filter (`deployment/fail2ban/filter.d/scaffolding.conf`) matches the request log lines of rejected logins (user `invalid-credentials`, status 401), so a change of the request log format needs a change there too; `fail2ban.test.ts` checks the filter against real log lines.
+Its filter (`deployment/fail2ban/filter.d/scaffolding.conf`) matches the request log lines of rejected logins (user `invalid-credentials`, status 401).
+A second filter (`scaffolding-scanner.conf`) matches requests without credentials (user `-`) for paths the app never serves but vulnerability scanners probe (`.php`, `/.env`, `/.git`, ...), and requests for absolute URLs.
+A change of the request log format needs a change in both; `fail2ban.test.ts` checks them against real log lines.
 With `USE_HTTPS`, plain HTTP requests are redirected to HTTPS, except the public health and ACME endpoints.
 `crossSiteRequestGuard` (`helpers/middleware.ts`) rejects requests other than GET, HEAD and OPTIONS that another website started (`Sec-Fetch-Site`, or else `Origin`), because browsers attach cached Basic Auth credentials to cross-site form submissions.
 The app is same-origin only, so there is no CORS middleware.

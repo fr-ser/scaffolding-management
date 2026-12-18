@@ -283,13 +283,16 @@ grep -i -A3 "hook" /var/log/letsencrypt/letsencrypt.log | tail -n 30
 
 ## fail2ban
 
-[fail2ban](https://github.com/fail2ban/fail2ban) blocks IP addresses in the firewall after too many failed logins, both to the app and over SSH.
+[fail2ban](https://github.com/fail2ban/fail2ban) blocks IP addresses in the firewall after too many failed logins, both to the app and over SSH, and vulnerability scanners that probe the app.
 The app itself does not limit failed logins.
 
 - `sshd` jail: 5 failed SSH logins within an hour, read from the systemd journal, block the IP address on every port.
 - `scaffolding` jail: 10 rejected app logins within an hour block the IP address on the ports of the app, so someone who mistyped the app password can still log in over SSH to lift the ban.
   It reads the request lines with the user `invalid-credentials` and status 401 in the `app.log` of production and UAT.
   The browser's first request without credentials and the rejection that completes a logout do not count.
+- `scaffolding-scanner` jail: 3 requests within an hour for paths that the app never serves block the IP address on every port.
+  It reads the request lines without credentials in the same logs, for any status (also the redirect of plain HTTP), whose path (not query string) looks for PHP or ASP files, WordPress, dotfiles like `.env` or `.git` (but not `.well-known`, which serves the ACME challenges), `cgi-bin`, phpMyAdmin, database backups and the like, and requests for absolute URLs, which proxy scanners send.
+  A user's browser never requests these, and scanners with credentials are counted by the `scaffolding` jail.
 - A ban lasts an hour, and every further ban of the same address lasts twice as long as the one before, up to a week.
 - Only localhost is never banned, as the admins have dynamic IP addresses.
 
@@ -297,6 +300,7 @@ The configuration is in [`fail2ban/`](./fail2ban), laid out like `/etc/fail2ban`
 Every deployment copies them to `~/apps/deployment/fail2ban/`, and `make update` (the `upgrade` step) applies them with `make fail2ban-reload`, which checks the configuration first.
 The ports of the app are not in the public repository: they are set only on the server, in `/etc/fail2ban/jail.d/scaffolding-ports.local`.
 Without that file the `scaffolding` jail blocks every port.
+A new filter needs its link in `/etc/fail2ban/filter.d` (see below) before the deployment that adds it to `jail.local`, or the configuration check of `make fail2ban-reload` fails that deployment.
 
 To set it up on the server, after a deployment or `upload` has copied the `deployment` folder there:
 
@@ -304,6 +308,7 @@ To set it up on the server, after a deployment or `upload` has copied the `deplo
 apt-get install -y fail2ban python3-systemd
 ln -sf ~/apps/deployment/fail2ban/jail.local /etc/fail2ban/jail.local
 ln -sf ~/apps/deployment/fail2ban/filter.d/scaffolding.conf /etc/fail2ban/filter.d/scaffolding.conf
+ln -sf ~/apps/deployment/fail2ban/filter.d/scaffolding-scanner.conf /etc/fail2ban/filter.d/scaffolding-scanner.conf
 ln -sf ~/apps/deployment/fail2ban/filter.d/sshd.local /etc/fail2ban/filter.d/sshd.local
 # the HTTP and HTTPS ports of production and UAT, comma-separated (`ss -tlnp | grep node` lists them)
 printf '[scaffolding]\nport = %s\n' '<ports>' > /etc/fail2ban/jail.d/scaffolding-ports.local
@@ -315,6 +320,7 @@ To check it and lift a ban:
 ```bash
 fail2ban-client status sshd
 fail2ban-client status scaffolding            # failed logins and banned addresses
+fail2ban-client status scaffolding-scanner    # scanner requests and banned addresses
 fail2ban-client set scaffolding unbanip <ip>  # e.g. someone who mistyped the app password
 tail -n 50 /var/log/fail2ban.log              # bans, and logins of localhost it ignored
 ```

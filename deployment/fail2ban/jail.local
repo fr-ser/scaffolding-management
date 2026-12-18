@@ -29,3 +29,14 @@ maxretry = 10
 # Every port until /etc/fail2ban/jail.d/scaffolding-ports.local, which only exists on the server,
 # narrows it to the ports of the app: then someone who mistyped the app password can still use SSH.
 port     = 0:65535
+
+# Vulnerability scanners: requests without credentials for paths the app never serves (.php, /.env, ...),
+# in the same logs. No browser of a user asks for them, so few suffice, and the ban covers every port.
+[scaffolding-scanner]
+enabled   = true
+filter    = scaffolding-scanner
+logpath   = /root/apps/scaffolding/app.log
+            /root/apps/uat-scaffolding/app.log
+backend   = polling
+maxretry  = 3
+banaction = %(banaction_allports)s

@@ -59,7 +59,9 @@ morgan.token("level", (req: express.Request, res: express.Response) =>
 /**
  * Starts with the timestamp and level like the lines of `@/helpers/logging`.
  * fail2ban blocks IP addresses after too many lines with `invalid-credentials` and status 401,
- * so a change of this format needs the same change in `deployment/fail2ban/filter.d/scaffolding.conf`.
+ * and after a few lines without credentials (`-`) for paths that only vulnerability scanners request,
+ * so a change of this format needs the same change in `deployment/fail2ban/filter.d/scaffolding.conf`
+ * and `scaffolding-scanner.conf` there.
  */
 export const requestLogger = morgan(
   ":date[iso] :level :remote-addr :protocol :req[Host] :user :method :url :status :res[content-length] - :response-time[0] ms",
