@@ -2,7 +2,14 @@
 
 This file provides guidance to AI agents when working with code in this repository.
 
-Keep this file updated when new patterns emerge.
+## Maintaining this file
+
+This file holds conventions, rules and pitfalls that are not obvious from the code, so it rarely needs to change.
+Update it only when a convention or rule changes, not for a new feature, endpoint, component or option.
+
+- Do not list files, endpoints, components, tabs, permissions per endpoint, query parameters or environment variables: the code and the READMEs show them, and such lists go stale with every feature.
+- Describe how a feature works and how to operate it in the READMEs (see "Documentation"), and explain non-obvious code in a comment next to it.
+- Name a file here only to point to where a pattern lives, not to describe what it contains.
 
 ## Project Overview
 
@@ -24,11 +31,11 @@ When updating dependencies, keep PrimeVue on version 4, `@primeuix/themes` on 2 
 
 ## Documentation
 
-- `README.md`: short overview for people new to the repository (what the app does, quick start, links); keep it short
+- `README.md`: short overview for people new to the repository (what the app does, quick start, roles, links); keep it short
 - `DEVELOPMENT.md`: developer setup, operating systems, running, configuration, logging, testing and building
 - `backend/README.md`: scheduled tasks, e-invoices, scripts and database migrations
 - `frontend/README.md`: frontend notes, e.g. the PrimeVue version
-- `deployment/README.md`: server, deployment, UAT and operations
+- `deployment/README.md`: server, deployment, UAT and operations, including the debug endpoints, the debug page and fail2ban
 
 ## Commands
 
@@ -46,165 +53,61 @@ cd backend && npx vitest run src/tests/someFile.test.ts  # Single backend test f
 
 In `backend/` and `frontend/`, `npm run test` includes linting (and type checking in the frontend), `npm run format` auto-fixes ESLint and Prettier issues.
 The root `npm run lint` covers the e2e tests in `tests/`, `playwright.config.ts` and the scripts in `deployment/`.
-Backend Make targets: `db-seed`, `db-seed-overwrite`, `db-create-migration NAME=<name>`, `db-migrate`, `generate-pdf-snapshots`, and `task-*` to run a cron task locally.
-
-`npm run test:e2e` uses `.env.test` and regenerates `backend/test.db` from seed data before each run.
-
-`make start-be` also appends the backend output to `backend/dev.log` (`DEV_LOG_FILE` in the root Makefile), which must match `LOG_FILE_PATH` in `.env.development`.
-In production PM2 writes the log file instead.
-Likewise the backend `task-*` targets append to `backend/cron.log` (`DEV_CRON_LOG_FILE` in `backend/Makefile`), like the crontab in production: the backend reads `cron.log` from the folder of `LOG_FILE_PATH`.
 
 ## Tests
 
 - Use the shared helpers: `backend/src/tests/` (`api-utils.ts`, `db.ts`, `factories.ts`), `frontend/src/__tests__/helpers/mocks.ts` and `tests/e2e/helpers.ts`.
 - Backend tests load the migrations from the source code, so they need no build first.
-- `entities-match-migrations.test.ts` fails when the schema the migrations create differs from the entities, when a table is not `STRICT`, or when a table with timestamps lacks its `updated_at` trigger.
+- `entities-match-migrations.test.ts` checks that the migrations and the entities describe the same schema (see "Migrations" in `backend/README.md`).
 - The PDF snapshot tests render the defaults of the document factories, so changing them requires new snapshots (`make generate-pdf-snapshots`).
 
 ## Architecture
 
-### Request Flow
-
-Frontend (Vue SPA on :5173) → Vite proxy `/api` → Backend (Express on :3001) → SQLite via TypeORM
-
+Frontend (Vue SPA on :5173) → Vite proxy `/api` → Backend (Express on :3001) → SQLite via TypeORM.
 In production, the frontend build is copied into `backend/dist/static/` and served by the backend.
 
-### Backend Structure (`backend/src/`)
-
-- `index.ts` — HTTP/HTTPS server setup
-- `main.ts` — Express app, middleware wiring, route mounting
-- `config.ts` — All config loaded from `.env` file (see `CONFIG_PATH` env var)
-- `authorization.ts` — Basic Auth middleware + permission system with 4 business roles (Admin, Partner, Invoicing, Employee), the optional system administrator and the optional read-only user (`readOnlyGuard`)
-- `db/dataSource.ts` — TypeORM SQLite datasource; entities in `db/entities/`
-- `routes/` — Express routers per domain: `clients.ts`, `articles.ts`, `users.ts`, `logs.ts`, `fail2ban.ts`, `orders/`, `documents/`
-- `routes/logs.ts` — `GET /api/logs` serves the application log file (`LOG_FILE_PATH`) and the cron log (`cron.log` next to it) merged by time with `combineLogs` (`helpers/combineLogs.ts`, which tags the cron lines `[cron]`), or only one of them with `source=app` / `source=cron`, as plain text, filtered by the pure `filterLog` in `helpers/logFilter.ts` (level, grep, exclude, ignoreCase, context, tail)
-- `routes/fail2ban.ts` — `GET /api/fail2ban/status` returns the jails, failed logins and current bans from `fail2ban-client` (`getFail2banStatus` in `helpers/fail2ban.ts`, which also reports when fail2ban is not installed or not running), for users with the `LOGS_VIEW` permission
-- `routes/sql.ts` — `POST /api/sql` runs one SQL statement that returns rows on a separate read-only connection (`runReadOnlyQuery` in `helpers/sqlQuery.ts`, at most `MAX_SQL_ROWS`), for users with the `DATABASE_QUERY` permission
-- `routes/database.ts` — `GET /api/database/overview` returns the row count and newest `created_at` of each major entity, for users with the `DATABASE_QUERY` permission
-- `schemas/` — zod schemas for request bodies, query and route parameters, applied with the `validateRequest` middleware
-- `pdf/` — PDFKit-based PDF generation (invoice, offer, reminder)
-- `services/` — `email.ts` (Nodemailer), `dropbox.ts` (cloud backup)
-- `tasks/` — Standalone cron job scripts: `backup/`, `overdue_email/`, `prepared_orders_mail/`
-- `migrations/` — TypeORM migrations, written by hand (`make db-create-migration` creates an empty one, never use `migration:generate`): create tables `STRICT`, also when rebuilding one, and declare every constraint and index in the entities too (see "Migrations" in `backend/README.md`)
+Backend (`backend/src/`): `main.ts` wires the Express app, `config.ts` reads all configuration from the `.env` file (or `CONFIG_PATH`), `authorization.ts` holds the roles and permissions, `routes/` has one router per domain, `schemas/` the zod request schemas, `pdf/` the PDFKit documents, `services/` email and Dropbox, and `tasks/` the standalone cron scripts.
+Frontend (`frontend/src/`): `views/` has the pages, `components/` is organized by domain, `backendClient.ts` is the Axios instance with the Basic Auth headers.
 
 Path alias: `@/*` → `src/*` (both frontend and backend).
-The frontend aliases `@/global/*` to `backend/src/global/*`.
+The frontend aliases `@/global/*` to `backend/src/global/*`, for code shared with the backend.
 
-### Frontend Structure (`frontend/src/`)
+### Domain
 
-- `main.ts` — App entry, PrimeVue + Pinia setup
-- `router.ts` — Vue Router; all routes require auth
-- `store.ts` — Pinia stores
-- `backendClient.ts` — Axios instance with Basic Auth headers
-- `views/` — 9 page components (ClientList, Client, OrderList, Order, DocumentList, Document, Article, Reporting, Debug)
-- `views/DebugView.vue` — `/debug` page (only with `DEBUG_PAGE_VIEW`) with the tabs "Logs" (`components/debug/DebugLogs.vue`), "fail2ban" (`components/debug/Fail2banOverview.vue`), both only with `LOGS_VIEW`, "Datenbank" (`components/debug/DatabaseOverview.vue`) and "SQL" (`components/debug/SqlQuery.vue`), the last two only with `DATABASE_QUERY`; the `NavigationBar` shows its menu item to users with `DEBUG_PAGE_VIEW`
-- `components/` — UI components organized by domain (documents/, orders/, articles/, debug/, NavigationBar)
-- `composables/` — Reusable Vue composables
-- `helpers/` — Utility functions
-
-### Database Entities
-
-SQLite via TypeORM.
 The core business flow is: Client → Order → Offer / Invoice / OverdueNotice.
-Each of those can produce a corresponding Document (the PDF-ready snapshot).
 
-#### `Client`
+- An **Order** is the central work unit: a scaffolding job for a client, with a status lifecycle `Angebot` → `Vorbereitung` → `Fertig` → `Abgebaut` (optionally `Gesperrt`).
+  It can have several Offers, Invoices (partial invoices) and OverdueNotices.
+- An **Article** is a price-list entry used as the template for line items.
+  Its data is **copied** into the Offer or Invoice when selected, not linked.
+- An **OverdueNotice** references one or more issued InvoiceDocuments.
+- Issuing an Offer, Invoice or OverdueNotice creates an immutable **Document** (`OfferDocument`, `InvoiceDocument`, `OverdueNoticeDocument`), the snapshot the PDF is rendered from.
+  Client and order data is **duplicated** into it, so it stays historically accurate when the source records change.
 
-A customer of the scaffolding company with standard contact and address data.
-Has many Orders.
+### Migrations
 
-#### `Order`
-
-The central work unit representing a scaffolding job for a client.
-Has a title, description, and status lifecycle: `Angebot` → `Vorbereitung` → `Fertig` → `Abgebaut` (optionally `Gesperrt`).
-Carries optional Skonto (early-payment discount) settings that are inherited by Invoices.
-
-An Order can have multiple Offers, Invoices and OverdueNotices.
-
-#### `Article`
-
-A reusable price-list entry (product/service template) used as the source when building line items on Offers and Invoices.
-Has a `kind`: `Artikel` (billable line item) or `Hinweis` (text-only heading/note).
-Item data is **copied** into the Offer/Invoice at the time of selection — not linked.
-
-#### `Offer`
-
-A price quote on an Order (many-to-one).
-Tracks status (`-` / `Ausgestellt` / `Bestätigt` / `Abgelehnt`), validity dates, and a list of line items (**OfferItems**).
-
-#### `Invoice`
-
-A billing record on an Order.
-One Order can have multiple partial invoices.
-Tracks payment status (`-` / `Ausstehend` / `Bezahlt` / `Gemahnt`), a payment target date, and `service_dates` (the rental period being billed).
-Contains a list of line items (**InvoiceItems**).
-
-#### `OverdueNotice`
-
-A payment reminder on an Order that references one or more issued InvoiceDocuments.
-Has a `notice_level` (`1. Mahnung` / `Letzte Mahnung`), its own payment status, a flat `notice_costs` fee, and an optional `default_interest` percentage.
-
-#### Documents (`OfferDocument`, `InvoiceDocument`, `OverdueNoticeDocument`)
-
-Immutable PDF snapshots created when a document is issued.
-Client and order data is **duplicated** into the document at creation time so it remains historically accurate even if the source records are later edited.
-Each document type mirrors the data of its source entity (Offer / Invoice / OverdueNotice) and contains a snapshot of its line items.
+Migrations in `backend/src/migrations/` are written by hand (`make db-create-migration NAME=<name>` creates an empty one); never use TypeORM's `migration:generate`.
+Create tables `STRICT`, also when rebuilding one, and declare every constraint and index in the entities too (see "Migrations" in `backend/README.md`).
 
 ### Authorization
 
-The roles are documented in "Roles" in `README.md`; update it when permissions change.
+Every user logs in with HTTP Basic Auth; users and passwords are configured via environment variables.
+The roles and what they may do are documented in "Roles" in `README.md`: update it when permissions change.
+The debug tools (logs, database queries, debug page) are for running the app, not for the business, so the business roles do not get their permissions.
 
-- **Admin** and **Partner** have full access to the business data, but not to the debug tools
-- **Invoicing** can manage documents and update orders but not edit clients/articles
-- **Employee** is read-only
-- The optional **system administrator** (`USER_SYSADMIN_NAME` / `USER_SYSADMIN_PASSWORD`) has every permission
-- Only the system administrator and the read-only user have the debug endpoint permissions `LOGS_VIEW` (`/api/logs`, `/api/fail2ban`) and `DATABASE_QUERY` (`/api/sql`, `/api/database`)
-- Only the system administrator has `DEBUG_PAGE_VIEW`, which only the frontend checks, to show the debug page
-
-Users and passwords are configured via environment variables.
-
-Basic Auth has no logout, so the logout button in the `NavigationBar` calls `POST /api/users/logout`, which sets the session cookie `logged_out`, and reloads the page.
-`logoutChallenge` (`helpers/middleware.ts`) then rejects that page load (not the API requests) once with a 401 and removes the cookie, so the browser drops the stored credentials and asks for new ones.
-Its rejection is logged with the user `logged-out`, so fail2ban does not count it as a failed login.
-Playwright answers every login prompt with the `httpCredentials` of its config, also in `browser.newContext()`, so `tests/e2e/logout.spec.ts` passes `httpCredentials: undefined` and logs in through credentials in the URL.
-
-The app itself does not limit failed logins: fail2ban on the server blocks IP addresses after too many (see "fail2ban" in `deployment/README.md`).
-Its filter (`deployment/fail2ban/filter.d/scaffolding.conf`) matches the request log lines of rejected logins (user `invalid-credentials`, status 401).
-A second filter (`scaffolding-scanner.conf`) matches requests without credentials (user `-`) for paths the app never serves but vulnerability scanners probe (`.php`, `/.env`, `/.git`, ...), and requests for absolute URLs.
-A change of the request log format needs a change in both; `fail2ban.test.ts` checks them against real log lines.
-Every deployment links `deployment/fail2ban/jail.local` and each file in its `filter.d` into `/etc/fail2ban` (`fail2ban-link` in `deployment/Makefile`), so a new filter needs no step on the server.
-With `USE_HTTPS`, plain HTTP requests are redirected to HTTPS, except the public health and ACME endpoints.
-`crossSiteRequestGuard` (`helpers/middleware.ts`) rejects requests other than GET, HEAD and OPTIONS that another website started (`Sec-Fetch-Site`, or else `Origin`), because browsers attach cached Basic Auth credentials to cross-site form submissions.
-The app is same-origin only, so there is no CORS middleware.
-
-An optional read-only user (`READONLY_USERNAME` / `READONLY_PASSWORD`) is an API login for AI assistants and developers to read production data, logs and the database.
-The global `readOnlyGuard` allows it only GET and HEAD requests and the endpoints in `READ_ONLY_ALLOWED_ENDPOINTS` (`authorization.ts`).
+The optional read-only user is an API login for AI assistants and developers to read production data, logs and the database.
+The global `readOnlyGuard` (`authorization.ts`) allows it only GET and HEAD requests and the endpoints in `READ_ONLY_ALLOWED_ENDPOINTS`.
 Rules for every endpoint:
 
 - A GET endpoint must never change data (nor send emails or upload files).
-- An endpoint with another method that only reads data (e.g. `POST /api/documents/pdf-download`) must be added to `READ_ONLY_ALLOWED_ENDPOINTS`, the counterpart of an `@AllowReadOnly()` decorator, with a comment at its handler.
+- An endpoint with another method that only reads data (e.g. `POST /api/documents/pdf-download`) must be added to `READ_ONLY_ALLOWED_ENDPOINTS`, with a comment at its handler.
 
-Read-only credentials belong in `.env.development` and `.env.test`, never in production env files.
-The backend tests use the optional logins configured there.
+Read-only credentials belong in `.env.development` and `.env.test` (the backend tests use them), never in production env files.
 
-## Environment Configuration
+Security is layered around Basic Auth, so check the comments in `helpers/middleware.ts` before changing requests, responses or the request log:
 
-Config loaded from `.env` (or path specified by `CONFIG_PATH`).
-Key variables:
-
-- `HTTP_PORT` (default 3001), `USE_HTTPS`, HTTPS cert paths
-- `DB_PATH` — SQLite file path
-- `STATIC_FILE_ROOT` — served frontend build and PDF logo; startup fails if its images are missing
-- `USER_*_NAME` / `USER_*_PASSWORD` — credentials for the 4 business roles and the optional system administrator (`USER_SYSADMIN_*`)
-- `READONLY_USERNAME` / `READONLY_PASSWORD` — optional read-only API user for AI assistants
-- Both variables of an optional login are set or neither (`parseOptionalUser`), and its name differs from the other users
-- `LOG_FILE_PATH` — application log served by `/api/logs` (default `app.log` in the working directory, where PM2 writes it)
-- `DROPBOX_*` — Dropbox backup credentials
-- `APP_MAIL_*` — SMTP email config
-- `VITE_COMPANY_*` — Company branding used in PDFs and frontend
-
-Development env file: `.env.development`
-Playwright e2e test env file: `.env.test`
+- The app does not limit failed logins: fail2ban on the server blocks IP addresses based on the request log lines, so a change of the request log format needs a change in the fail2ban filters (`fail2ban.test.ts` checks them).
+- The app is same-origin only: there is no CORS middleware, and cross-site requests that could change data are rejected.
 
 ## Style
 
@@ -218,8 +121,7 @@ In tests, UI selector strings (e.g. `getByRole("button", { name: "Speichern" })`
 
 - Log with `logInfo`, `logWarn` and `logError` from `helpers/logging.ts`, never with `console.log` or a level in the message text (e.g. `"Error: ..."`).
   Pass a caught error as the second argument of `logWarn` / `logError`: it is logged with its stack trace, cause and properties.
-- Every line starts with the ISO timestamp and the padded level (`getLogLevel` parses it), including each line of a multi-line entry, which the `level` filter of `/api/logs` relies on.
-  The morgan request logger (`requestLogger` in `helpers/middleware.ts`) writes the same prefix, with the level from `getRequestLogLevel`.
+- Every line starts with the ISO timestamp and the padded level, including each line of a multi-line entry and the request log lines, because the log filters rely on it.
 - `ERROR` is for failures someone must look at (5xx responses, failed tasks), `WARN` for rejected requests (4xx) and unexpected but handled states (see "Logging" in `DEVELOPMENT.md`).
 - Do not log an error and rethrow it: `apiErrorHandler` logs every error that reaches it, with the request.
   Log in a route only to add context the request line lacks (e.g. the IDs of the documents in a request body).
@@ -250,7 +152,7 @@ In tests, UI selector strings (e.g. `getByRole("button", { name: "Speichern" })`
 
 - Business dates (e.g. `invoice_date`, `offer_date`, `service_dates`) are calendar dates without time or timezone, stored and sent as `YYYY-MM-DD` strings.
   The API rejects anything else.
-- Timestamps are only the database-managed `created_at` / `updated_at` columns, stored as Unix seconds (`unixepoch('subsec')` defaults and the `updated_at` triggers); the API never stores timestamps sent by a client.
+- Timestamps are only the database-managed `created_at` / `updated_at` columns, stored as Unix seconds; the API never stores timestamps sent by a client.
   The `_at` suffix is reserved for them.
 - Calendar dates refer to German local time: use `getBusinessDate()` in the backend for "today" and `formatDateToIsoString` in the frontend (never `toISOString`, which converts to UTC and can shift the day).
 
@@ -267,8 +169,7 @@ In tests, UI selector strings (e.g. `getByRole("button", { name: "Speichern" })`
 
 ## CI (GitHub Actions)
 
-Jobs install npm dependencies through the composite action `.github/actions/install-dependencies`.
-It reads the Node.js version from `.tool-versions`, caches the `node_modules` folders of the given packages, keyed on the Node.js version and their `package.json` and `package-lock.json` files, and skips `npm ci` on a cache hit.
+Jobs install npm dependencies through the composite action `.github/actions/install-dependencies`, which caches the `node_modules` folders.
 The `deploy` job deliberately does not use it: production builds always start from a fresh `npm ci`.
 
 ## Deployment
