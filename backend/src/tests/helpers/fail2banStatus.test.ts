@@ -1,6 +1,15 @@
+import fs from "node:fs";
+import path from "node:path";
+
 import { describe, expect, test } from "vitest";
 
-import { Fail2banClient, getFail2banStatus, parseBans, parseJailNames } from "@/helpers/fail2ban";
+import {
+  Fail2banClient,
+  JAIL_ORDER,
+  getFail2banStatus,
+  parseBans,
+  parseJailNames,
+} from "@/helpers/fail2ban";
 
 // output of fail2ban-client 1.1.0 (the same in 1.0.2, which runs on the server)
 const STATUS = "Status\n|- Number of jail:\t2\n`- Jail list:\tscaffolding, sshd\n";
@@ -117,6 +126,34 @@ describe("getFail2banStatus", () => {
         },
       ],
     });
+  });
+
+  test("lists the login jails before the scanner jail and unknown jails last", async () => {
+    const status =
+      "Status\n|- Number of jail:\t4\n`- Jail list:\tnginx, scaffolding, scaffolding-scanner, sshd\n";
+    const outputs: Record<string, string> = { status };
+    for (const name of ["nginx", "scaffolding", "scaffolding-scanner", "sshd"]) {
+      outputs[`status ${name}`] = SCAFFOLDING_STATUS;
+      outputs[`get ${name} banip --with-time`] = NO_BANS;
+    }
+    const result = await getFail2banStatus(fakeClient(outputs));
+    expect(result.state === "running" && result.jails.map((jail) => jail.name)).toEqual([
+      "scaffolding",
+      "sshd",
+      "scaffolding-scanner",
+      "nginx",
+    ]);
+  });
+
+  test("orders every jail of jail.local", () => {
+    const jailLocal = fs.readFileSync(
+      path.join(__dirname, "../../../../deployment/fail2ban/jail.local"),
+      "utf8",
+    );
+    const jails = [...jailLocal.matchAll(/^\[(.+)\]$/gm)]
+      .map((section) => section[1])
+      .filter((name) => name !== "DEFAULT");
+    expect([...jails].sort()).toEqual([...JAIL_ORDER].sort());
   });
 
   test("reports that fail2ban is not installed", async () => {
