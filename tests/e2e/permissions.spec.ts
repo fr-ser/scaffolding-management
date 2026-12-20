@@ -42,6 +42,10 @@ test.describe("employee", () => {
     await expect(page.getByRole("button", { name: "Rechnung erstellen" })).toHaveCount(0);
 
     await page.goto(getClientListPath());
+    // Opens a seeded client with a last name: the first card of the list can be a company
+    // without one, e.g. a client created by another test or the later seeded ones.
+    await page.getByTestId("client-search-input").fill("Last Name 1");
+    await expect(page.getByTestId("client-card")).toHaveCount(1);
     const clientCard = page.getByTestId("client-card").first();
     await expect(clientCard.getByRole("button", { name: "Anschauen", exact: true })).toBeVisible();
     await expect(page.getByTestId("client-create-button")).toHaveCount(0);
@@ -62,6 +66,10 @@ test.describe("invoicing user", () => {
   test("can work on sub-orders but not create orders or edit clients", async ({ page }) => {
     const failedRequests = trackFailedRequests(page);
     await page.goto(getClientListPath());
+    // Opens a seeded client with a last name: the first card of the list can be a company
+    // without one, e.g. a client created by another test or the later seeded ones.
+    await page.getByTestId("client-search-input").fill("Last Name 1");
+    await expect(page.getByTestId("client-card")).toHaveCount(1);
     const clientCard = page.getByTestId("client-card").first();
     await expect(clientCard.getByRole("button", { name: "Anschauen", exact: true })).toBeVisible();
     await expect(page.getByTestId("client-create-button")).toHaveCount(0);
