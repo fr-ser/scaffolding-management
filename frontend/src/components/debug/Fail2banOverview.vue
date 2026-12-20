@@ -170,6 +170,15 @@ function formatTime(timestamp: number): string {
 
 /* small screens (below the `sm` breakpoint): each ban gets three lines instead of three columns */
 @media (width < 40rem) {
+  /*
+   * The hidden header is positioned relative to the nearest positioned ancestor.
+   * Without one, that is the page instead of the scrolling content, so the header of a table further down
+   * makes the page taller than the screen and scrolling to its end pushes the navigation bar away.
+   */
+  .bans table {
+    position: relative;
+  }
+
   .bans thead {
     position: absolute;
     width: 1px;

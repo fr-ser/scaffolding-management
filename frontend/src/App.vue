@@ -24,7 +24,8 @@ onMounted(() => {
 <template>
   <div class="h-screen flex flex-col overflow-hidden w-full">
     <Toast class="w-3/4 sm:w-max" group="global" ref="toast" />
-    <ConfirmDialog class="w-max"></ConfirmDialog>
+    <!-- a long word in the message, e.g. a file name, would make the dialog wider than a phone screen -->
+    <ConfirmDialog class="w-max" pt:message:class="wrap-anywhere"></ConfirmDialog>
     <div v-if="IS_UAT" class="bg-amber-100 text-amber-900 text-xs text-center py-0.5">
       {{ t("common.uatBanner") }}
     </div>

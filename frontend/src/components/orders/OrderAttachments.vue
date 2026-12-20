@@ -87,7 +87,12 @@ async function onDeleteClick(fileName: string) {
       <ProgressSpinner v-if="isFileBeingUploaded" style="height: 40px" />
     </div>
   </div>
-  <Dialog v-model:visible="isModalVisible" :header="t('orders.attachments.title')">
+  <!-- without a width the dialog grows with a long file name and gets wider than a phone screen -->
+  <Dialog
+    class="w-full sm:w-4/6"
+    v-model:visible="isModalVisible"
+    :header="t('orders.attachments.title')"
+  >
     <div v-if="!areAttachmentsLoaded" class="flex justify-center">
       <ProgressSpinner />
     </div>
@@ -97,11 +102,12 @@ async function onDeleteClick(fileName: string) {
     <div v-else>
       <Card v-for="attachment in attachments" :key="attachment.name" pt:content:class="py-0">
         <template #content>
-          <div class="flex flex-row items-center justify-between">
-            <span>
+          <div class="flex flex-row items-center justify-between gap-2">
+            <!-- file names often have no space to break the line at -->
+            <span class="min-w-0 wrap-anywhere">
               {{ attachment.name }}
             </span>
-            <span class="flex gap-2">
+            <span class="flex gap-2 shrink-0">
               <a :href="attachment.link" target="_blank" rel="noopener">
                 <Button
                   icon="pi pi-download"
