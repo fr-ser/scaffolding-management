@@ -162,13 +162,14 @@ onMounted(async () => {
     <div class="grow overflow-auto">
       <Card class="mt-2" v-for="document in documentsList" :key="document.id">
         <template #content>
-          <div class="flex gap-2 flex-row justify-between items-center">
+          <!-- on phones the buttons get their own row: beside a long title they would shrink, wrap and not line up -->
+          <div class="flex flex-col sm:flex-row gap-2 sm:justify-between sm:items-center">
             <div>
               <Checkbox class="mr-5" v-model="documentSelection" :value="document.id" />
               {{ getEnumLabel("documentKind", getDocumentType(document)) }} - {{ document.id }} -
               {{ document.order_title }}
             </div>
-            <div class="flex flex-row flex-wrap gap-2">
+            <div class="flex flex-row gap-2 shrink-0 self-end sm:self-auto">
               <div>
                 <router-link :to="getDocumentViewPath(getDocumentType(document), document.id)">
                   <Button

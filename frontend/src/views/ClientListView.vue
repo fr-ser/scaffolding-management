@@ -110,11 +110,12 @@ onMounted(async () => {
     <div class="grow overflow-auto">
       <Card v-for="client in clientsList" :key="client.id" class="mt-2" data-testid="client-card">
         <template #content>
-          <div class="flex gap-2 flex-row justify-between items-center">
+          <!-- on phones the buttons get their own row: beside a long title they would shrink, wrap and not line up -->
+          <div class="flex flex-col sm:flex-row gap-2 sm:justify-between sm:items-center">
             <div>
               {{ getClientLabel(client) }}
             </div>
-            <div class="flex flex-row flex-wrap gap-2">
+            <div class="flex flex-row gap-2 shrink-0 self-end sm:self-auto">
               <router-link :to="getClientEditPath(client.id)">
                 <Button
                   :label="editButtonText"
