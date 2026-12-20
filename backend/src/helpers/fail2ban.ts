@@ -5,6 +5,18 @@ import { Fail2banBan, Fail2banJail, Fail2banStatus } from "@/global/types/backen
 /** fail2ban answers within milliseconds; a hanging client must not keep the request open. */
 const CLIENT_TIMEOUT_MS = 5000;
 
+/**
+ * The jails of deployment/fail2ban/jail.local in the order they are shown: the failed logins to the app and over SSH
+ * before the scanners, which ban far more addresses. fail2ban lists its jails alphabetically.
+ */
+export const JAIL_ORDER = ["scaffolding", "sshd", "scaffolding-scanner"];
+
+/** Jails missing from `JAIL_ORDER` come last, in the order of fail2ban (`sort` is stable). */
+function getJailRank(name: string): number {
+  const rank = JAIL_ORDER.indexOf(name);
+  return rank === -1 ? JAIL_ORDER.length : rank;
+}
+
 /** Runs `fail2ban-client` with the arguments and resolves with its output, or rejects like `execFile`. */
 export type Fail2banClient = (args: string[]) => Promise<string>;
 
@@ -92,7 +104,7 @@ async function getJail(name: string, client: Fail2banClient): Promise<Fail2banJa
   };
 }
 
-/** The jails of fail2ban and their bans, or why there are none. */
+/** The jails of fail2ban in the order of `JAIL_ORDER` and their bans, or why there are none. */
 export async function getFail2banStatus(
   client: Fail2banClient = runFail2banClient,
 ): Promise<Fail2banStatus> {
@@ -103,6 +115,7 @@ export async function getFail2banStatus(
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return { state: "not_installed" };
     return { state: "not_running", detail: getClientErrorDetail(error as ExecFileException) };
   }
-  const jails = await Promise.all(parseJailNames(overview).map((name) => getJail(name, client)));
+  const names = parseJailNames(overview).sort((a, b) => getJailRank(a) - getJailRank(b));
+  const jails = await Promise.all(names.map((name) => getJail(name, client)));
   return { state: "running", jails };
 }
