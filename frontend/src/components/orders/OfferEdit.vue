@@ -7,6 +7,7 @@ import FloatLabel from "primevue/floatlabel";
 import Select from "primevue/select";
 import Textarea from "primevue/textarea";
 import { ref } from "vue";
+import { useI18n } from "vue-i18n";
 
 import { createOffer, deleteSubOrder, isAppErrorCode, updateOffer } from "@/backendClient";
 import CreateDocumentButton from "@/components/orders/CreateDocumentButton.vue";
@@ -20,6 +21,7 @@ import { ErrorCode } from "@/global/types/backendTypes";
 import type { OfferItemCreate } from "@/global/types/dataEditTypes";
 import type { Offer, Order } from "@/global/types/entities";
 import { formatDateToIsoString } from "@/helpers/utils";
+import { getEnumOptions } from "@/i18n/enums";
 
 const props = defineProps<{
   existingOffer?: Offer;
@@ -35,6 +37,7 @@ const emit = defineEmits<{
   saved: [id: number];
 }>();
 
+const { t } = useI18n();
 const confirm = useConfirmations();
 const notifications = useNotifications();
 
@@ -53,23 +56,18 @@ const validityDate = ref<Date>(
 );
 
 async function onDeleteOffer() {
-  const confirmationResult = await confirm.showConfirmation(
-    "Möchten Sie das Angebot wirklich löschen?",
-  );
+  const confirmationResult = await confirm.showConfirmation(t("offers.deleteConfirmation"));
   if (!confirmationResult) return;
 
   try {
     await deleteSubOrder(finalExistingSubOrder.value!.id, DocumentKind.offer);
-    notifications.showNotification("Das Angebot wurde gelöscht.");
+    notifications.showNotification(t("offers.deleted"));
     emit("deleted");
   } catch (error) {
     if (isAppErrorCode(error, ErrorCode.FK_CONSTRAINT_DOCUMENT)) {
-      notifications.showNotification(
-        "Es existieren noch Dokumente für dieses Angebot. Diese müssen zuerst gelöscht werden.",
-        "error",
-      );
+      notifications.showNotification(t("offers.deleteHasDocuments"), "error");
     } else {
-      notifications.showNotification("Das Angebot konnte nicht gelöscht werden.", "error");
+      notifications.showNotification(t("offers.deleteFailed"), "error");
     }
   }
 }
@@ -94,11 +92,11 @@ async function onSaveOffer() {
 
   if (finalExistingSubOrder.value != null) {
     await updateOffer(finalExistingSubOrder.value.id, payload);
-    notifications.showNotification("Die Angebotsänderung wurde gespeichert.");
+    notifications.showNotification(t("offers.updated"));
     emit("saved", finalExistingSubOrder.value.id);
   } else {
     const newOffer = await createOffer(payload);
-    notifications.showNotification("Ein neues Angebot wurde erstellt.");
+    notifications.showNotification(t("offers.created"));
     finalExistingSubOrder.value = newOffer;
     emit("saved", newOffer.id);
   }
@@ -120,12 +118,12 @@ function onUpdatePositions(positions: OfferItemCreate[]) {
     <Button
       v-if="finalExistingSubOrder"
       @click="onDeleteOffer"
-      label="Angebot löschen"
+      :label="t('offers.delete')"
       severity="danger"
       text
       raised
     />
-    <Button @click="onSaveOffer" label="Angebot speichern" text raised />
+    <Button @click="onSaveOffer" :label="t('offers.save')" text raised />
   </div>
   <section
     class="mt-10 flex flex-col flex-wrap justify-items-start gap-x-2 gap-y-6 sm:flex-row sm:items-center"
@@ -138,7 +136,7 @@ function onUpdatePositions(positions: OfferItemCreate[]) {
         showIcon
         iconDisplay="input"
       />
-      <label for="offer-date">Angebotsdatum</label>
+      <label for="offer-date">{{ t("offers.fields.offerDate") }}</label>
     </FloatLabel>
     <FloatLabel>
       <DatePicker
@@ -148,21 +146,23 @@ function onUpdatePositions(positions: OfferItemCreate[]) {
         showIcon
         iconDisplay="input"
       />
-      <label for="offered-until">Gültig bis</label>
+      <label for="offered-until">{{ t("offers.fields.validUntil") }}</label>
     </FloatLabel>
     <FloatLabel class="min-w-32">
       <Select
         id="offer-status"
         v-model="status"
-        :options="Object.values(OfferStatus)"
+        :options="getEnumOptions('offerStatus')"
+        optionLabel="label"
+        optionValue="value"
         class="w-full"
       />
-      <label for="offer-status">Angebotsstatus</label>
+      <label for="offer-status">{{ t("offers.fields.status") }}</label>
     </FloatLabel>
   </section>
   <FloatLabel class="mt-8">
     <Textarea id="description" v-model="description" class="w-full" autoResize rows="2" cols="30" />
-    <label for="description">Beschreibung</label>
+    <label for="description">{{ t("subOrders.description") }}</label>
   </FloatLabel>
 
   <Divider />

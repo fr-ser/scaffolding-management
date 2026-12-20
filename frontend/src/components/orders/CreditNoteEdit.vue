@@ -8,6 +8,7 @@ import MultiSelect from "primevue/multiselect";
 import Select from "primevue/select";
 import Textarea from "primevue/textarea";
 import { onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
 
 import {
   createCreditNote,
@@ -27,6 +28,7 @@ import type { CreditNoteItemCreate } from "@/global/types/dataEditTypes";
 import type { CreditNote, InvoiceDocument, Order } from "@/global/types/entities";
 import { getEInvoiceValidationMessage } from "@/helpers/eInvoiceValidation";
 import { formatDateToIsoString } from "@/helpers/utils";
+import { getEnumOptions } from "@/i18n/enums";
 
 const props = defineProps<{
   existingCreditNote?: CreditNote;
@@ -41,6 +43,7 @@ const emit = defineEmits<{
   saved: [id: number];
 }>();
 
+const { t } = useI18n();
 const confirm = useConfirmations();
 const notifications = useNotifications();
 
@@ -69,23 +72,18 @@ onMounted(async () => {
 });
 
 async function onDeleteCreditNote() {
-  const confirmationResult = await confirm.showConfirmation(
-    "Möchten Sie die Gutschrift wirklich löschen?",
-  );
+  const confirmationResult = await confirm.showConfirmation(t("creditNotes.deleteConfirmation"));
   if (!confirmationResult) return;
 
   try {
     await deleteSubOrder(finalExistingSubOrder.value!.id, DocumentKind.creditNote);
-    notifications.showNotification("Die Gutschrift wurde gelöscht.");
+    notifications.showNotification(t("creditNotes.deleted"));
     emit("deleted");
   } catch (error) {
     if (isAppErrorCode(error, ErrorCode.FK_CONSTRAINT_DOCUMENT)) {
-      notifications.showNotification(
-        "Es existieren noch Dokumente für diese Gutschrift. Diese müssen zuerst gelöscht werden.",
-        "error",
-      );
+      notifications.showNotification(t("creditNotes.deleteHasDocuments"), "error");
     } else {
-      notifications.showNotification("Die Gutschrift konnte nicht gelöscht werden.", "error");
+      notifications.showNotification(t("creditNotes.deleteFailed"), "error");
     }
   }
 }
@@ -119,16 +117,16 @@ async function onSaveCreditNote() {
         : await createCreditNote(payload);
   } catch (error) {
     notifications.showNotification(
-      getEInvoiceValidationMessage(error) || "Die Gutschrift konnte nicht gespeichert werden.",
+      getEInvoiceValidationMessage(error) || t("creditNotes.saveFailed"),
       "error",
     );
     return;
   }
   if (finalExistingSubOrder.value != null) {
-    notifications.showNotification("Die Gutschriftsänderung wurde gespeichert.");
+    notifications.showNotification(t("creditNotes.updated"));
     emit("saved", finalExistingSubOrder.value.id);
   } else {
-    notifications.showNotification("Eine neue Gutschrift wurde erstellt.");
+    notifications.showNotification(t("creditNotes.created"));
     finalExistingSubOrder.value = savedCreditNote;
     emit("saved", savedCreditNote.id);
   }
@@ -150,12 +148,12 @@ function onUpdatePositions(positions: CreditNoteItemCreate[]) {
     <Button
       v-if="finalExistingSubOrder"
       @click="onDeleteCreditNote"
-      label="Gutschrift löschen"
+      :label="t('creditNotes.delete')"
       severity="danger"
       text
       raised
     />
-    <Button @click="onSaveCreditNote" label="Gutschrift speichern" text raised />
+    <Button @click="onSaveCreditNote" :label="t('creditNotes.save')" text raised />
   </div>
   <div class="flex flex-row flex-wrap gap-8 pt-10">
     <section
@@ -169,22 +167,24 @@ function onUpdatePositions(positions: CreditNoteItemCreate[]) {
           showIcon
           iconDisplay="input"
         />
-        <label for="credit-date-input">Gutschriftsdatum</label>
+        <label for="credit-date-input">{{ t("creditNotes.fields.creditDate") }}</label>
       </FloatLabel>
       <FloatLabel class="min-w-32">
         <Select
           id="credit-note-status"
           v-model="status"
-          :options="Object.values(PaymentStatus)"
+          :options="getEnumOptions('paymentStatus')"
+          optionLabel="label"
+          optionValue="value"
           class="w-full"
         />
-        <label for="credit-note-status">Status:</label>
+        <label for="credit-note-status">{{ t("common.statusWithColon") }}</label>
       </FloatLabel>
     </section>
   </div>
   <FloatLabel class="mt-8">
     <Textarea id="description" v-model="description" class="w-full" autoResize rows="2" cols="30" />
-    <label for="description">Beschreibung</label>
+    <label for="description">{{ t("subOrders.description") }}</label>
   </FloatLabel>
 
   <Divider />
@@ -201,7 +201,7 @@ function onUpdatePositions(positions: CreditNoteItemCreate[]) {
         display="chip"
         :showToggleAll="false"
       />
-      <label for="referenced-invoices">Referenzierte Rechnungen</label>
+      <label for="referenced-invoices">{{ t("creditNotes.fields.referencedInvoices") }}</label>
     </FloatLabel>
   </div>
 

@@ -1,13 +1,23 @@
 <script setup lang="ts">
 import Button from "primevue/button";
 import Menubar from "primevue/menubar";
+import Select from "primevue/select";
 import { computed } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 
 import { UserPermissions } from "@/global/types/backendTypes";
 import * as routes from "@/helpers/routes";
+import {
+  LOCALE_NAMES,
+  SUPPORTED_LOCALES,
+  type SupportedLocale,
+  getLocale,
+  setLocale,
+} from "@/i18n";
 import { useUserStore } from "@/store";
 
+const { t } = useI18n();
 const route = useRoute();
 const userStore = useUserStore();
 const VITE_COMPANY_NAME = import.meta.env.VITE_COMPANY_NAME;
@@ -15,12 +25,12 @@ const VITE_COMPANY_NAME = import.meta.env.VITE_COMPANY_NAME;
 const items = computed(() => {
   const baseRoutes = [
     {
-      label: "Kunden",
+      label: t("navigation.clients"),
       icon: "pi pi-user",
       route: routes.getClientListPath(),
     },
     {
-      label: "Aufträge",
+      label: t("navigation.orders"),
       icon: "pi pi-shop",
       route: routes.getOrderListPath(),
     },
@@ -28,7 +38,7 @@ const items = computed(() => {
 
   if (userStore.permissions.includes(UserPermissions.SUB_ORDERS_VIEW)) {
     baseRoutes.push({
-      label: "Berichte",
+      label: t("navigation.reports"),
       icon: "pi pi-sitemap",
       route: routes.getReportingPath(),
     });
@@ -36,7 +46,7 @@ const items = computed(() => {
 
   if (userStore.permissions.includes(UserPermissions.DOCUMENTS_VIEW)) {
     baseRoutes.push({
-      label: "Dokumente",
+      label: t("navigation.documents"),
       icon: "pi pi-file-pdf",
       route: routes.getDocumentListPath(),
     });
@@ -44,7 +54,7 @@ const items = computed(() => {
 
   if (userStore.permissions.includes(UserPermissions.ARTICLES_VIEW)) {
     baseRoutes.push({
-      label: "Artikel",
+      label: t("navigation.articles"),
       icon: "pi pi-list",
       route: routes.getArticleListPath(),
     });
@@ -52,13 +62,22 @@ const items = computed(() => {
 
   if (userStore.permissions.includes(UserPermissions.DEBUG_PAGE_VIEW)) {
     baseRoutes.push({
-      label: "Debug",
+      label: t("navigation.debug"),
       icon: "pi pi-wrench",
       route: routes.getDebugPath(),
     });
   }
 
   return baseRoutes;
+});
+
+const localeOptions = SUPPORTED_LOCALES.map((locale) => ({
+  label: LOCALE_NAMES[locale],
+  value: locale,
+}));
+const locale = computed({
+  get: getLocale,
+  set: (value: SupportedLocale) => setLocale(value),
 });
 
 /** Derived from the router, so it stays correct after back/forward and links elsewhere. */
@@ -96,13 +115,22 @@ function isActive(link: string) {
         <span class="app-title">
           {{ VITE_COMPANY_NAME }}
         </span>
+        <Select
+          v-model="locale"
+          :options="localeOptions"
+          optionLabel="label"
+          optionValue="value"
+          :ariaLabel="t('language.label')"
+          size="small"
+          data-testid="language-select"
+        />
         <Button
           icon="pi pi-sign-out"
           text
           rounded
           severity="secondary"
-          aria-label="Abmelden"
-          v-tooltip.bottom="'Abmelden'"
+          :aria-label="t('navigation.logout')"
+          v-tooltip.bottom="t('navigation.logout')"
           data-testid="logout-button"
           @click="userStore.logout()"
         />

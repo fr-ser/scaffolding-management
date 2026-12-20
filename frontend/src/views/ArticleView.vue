@@ -4,12 +4,15 @@ import IconField from "primevue/iconfield";
 import InputIcon from "primevue/inputicon";
 import InputText from "primevue/inputtext";
 import { onMounted, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 
 import { getArticles } from "@/backendClient";
 import ArticlesItem from "@/components/articles/ArticleItem.vue";
 import { ArticleKind } from "@/global/types/appTypes";
 import type { Article } from "@/global/types/entities";
 import { debounce } from "@/helpers/utils";
+
+const { t } = useI18n();
 
 interface EditableArticle extends Article {
   isNew?: boolean;
@@ -59,16 +62,16 @@ onMounted(async () => {
         <InputIcon class="pi pi-search" />
         <InputText
           v-model="search"
-          placeholder="Suche (ID, Titel oder Beschreibung)"
+          :placeholder="t('articles.searchPlaceholder')"
           class="pl-10 w-full"
           data-testid="article-search-input"
         />
       </IconField>
       <Button
         @click="createNewArticle"
-        label="Artikel erstellen"
+        :label="t('articles.create')"
         rounded
-        aria-label="Neuen Artikel erstellen"
+        :aria-label="t('articles.createAriaLabel')"
         data-testid="article-create-button"
       />
     </div>
@@ -83,7 +86,7 @@ onMounted(async () => {
       />
     </div>
     <div class="mt-2 flex justify-center">
-      <Button v-if="hasMore" @click="loadMore">Weitere Artikel laden</Button>
+      <Button v-if="hasMore" @click="loadMore">{{ t("articles.loadMore") }}</Button>
     </div>
   </div>
 </template>

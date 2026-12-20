@@ -12,6 +12,7 @@ It runs on a server under PM2, reachable through the browser, with a separate UA
 - Scheduled tasks: database and document backups to Dropbox, and emails about overdue invoices and prepared orders
 - [Roles](#roles) with different permissions, from full access to looking only at clients and orders
 - [Business rules](#business-rules) such as the automatic rental note of offers and invoices
+- The web interface in German or English, chosen with the language selection at the top right
 
 ## Quick start
 
@@ -55,6 +56,14 @@ See [Configuration](DEVELOPMENT.md#configuration) for the login variables and [d
 
 ## Business rules
 
+### Languages
+
+The web interface is in German by default and can be switched to English; each browser remembers its choice.
+Everything the clients of the company receive stays German in both languages:
+the documents and their PDFs and e-invoices, the preview of a document, the default subject and message of the document emails, and the automatic rental note.
+The emails of the scheduled tasks stay German as well.
+Stored values such as the order status or the units are German too: the web interface only shows them translated, and the units not at all, as they are printed on the documents.
+
 ### Automatic rental note
 
 New offers and invoices get a "Hinweis Standmiete" heading as their last position.
@@ -70,5 +79,5 @@ Credit notes do not get the note.
 
 - [DEVELOPMENT.md](DEVELOPMENT.md): setup, operating systems, running, testing and building
 - [backend/README.md](backend/README.md): scheduled tasks, e-invoices, scripts and database migrations
-- [frontend/README.md](frontend/README.md): frontend notes, including why PrimeVue stays on version 4
+- [frontend/README.md](frontend/README.md): frontend notes, including the translations and why PrimeVue stays on version 4
 - [deployment/README.md](deployment/README.md): server, deployment, UAT and operations

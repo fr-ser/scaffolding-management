@@ -1,12 +1,14 @@
 import { createTestingPinia } from "@pinia/testing";
 import { flushPromises, mount } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
+import Select from "primevue/select";
 import Tooltip from "primevue/tooltip";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 
 import NavigationBar from "@/components/NavigationBar.vue";
 import { UserPermissions } from "@/global/types/backendTypes";
+import { getLocale } from "@/i18n";
 import { useUserStore } from "@/store";
 
 /** Menubar switches to its mobile layout (a button that opens the items) if the query matches. */
@@ -108,6 +110,24 @@ describe("NavigationBar", () => {
     const userStore = useUserStore();
     await wrapper.get('[data-testid="logout-button"]').trigger("click");
     expect(userStore.logout).toHaveBeenCalledOnce();
+  });
+
+  it("switches the language of the web interface", async () => {
+    const { wrapper } = await mountAt("/clients");
+
+    wrapper.getComponent(Select).vm.$emit("update:modelValue", "en");
+    await flushPromises();
+
+    expect(getLocale()).toBe("en");
+    expect(itemLabels(wrapper)).toEqual([
+      "Clients",
+      "Orders",
+      "Reports",
+      "Documents",
+      "Articles",
+      "Debug",
+    ]);
+    expect(wrapper.get('[data-testid="logout-button"]').attributes("aria-label")).toBe("Log out");
   });
 
   it("behaves the same in the mobile layout", async () => {

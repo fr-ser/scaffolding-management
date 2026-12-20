@@ -2,6 +2,7 @@
 import { saveAs } from "file-saver";
 import Button from "primevue/button";
 import { computed, onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 
 import {
@@ -30,6 +31,7 @@ import type {
 import { getEInvoiceValidationMessage } from "@/helpers/eInvoiceValidation";
 import { getDocumentListPath, getOrderEditPath } from "@/helpers/routes";
 
+const { t } = useI18n();
 const notification = useNotifications();
 
 const route = useRoute();
@@ -62,13 +64,13 @@ async function getDocument() {
 
 async function onClickSavePdf() {
   const documentId = route.params.id as string;
-  notification.showNotification("Ein PDF-Dokument wird erstellt...");
+  notification.showNotification(t("documents.pdfCreating"));
   try {
     const response = await getDocumentPdf([{ kind, id: documentId }]);
     saveAs(response, getDocumentPdfFilename(documentId, kind, isZugferdCreditNote(result.value)));
   } catch (error) {
     notification.showNotification(
-      getEInvoiceValidationMessage(error) || "Das PDF konnte nicht erstellt werden.",
+      getEInvoiceValidationMessage(error) || t("documents.pdfFailed"),
       "error",
     );
   }
@@ -87,17 +89,17 @@ onMounted(async () => {
       </router-link>
       <div class="flex gap-x-2">
         <Button
-          :label="isEInvoice ? 'E-Rechnung speichern' : 'PDF speichern'"
+          :label="isEInvoice ? t('documents.saveEInvoice') : t('documents.savePdf')"
           severity="info"
           text
           raised
           @click="onClickSavePdf"
         />
         <router-link :to="getOrderEditPath(result?.order_id as string)">
-          <Button label="Auftrag anzeigen" severity="info" text raised />
+          <Button :label="t('documents.showOrder')" severity="info" text raised />
         </router-link>
         <Button
-          label="E-Mail-Versand"
+          :label="t('documents.sendEmail')"
           severity="info"
           text
           raised
@@ -105,6 +107,7 @@ onMounted(async () => {
         />
       </div>
     </div>
+    <!-- the preview of the document stays German in every language, like its PDF -->
     <div
       v-if="result"
       class="min-h-297 w-[60rem] px-[4rem] ml-auto mr-auto py-5 border-solid border-2 border-slate-500 box-border"

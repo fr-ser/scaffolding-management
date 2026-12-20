@@ -34,7 +34,7 @@ When updating dependencies, keep PrimeVue on version 4, `@primeuix/themes` on 2 
 - `README.md`: short overview for people new to the repository (what the app does, quick start, roles, links) and the business rules, e.g. how positions are calculated; keep it short and do not spread business rules over the package READMEs
 - `DEVELOPMENT.md`: developer setup, operating systems, running, configuration, logging, testing and building
 - `backend/README.md`: scheduled tasks, e-invoices, scripts and database migrations
-- `frontend/README.md`: frontend notes, e.g. the PrimeVue version
+- `frontend/README.md`: frontend notes, e.g. the translations and the PrimeVue version
 - `deployment/README.md`: server, deployment, UAT and operations, including the debug endpoints, the debug page and fail2ban
 
 ## Commands
@@ -113,9 +113,12 @@ Security is layered around Basic Auth, so check the comments in `helpers/middlew
 
 ### Language
 
-The app UI is in German — all user-facing strings (labels, button text, toast messages, error messages, placeholder text) are and must remain German.
+The web interface is translated with vue-i18n, German by default and English (see "Translations" in `frontend/README.md`).
+Every user-facing string of the web interface (labels, button text, toast messages, error messages, placeholder text) is a message in every file of `frontend/src/i18n/locales/`, never a literal in a component.
+What the clients of the company receive is not translated and stays a German literal: the documents and their PDFs, the document preview in the web interface, the defaults of the document emails, the automatic rental note, and the emails of the backend.
+Stored values (enum values, units) stay German; the web interface shows translated labels for them.
 All code must be in English: variable names, function names, comments, type names, test data values, commit messages, and any other non-user-facing identifiers.
-In tests, UI selector strings (e.g. `getByRole("button", { name: "Speichern" })`) must match the German app text and are the only acceptable exception.
+In tests, UI selector strings (e.g. `getByRole("button", { name: "Speichern" })`) must match the German app text and are the only acceptable exception; the tests run in German unless they switch the language.
 
 ### Logging
 

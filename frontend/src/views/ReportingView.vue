@@ -3,6 +3,7 @@ import Button from "primevue/button";
 import Card from "primevue/card";
 import RadioButton from "primevue/radiobutton";
 import { onMounted, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 
 import { getOrderReport } from "@/backendClient";
@@ -10,14 +11,16 @@ import { formatIsoDateString } from "@/global/helpers";
 import { DocumentKind } from "@/global/types/appTypes";
 import type { DetailedOrder } from "@/global/types/entities";
 import { getOrderEditPath } from "@/helpers/routes";
+import { getEnumLabel } from "@/i18n/enums";
 import { ReportType } from "@/types";
 
+const { t } = useI18n();
 const route = useRoute();
 
 let defaultReportType = ReportType.overdueOrders;
 
-if (Object.keys(ReportType).includes(route.query.report as string)) {
-  defaultReportType = ReportType[route.query.report as keyof typeof ReportType];
+if (Object.values(ReportType).includes(route.query.report as ReportType)) {
+  defaultReportType = route.query.report as ReportType;
 }
 
 const reportType = ref(defaultReportType);
@@ -62,7 +65,7 @@ onMounted(async () => {
           name="dynamic"
           :value="reportTypeValue"
         />
-        <label :for="reportTypeValue">{{ reportTypeValue }}</label>
+        <label :for="reportTypeValue">{{ t(`reports.types.${reportTypeValue}`) }}</label>
       </div>
     </div>
   </div>
@@ -72,9 +75,9 @@ onMounted(async () => {
         <div class="flex flex-row justify-between items-center">
           <div>
             <router-link :to="getOrderEditPath(order.id)">
-              <span class="font-bold">Auftrag:</span>
+              <span class="font-bold">{{ t("reports.order") }}</span>
               {{ order.title }}
-              <span class="font-bold"> - Kunde:</span
+              <span class="font-bold"> - {{ t("reports.client") }}</span
               >{{ ` ${order.client.first_name} ${order.client.last_name}` }}
               <i class="pi pi-external-link ml-1"></i>
             </router-link>
@@ -86,8 +89,11 @@ onMounted(async () => {
                 :key="item.id"
               >
                 <router-link :to="getOrderEditPath(order.id, DocumentKind.offer, item.id)">
-                  <span>Angebot vom:</span>{{ `${formatIsoDateString(item.offer_date)}` }}
-                  <span> - Angebotsstatus:</span> {{ `${item.status}` }}
+                  <span>{{ t("reports.offerFrom") }}</span>{{
+                    `${formatIsoDateString(item.offer_date)}`
+                  }}
+                  <span> - {{ t("reports.offerStatus") }}</span>
+                  {{ getEnumLabel("offerStatus", item.status) }}
                   <i class="pi pi-external-link ml-1"></i>
                 </router-link>
               </li>
@@ -98,8 +104,17 @@ onMounted(async () => {
                 :key="item.id"
               >
                 <router-link :to="getOrderEditPath(order.id, DocumentKind.invoice, item.id)">
-                  <span>Rechnung vom: {{ formatIsoDateString(item.invoice_date) }}</span>
-                  <span> - Zahlungsstatus: {{ item.status }}</span>
+                  <span>{{
+                    t("reports.invoiceFrom", { date: formatIsoDateString(item.invoice_date) })
+                  }}</span>
+                  <span>
+                    -
+                    {{
+                      t("reports.paymentStatus", {
+                        status: getEnumLabel("paymentStatus", item.status),
+                      })
+                    }}</span
+                  >
 
                   <i class="pi pi-external-link ml-1"></i>
                 </router-link>
@@ -111,8 +126,19 @@ onMounted(async () => {
                 :key="item.id"
               >
                 <router-link :to="getOrderEditPath(order.id, DocumentKind.overdueNotice, item.id)">
-                  <span>Mahnung vom: {{ formatIsoDateString(item.notice_date) }}</span>
-                  <span> - Zahlungsstatus: {{ item.payment_status }} </span>
+                  <span>{{
+                    t("reports.overdueNoticeFrom", {
+                      date: formatIsoDateString(item.notice_date),
+                    })
+                  }}</span>
+                  <span>
+                    -
+                    {{
+                      t("reports.paymentStatus", {
+                        status: getEnumLabel("overdueNoticePaymentStatus", item.payment_status),
+                      })
+                    }}
+                  </span>
                   <i class="pi pi-external-link ml-1"></i>
                 </router-link>
               </li>
@@ -123,6 +149,6 @@ onMounted(async () => {
     </Card>
   </div>
   <div class="flex justify-center">
-    <Button v-if="hasMore" @click="loadMore">Weitere Aufträge laden</Button>
+    <Button v-if="hasMore" @click="loadMore">{{ t("reports.loadMore") }}</Button>
   </div>
 </template>

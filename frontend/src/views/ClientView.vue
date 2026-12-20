@@ -11,6 +11,7 @@ import ProgressSpinner from "primevue/progressspinner";
 import Select from "primevue/select";
 import Textarea from "primevue/textarea";
 import { computed, onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
 import {
@@ -21,24 +22,23 @@ import {
   isAppErrorCode,
   updateClient,
 } from "@/backendClient";
-import { REVERSE_CHARGE_VAT_ID_MESSAGE, useClientValidation } from "@/composables/useClientLogic";
+import { useClientValidation } from "@/composables/useClientLogic";
 import useConfirmations from "@/composables/useConfirmations";
 import useNotifications from "@/composables/useNotifications";
-import { getCountryName } from "@/global/helpers";
-import { ClientSalutation } from "@/global/types/appTypes";
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import type { ClientCreate, ClientUpdate } from "@/global/types/dataEditTypes";
 import type { Order } from "@/global/types/entities";
 import { getClientListPath, getOrderEditPath } from "@/helpers/routes";
 import { formatDateToIsoString } from "@/helpers/utils";
+import { getEnumOptions } from "@/i18n/enums";
 import { useUserStore } from "@/store";
 
+const { t } = useI18n();
 const userStore = useUserStore();
 
-const countryOptions = ["DE", "AT"].map((code) => ({
-  name: getCountryName(code),
-  code,
-}));
+const countryOptions = computed(() =>
+  (["DE", "AT"] as const).map((code) => ({ name: t(`countries.${code}`), code })),
+);
 
 const confirm = useConfirmations();
 const notifications = useNotifications();
@@ -69,23 +69,18 @@ async function loadMoreOrders() {
 }
 
 async function onClickDelete() {
-  const confirmationResult = await confirm.showConfirmation(
-    "Sind Sie sich sicher, dass der Kunde gelöscht werden soll?",
-  );
+  const confirmationResult = await confirm.showConfirmation(t("clients.deleteConfirmation"));
   if (!confirmationResult) return;
 
   try {
     await deleteClient(`${route.params.id}`);
     router.push(getClientListPath());
-    notifications.showNotification("Der Kunde wurde gelöscht");
+    notifications.showNotification(t("clients.deleted"));
   } catch (error) {
     if (isAppErrorCode(error, ErrorCode.FK_CONSTRAINT_ORDER)) {
-      notifications.showNotification(
-        "Es existieren noch Aufträge für diesen Kunden. Diese müssen zuerst gelöscht werden.",
-        "error",
-      );
+      notifications.showNotification(t("clients.deleteHasOrders"), "error");
     } else {
-      notifications.showNotification("Der Kunde konnte nicht gelöscht werden.", "error");
+      notifications.showNotification(t("clients.deleteFailed"), "error");
     }
   }
 }
@@ -124,17 +119,17 @@ const onSaveClient = async () => {
     }
   } catch (error) {
     if (isAppErrorCode(error, ErrorCode.REVERSE_CHARGE_VAT_ID_REQUIRED)) {
-      notifications.showNotification(REVERSE_CHARGE_VAT_ID_MESSAGE, "error");
+      notifications.showNotification(t("clients.reverseChargeVatIdRequired"), "error");
     } else {
-      notifications.showNotification("Der Kunde konnte nicht gespeichert werden.", "error");
+      notifications.showNotification(t("clients.saveFailed"), "error");
     }
     return;
   }
   if (isEditing.value) {
-    notifications.showNotification("Die Änderung der Kundendaten wurde gespeichert");
+    notifications.showNotification(t("clients.updated"));
   } else {
     router.push(getClientListPath());
-    notifications.showNotification("Ein neuer Kunde wurde erstellt");
+    notifications.showNotification(t("clients.created"));
   }
 };
 
@@ -169,11 +164,11 @@ onMounted(async () => {
       raised
     />
     <div v-if="userStore.permissions.includes(UserPermissions.CLIENTS_EDIT)" class="flex gap-x-2">
-      <Button @click="onSaveClient" label="Speichern" text raised />
+      <Button @click="onSaveClient" :label="t('common.save')" text raised />
       <Button
         @click="onClickDelete"
         v-if="isEditing"
-        label="Löschen"
+        :label="t('common.delete')"
         severity="danger"
         text
         raised
@@ -183,49 +178,51 @@ onMounted(async () => {
   <div class="grid grid-cols-1 sm:grid-cols-2 sm:gap-2 xl:grid-cols-4 xl:gap-4">
     <Card class="my-2">
       <template #content>
-        <div class="mb-4 font-bold">Name</div>
+        <div class="mb-4 font-bold">{{ t("clients.sections.name") }}</div>
         <div class="card flex flex-col justify-center gap-y-6">
           <FloatLabel class="w-full md:w-56">
             <Select
               id="salutation"
               v-model="currentClient.salutation"
-              :options="Object.values(ClientSalutation)"
+              :options="getEnumOptions('clientSalutation')"
+              optionLabel="label"
+              optionValue="value"
               class="w-full md:w-[14rem]"
               data-testid="salutation-select"
             />
-            <label for="salutation">Anrede</label>
+            <label for="salutation">{{ t("clients.fields.salutation") }}</label>
           </FloatLabel>
           <FloatLabel>
             <InputText id="first-name" v-model="currentClient.first_name" class="w-full" />
-            <label for="first-name">Vorname</label>
+            <label for="first-name">{{ t("clients.fields.firstName") }}</label>
           </FloatLabel>
           <FloatLabel>
             <InputText id="last-name" v-model="currentClient.last_name" class="w-full" />
-            <label for="last-name">Nachname</label>
+            <label for="last-name">{{ t("clients.fields.lastName") }}</label>
           </FloatLabel>
           <FloatLabel>
             <InputText id="company-name" v-model="currentClient.company_name" class="w-full" />
-            <label for="company-name">Firma</label>
+            <label for="company-name">{{ t("clients.fields.companyName") }}</label>
           </FloatLabel>
         </div>
       </template>
     </Card>
     <Card class="my-2">
       <template #content>
-        <div class="mb-4 font-bold">Adresse</div>
+        <div class="mb-4 font-bold">{{ t("clients.sections.address") }}</div>
         <div class="card flex flex-col justify-center gap-y-6">
           <FloatLabel>
             <InputText id="street" v-model="currentClient.street_and_number" class="w-full" />
-            <label for="street">Straße und Nr.</label>
+            <label for="street">{{ t("clients.fields.streetAndNumber") }}</label>
           </FloatLabel>
 
           <FloatLabel>
             <InputText id="plz" v-model="currentClient.postal_code" class="w-full" />
-            <label for="plz">PLZ</label>
+            <label for="plz">{{ t("clients.fields.postalCode") }}</label>
           </FloatLabel>
           <FloatLabel>
             <InputText id="city" v-model="currentClient.city" class="w-full" />
-            <label for="city">Stadt</label>
+            <label for="city">{{ t("clients.fields.city") }}</label>
           </FloatLabel>
           <FloatLabel>
             <Select
@@ -237,44 +234,44 @@ onMounted(async () => {
               class="w-full"
               data-testid="country-select"
             />
-            <label for="country">Land</label>
+            <label for="country">{{ t("clients.fields.country") }}</label>
           </FloatLabel>
         </div>
       </template>
     </Card>
     <Card class="my-2">
       <template #content>
-        <div class="mb-4 font-bold">Kontakt</div>
+        <div class="mb-4 font-bold">{{ t("clients.sections.contact") }}</div>
         <div class="card flex flex-col justify-center gap-y-6">
           <FloatLabel>
             <InputText id="landline" v-model="currentClient.landline_phone" class="w-full" />
-            <label for="landline">Festnetz</label>
+            <label for="landline">{{ t("clients.fields.landlinePhone") }}</label>
           </FloatLabel>
 
           <FloatLabel>
             <InputText id="mobil" v-model="currentClient.mobile_phone" class="w-full" />
-            <label for="mobil">Mobil</label>
+            <label for="mobil">{{ t("clients.fields.mobilePhone") }}</label>
           </FloatLabel>
           <FloatLabel>
             <InputText id="email" v-model="currentClient.email" class="w-full" />
-            <label for="email">E-Mail</label>
+            <label for="email">{{ t("clients.fields.email") }}</label>
           </FloatLabel>
         </div>
       </template>
     </Card>
     <Card class="my-2">
       <template #content>
-        <div class="mb-4 font-bold">Sonstiges</div>
+        <div class="mb-4 font-bold">{{ t("clients.sections.other") }}</div>
         <div class="card flex flex-col justify-center gap-y-6">
           <div class="flex items-center gap-2">
             <Checkbox inputId="reverse-vat" v-model="currentClient.reverse_vat" :binary="true" />
-            <label for="reverse-vat" class="text-sm cursor-pointer"
-              >Reverse Charge (Steuerschuldnerschaft des Leistungsempfängers)</label
-            >
+            <label for="reverse-vat" class="text-sm cursor-pointer">{{
+              t("clients.fields.reverseCharge")
+            }}</label>
           </div>
           <FloatLabel>
             <InputText id="vat-id" v-model="currentClient.vat_id" class="w-full" />
-            <label for="vat-id">USt-IdNr.</label>
+            <label for="vat-id">{{ t("clients.fields.vatId") }}</label>
           </FloatLabel>
           <FloatLabel>
             <DatePicker
@@ -284,7 +281,7 @@ onMounted(async () => {
               showIcon
               iconDisplay="input"
             />
-            <label for="birthday">Geburtstag</label>
+            <label for="birthday">{{ t("clients.fields.birthday") }}</label>
           </FloatLabel>
           <FloatLabel>
             <Textarea
@@ -295,18 +292,18 @@ onMounted(async () => {
               rows="5"
               cols="30"
             />
-            <label for="comment">Kommentar</label>
+            <label for="comment">{{ t("clients.fields.comment") }}</label>
           </FloatLabel>
         </div>
       </template>
     </Card>
   </div>
 
-  <div class="font-bold my-2">Aufträge</div>
+  <div class="font-bold my-2">{{ t("clients.sections.orders") }}</div>
   <div class="flex flex-row gap-4">
     <Button
       @click="getClientOrders"
-      label="Aufträge des Kunden anzeigen"
+      :label="t('clients.showOrders')"
       severity="secondary"
       outlined
       raised
@@ -314,11 +311,16 @@ onMounted(async () => {
       data-testid="show-orders-button"
     />
   </div>
-  <Dialog class="w-full sm:w-4/6" v-model:visible="isOrderDialogVisible" modal header="Aufträge">
+  <Dialog
+    class="w-full sm:w-4/6"
+    v-model:visible="isOrderDialogVisible"
+    modal
+    :header="t('clients.ordersDialogHeader')"
+  >
     <div v-if="isOrderDialogLoading" class="flex justify-center">
       <ProgressSpinner />
     </div>
-    {{ clientOrders.length === 0 ? "Keine Aufträge vorhanden" : null }}
+    {{ clientOrders.length === 0 ? t("clients.noOrders") : null }}
     <router-link
       class="block mt-2"
       :to="getOrderEditPath(order.id)"
@@ -333,9 +335,9 @@ onMounted(async () => {
       </div>
     </router-link>
     <div class="flex flex-row justify-center mt-4">
-      <Button v-if="hasMoreOrders" @click="loadMoreOrders" data-testid="show-more-button"
-        >Weitere Aufträge laden</Button
-      >
+      <Button v-if="hasMoreOrders" @click="loadMoreOrders" data-testid="show-more-button">{{
+        t("clients.loadMoreOrders")
+      }}</Button>
     </div>
   </Dialog>
 </template>

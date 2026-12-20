@@ -4,6 +4,19 @@ The frontend uses Vue 3 `<script setup>` SFCs, check out the [script setup docs]
 
 Run `npm run dev` to start the development server and `npm run test` to run all tests.
 
+## Translations
+
+The texts of the web interface are in `src/i18n/locales/`, one file per language, and shown with [vue-i18n](https://vue-i18n.intlify.dev/).
+German (`de.ts`) is the default and defines the message keys; the type check fails if another language misses a key or has one too many, and `src/__tests__/i18n.spec.ts` fails if the code uses a key that does not exist.
+vue-i18n treats `{`, `}`, `@`, `$` and `|` in a message as syntax, so write them as a literal such as `{'|'}`.
+
+- A new text gets a key in every language file and is shown with `t("…")` from `useI18n()` in components, or with `i18n.global.t` from `@/i18n` elsewhere.
+- Enum values (e.g. the order status) are stored in German: show them with `getEnumLabel` and `getEnumOptions` from `@/i18n/enums`, which translate them by the name of the enum member.
+- A new language needs its file in `src/i18n/locales/`, an entry in `SUPPORTED_LOCALES` and `LOCALE_NAMES` in `src/i18n/index.ts`, and its PrimeVue texts from `primelocale` in `getPrimeVueLocale`.
+- The preview of a document (`src/components/documents/`, except the email dialog) and the defaults of the document emails are not translated, as the clients receive them (see "Languages" in the main README).
+
+Numbers and dates keep the German format in every language.
+
 ## PrimeVue Version
 
 PrimeVue stays on version 4, together with `@primeuix/themes` 2 and `primeicons` 7.
