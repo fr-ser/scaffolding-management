@@ -8,6 +8,7 @@ import FileUpload, {
 import InputText from "primevue/inputtext";
 import Textarea from "primevue/textarea";
 import { ref } from "vue";
+import { useI18n } from "vue-i18n";
 
 import { sendDocumentAsEmail } from "@/backendClient";
 import useConfirmations from "@/composables/useConfirmations";
@@ -42,6 +43,7 @@ function hideDialog() {
   emit("hideDialog");
 }
 
+const { t } = useI18n();
 const confirm = useConfirmations();
 const notification = useNotifications();
 
@@ -54,6 +56,7 @@ const onRemove = (event: FileUploadRemoveEvent) => {
   files.value = event.files;
 };
 
+// The defaults of the email are sent to the client, so they stay German in every language.
 let emailKind = "";
 
 if (props.kind === DocumentKind.invoice) {
@@ -109,13 +112,12 @@ Tel.: ${VITE_COMPANY_PHONE}
 /** The API rejects empty fields, so name the first one here instead of a generic error. */
 function getMissingFieldMessage(): string | undefined {
   const fields = [
-    { value: emailRecipient.value, label: "einen Empfänger" },
-    { value: emailSubject.value, label: "einen Betreff" },
-    { value: emailMessage.value, label: "eine Nachricht" },
-    { value: emailAttachmentName.value, label: "einen Namen für den Anhang" },
+    { value: emailRecipient.value, message: t("email.missingRecipient") },
+    { value: emailSubject.value, message: t("email.missingSubject") },
+    { value: emailMessage.value, message: t("email.missingMessage") },
+    { value: emailAttachmentName.value, message: t("email.missingAttachmentName") },
   ];
-  const missing = fields.find((field) => !field.value.trim());
-  return missing && `Bitte geben Sie ${missing.label} an.`;
+  return fields.find((field) => !field.value.trim())?.message;
 }
 
 async function sendClick() {
@@ -125,7 +127,7 @@ async function sendClick() {
     return;
   }
 
-  const confirmationResult = await confirm.showConfirmation("Möchten Sie die E-Mail senden?");
+  const confirmationResult = await confirm.showConfirmation(t("email.sendConfirmation"));
   if (!confirmationResult) return;
 
   try {
@@ -142,34 +144,33 @@ async function sendClick() {
     );
   } catch (error) {
     notification.showNotification(
-      getEInvoiceValidationMessage(error) ||
-        "Die E-Mail wurde nicht versandt. Es gab ein technisches Problem.",
+      getEInvoiceValidationMessage(error) || t("email.sendFailed"),
       "error",
     );
     return;
   }
 
-  notification.showNotification("Die E-Mail wurde versandt.");
+  notification.showNotification(t("email.sent"));
   emit("hideDialog");
 }
 </script>
 
 <template>
-  <Dialog visible class="w-4/5" modal header="E-Mail:">
+  <Dialog visible class="w-4/5" modal :header="t('email.dialogHeader')">
     <div class="flex flex-col gap-2">
-      <label for="recipient">An:</label>
+      <label for="recipient">{{ t("email.recipient") }}</label>
       <InputText id="recipient" v-model="emailRecipient" />
     </div>
     <div class="flex flex-col gap-2 mt-2">
-      <label for="subject">Betreff:</label>
+      <label for="subject">{{ t("email.subject") }}</label>
       <InputText id="subject" v-model="emailSubject" />
     </div>
     <div class="flex flex-col gap-2 mt-2">
-      <label for="message">Nachricht:</label>
+      <label for="message">{{ t("email.message") }}</label>
       <Textarea class="leading-none" v-model="emailMessage" autoResize />
     </div>
     <div class="flex flex-col gap-2 mt-2">
-      <label for="attachment">Dateiname Dokument (Anhang):</label>
+      <label for="attachment">{{ t("email.attachmentName") }}</label>
       <InputText id="attachment" v-model="emailAttachmentName" />
     </div>
     <div class="my-2">
@@ -179,7 +180,7 @@ async function sendClick() {
         :showUploadButton="false"
         customUpload
         multiple
-        chooseLabel="Zusätzlichen Anhang hinzufügen"
+        :chooseLabel="t('email.addAttachment')"
         :pt="{
           pcFileBadge: { root: { style: { display: 'none' } } },
         }"
@@ -188,8 +189,13 @@ async function sendClick() {
       />
     </div>
     <div class="mt-3 flex justify-end gap-2">
-      <Button type="button" label="Abbrechen" severity="secondary" @click="hideDialog"></Button>
-      <Button type="button" label="Senden" @click="sendClick"></Button>
+      <Button
+        type="button"
+        :label="t('common.cancel')"
+        severity="secondary"
+        @click="hideDialog"
+      ></Button>
+      <Button type="button" :label="t('common.send')" @click="sendClick"></Button>
     </div>
   </Dialog>
 </template>

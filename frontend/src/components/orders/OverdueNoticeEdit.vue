@@ -10,6 +10,7 @@ import ProgressSpinner from "primevue/progressspinner";
 import Select from "primevue/select";
 import Textarea from "primevue/textarea";
 import { computed, ref } from "vue";
+import { useI18n } from "vue-i18n";
 
 import {
   createOverdueNotice,
@@ -32,11 +33,11 @@ import {
   DocumentKind,
   OverdueNoticeLevel,
   OverdueNoticePaymentStatus,
-  PaymentStatus,
 } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import type { InvoiceDocument, Order, OverdueNotice } from "@/global/types/entities";
 import { formatDateToIsoString } from "@/helpers/utils";
+import { getEnumOptions } from "@/i18n/enums";
 
 const props = defineProps<{
   existingOverdueNotice?: OverdueNotice;
@@ -51,6 +52,7 @@ const emit = defineEmits<{
   saved: [id: number];
 }>();
 
+const { t } = useI18n();
 const confirm = useConfirmations();
 const notifications = useNotifications();
 
@@ -118,23 +120,18 @@ async function onClickedSearchInvoice() {
 }
 
 async function onClickedDelete() {
-  const confirmationResult = await confirm.showConfirmation(
-    "Möchten Sie die Mahnung wirklich löschen?",
-  );
+  const confirmationResult = await confirm.showConfirmation(t("overdueNotices.deleteConfirmation"));
   if (!confirmationResult) return;
 
   try {
     await deleteSubOrder(finalExistingSubOrder.value!.id, DocumentKind.overdueNotice);
-    notifications.showNotification("Die Mahnung wurde gelöscht.");
+    notifications.showNotification(t("overdueNotices.deleted"));
     emit("deleted");
   } catch (error) {
     if (isAppErrorCode(error, ErrorCode.FK_CONSTRAINT_DOCUMENT)) {
-      notifications.showNotification(
-        "Es existieren noch Dokumente für diese Mahnung. Diese müssen zuerst gelöscht werden.",
-        "error",
-      );
+      notifications.showNotification(t("overdueNotices.deleteHasDocuments"), "error");
     } else {
-      notifications.showNotification("Die Mahnung konnte nicht gelöscht werden.", "error");
+      notifications.showNotification(t("overdueNotices.deleteFailed"), "error");
     }
   }
 }
@@ -165,17 +162,17 @@ async function onClickSave() {
   } catch (error) {
     notifications.showNotification(
       isAppErrorCode(error, ErrorCode.OVERDUE_NOTICE_INVOICE_NOT_FOUND)
-        ? "Mindestens eine der zugehörigen Rechnungen gehört nicht zu diesem Auftrag. Bitte passen Sie die zugehörigen Rechnungen an."
-        : "Die Mahnung konnte nicht gespeichert werden.",
+        ? t("overdueNotices.invoiceNotInOrder")
+        : t("overdueNotices.saveFailed"),
       "error",
     );
     return;
   }
   if (finalExistingSubOrder.value != null) {
-    notifications.showNotification("Die Mahnungsänderung wurde gespeichert.");
+    notifications.showNotification(t("overdueNotices.updated"));
     emit("saved", finalExistingSubOrder.value.id);
   } else {
-    notifications.showNotification("Eine neue Mahnung wurde erstellt.");
+    notifications.showNotification(t("overdueNotices.created"));
     finalExistingSubOrder.value = savedOverdueNotice;
     emit("saved", savedOverdueNotice.id);
   }
@@ -194,12 +191,12 @@ async function onClickSave() {
     <Button
       v-if="finalExistingSubOrder"
       @click="onClickedDelete"
-      label="Mahnung löschen"
+      :label="t('overdueNotices.delete')"
       severity="danger"
       text
       raised
     />
-    <Button @click="onClickSave" label="Mahnung speichern" text raised />
+    <Button @click="onClickSave" :label="t('overdueNotices.save')" text raised />
   </div>
   <section
     class="mt-10 flex flex-col flex-wrap justify-items-start gap-x-2 gap-y-6 sm:flex-row sm:items-center"
@@ -212,7 +209,7 @@ async function onClickSave() {
         showIcon
         iconDisplay="input"
       />
-      <label for="payments-until">Zahlungen berücksichtigt bis:</label>
+      <label for="payments-until">{{ t("overdueNotices.fields.paymentsUntil") }}</label>
     </FloatLabel>
     <FloatLabel>
       <DatePicker
@@ -222,16 +219,18 @@ async function onClickSave() {
         showIcon
         iconDisplay="input"
       />
-      <label for="notice-date">Mahndatum:</label>
+      <label for="notice-date">{{ t("overdueNotices.fields.noticeDate") }}</label>
     </FloatLabel>
     <FloatLabel>
       <Select
         id="overdueType"
         v-model="noticeLevel"
-        :options="Object.values(OverdueNoticeLevel)"
+        :options="getEnumOptions('overdueNoticeLevel')"
+        optionLabel="label"
+        optionValue="value"
         placeholder="overdue-notice-level"
       />
-      <label for="overdue-notice-level">Mahnstufe:</label>
+      <label for="overdue-notice-level">{{ t("overdueNotices.fields.noticeLevel") }}</label>
     </FloatLabel>
     <FloatLabel>
       <DatePicker
@@ -241,16 +240,18 @@ async function onClickSave() {
         showIcon
         iconDisplay="input"
       />
-      <label for="payment-target">Zahlungsziel:</label>
+      <label for="payment-target">{{ t("overdueNotices.fields.paymentTarget") }}</label>
     </FloatLabel>
     <FloatLabel class="min-w-32">
       <Select
         id="payment-status"
         v-model="paymentStatus"
-        :options="Object.values(PaymentStatus)"
+        :options="getEnumOptions('paymentStatus')"
+        optionLabel="label"
+        optionValue="value"
         class="w-full"
       />
-      <label for="payment-status">Zahlungsstatus:</label>
+      <label for="payment-status">{{ t("overdueNotices.fields.paymentStatus") }}</label>
     </FloatLabel>
     <FloatLabel>
       <InputNumber
@@ -262,7 +263,7 @@ async function onClickSave() {
         :inputProps="{ inputmode: 'decimal' }"
       />
       <!-- inputmode: decimal is required to show comma/dot on a mobile iOS keyboard -->
-      <label for="notice-costs">Mahnkosten:</label>
+      <label for="notice-costs">{{ t("overdueNotices.fields.noticeCosts") }}</label>
     </FloatLabel>
     <FloatLabel>
       <InputNumber
@@ -274,29 +275,36 @@ async function onClickSave() {
         :inputProps="{ inputmode: 'decimal' }"
       />
       <!-- inputmode: decimal is required to show comma/dot on a mobile iOS keyboard -->
-      <label for="default-interest">Verzugszinsen:</label>
+      <label for="default-interest">{{ t("overdueNotices.fields.defaultInterest") }}</label>
     </FloatLabel>
   </section>
 
   <FloatLabel class="mt-8">
     <Textarea id="description" v-model="description" class="w-full" autoResize rows="2" cols="30" />
-    <label for="description">Beschreibung</label>
+    <label for="description">{{ t("subOrders.description") }}</label>
   </FloatLabel>
 
   <Divider />
 
   <div class="flex flex-row justify-between flex-wrap gap-4">
     <div class="grow flex flex-row flex-wrap gap-x-10 gap-y-2 items-center">
-      <div class="font-bold">Summe:</div>
-      <span>Netto: {{ formatNumber(itemsSum.net, { currency: true }) }} </span>
-      <span>USt: {{ formatNumber(itemsSum.vat, { currency: true }) }}</span>
-      <span
-        >Brutto:
-        {{ formatNumber(itemsSum.amountDue, { currency: true }) }}
-      </span>
+      <div class="font-bold">{{ t("subOrders.sum") }}</div>
+      <span>{{
+        t("subOrders.net", { amount: formatNumber(itemsSum.net, { currency: true }) })
+      }}</span>
+      <span>{{
+        t("subOrders.vat", { amount: formatNumber(itemsSum.vat, { currency: true }) })
+      }}</span>
+      <span>{{
+        t("subOrders.gross", { amount: formatNumber(itemsSum.amountDue, { currency: true }) })
+      }}</span>
     </div>
     <div class="flex gap-2">
-      <Button @click="onClickedSearchInvoice" icon="pi pi-plus" label="Rechnung hinzufügen" />
+      <Button
+        @click="onClickedSearchInvoice"
+        icon="pi pi-plus"
+        :label="t('overdueNotices.addInvoice')"
+      />
     </div>
   </div>
 
@@ -304,17 +312,20 @@ async function onClickSave() {
     <Divider />
     <div class="flex flex-row justify-between items-center gap-4">
       <div class="flex flex-row flex-wrap gap-6">
-        <div><span class="underline">Nummer:</span> {{ item.invoiceDocument.id }}</div>
         <div>
-          <span class="underline">Datum:</span>
+          <span class="underline">{{ t("overdueNotices.invoice.number") }}</span>
+          {{ item.invoiceDocument.id }}
+        </div>
+        <div>
+          <span class="underline">{{ t("overdueNotices.invoice.date") }}</span>
           {{ formatIsoDateString(item.invoiceDocument.invoice_date) }}
         </div>
         <div>
-          <span class="underline">Fällig bis:</span>
+          <span class="underline">{{ t("overdueNotices.invoice.dueDate") }}</span>
           {{ formatIsoDateString(item.invoiceDocument.payment_target) }}
         </div>
         <div>
-          <span class="underline">Betrag (Brutto):</span>
+          <span class="underline">{{ t("overdueNotices.invoice.grossAmount") }}</span>
           {{ formatNumber(getInvoiceTotals(item.netSum, item.vatRate).gross, { currency: true }) }}
         </div>
       </div>
@@ -322,7 +333,7 @@ async function onClickSave() {
         class="shrink-0"
         @click="onClickRemoveInvoice(item.invoiceDocument.id)"
         icon="pi pi-trash"
-        label="Entfernen"
+        :label="t('common.remove')"
       />
     </div>
   </div>
@@ -331,12 +342,12 @@ async function onClickSave() {
     class="w-full sm:w-4/6"
     v-model:visible="isAddInvoiceVisible"
     modal
-    header="Unbezahlte Rechnungsdokumente"
+    :header="t('overdueNotices.unpaidInvoicesDialogHeader')"
   >
     <div v-if="isAddInvoiceLoading" class="flex justify-center">
       <ProgressSpinner />
     </div>
-    {{ unpaidInvoiceDocuments.length === 0 ? "Keine unbezahlten Rechnungsdokumente" : null }}
+    {{ unpaidInvoiceDocuments.length === 0 ? t("overdueNotices.noUnpaidInvoices") : null }}
     <div
       v-for="document in unpaidInvoiceDocuments"
       :key="document.id"

@@ -6,6 +6,7 @@ import FileUpload, { type FileUploadUploadEvent } from "primevue/fileupload";
 import Message from "primevue/message";
 import ProgressSpinner from "primevue/progressspinner";
 import { ref } from "vue";
+import { useI18n } from "vue-i18n";
 
 import { deleteOrderAttachment, getOrderAttachments } from "@/backendClient";
 import useConfirmation from "@/composables/useConfirmations";
@@ -17,6 +18,7 @@ const props = defineProps<{
   orderId: string;
 }>();
 
+const { t } = useI18n();
 const userStore = useUserStore();
 const notification = useNotifications();
 const confirm = useConfirmation();
@@ -36,7 +38,7 @@ async function showAttachments() {
 
 function onUpload(event: FileUploadUploadEvent) {
   isFileBeingUploaded.value = false;
-  notification.showNotification("Upload ist erfolgt", "success");
+  notification.showNotification(t("orders.attachments.uploaded"), "success");
   if (areAttachmentsLoaded.value) {
     const response = JSON.parse(event.xhr.response) as DropboxFile;
     attachments.value.push(response);
@@ -45,25 +47,25 @@ function onUpload(event: FileUploadUploadEvent) {
 
 async function onDeleteClick(fileName: string) {
   const confirmationResult = confirm.showConfirmation(
-    `Soll die Datei '${fileName}' wirklich gelöscht werden?`,
+    t("orders.attachments.deleteConfirmation", { fileName }),
   );
   if (!confirmationResult) return;
 
   try {
     await deleteOrderAttachment(props.orderId, fileName);
-    notification.showNotification(`Die Datei '${fileName}' wurde gelöscht`);
+    notification.showNotification(t("orders.attachments.deleted", { fileName }));
     attachments.value = attachments.value.filter((file) => file.name !== fileName);
   } catch {
-    notification.showNotification("Die Datei konnte nicht gelöscht werden.", "error");
+    notification.showNotification(t("orders.attachments.deleteFailed"), "error");
   }
 }
 </script>
 
 <template>
-  <div class="font-bold my-2">Anlagen</div>
+  <div class="font-bold my-2">{{ t("orders.attachments.title") }}</div>
   <div class="flex flex-row gap-4">
     <Button
-      label="Anlagen anzeigen"
+      :label="t('orders.attachments.show')"
       severity="secondary"
       outlined
       size="small"
@@ -80,16 +82,18 @@ async function onDeleteClick(fileName: string) {
         accept="image/*"
         @before-upload="isFileBeingUploaded = true"
         @upload="onUpload"
-        chooseLabel="Anlage hinzufügen"
+        :chooseLabel="t('orders.attachments.add')"
       />
       <ProgressSpinner v-if="isFileBeingUploaded" style="height: 40px" />
     </div>
   </div>
-  <Dialog v-model:visible="isModalVisible" header="Anlagen">
+  <Dialog v-model:visible="isModalVisible" :header="t('orders.attachments.title')">
     <div v-if="!areAttachmentsLoaded" class="flex justify-center">
       <ProgressSpinner />
     </div>
-    <Message v-else-if="attachments.length === 0" severity="info">Keine Anlagen vorhanden</Message>
+    <Message v-else-if="attachments.length === 0" severity="info">{{
+      t("orders.attachments.none")
+    }}</Message>
     <div v-else>
       <Card v-for="attachment in attachments" :key="attachment.name" pt:content:class="py-0">
         <template #content>
@@ -99,11 +103,15 @@ async function onDeleteClick(fileName: string) {
             </span>
             <span class="flex gap-2">
               <a :href="attachment.link" target="_blank" rel="noopener">
-                <Button icon="pi pi-download" aria-label="Runterladen" size="small" />
+                <Button
+                  icon="pi pi-download"
+                  :aria-label="t('orders.attachments.download')"
+                  size="small"
+                />
               </a>
               <Button
                 icon="pi pi-trash"
-                aria-label="Löschen"
+                :aria-label="t('common.delete')"
                 size="small"
                 @click="onDeleteClick(attachment.name)"
               />

@@ -55,6 +55,15 @@ See [Configuration](DEVELOPMENT.md#configuration) for the login variables and [d
 
 ## Business rules
 
+### Languages
+
+The web interface is German for everyone.
+Its texts are prepared for translation and an English translation exists, but users cannot choose a language yet.
+Everything the clients of the company receive stays German, also once the web interface can be switched:
+the documents and their PDFs and e-invoices, the preview of a document, the default subject and message of the document emails, and the automatic rental note.
+The emails of the scheduled tasks stay German as well.
+Stored values such as the order status or the units are German too: the web interface only shows them translated, and the units not at all, as they are printed on the documents.
+
 ### Automatic rental note
 
 New offers and invoices get a "Hinweis Standmiete" heading as their last position.
@@ -70,5 +79,5 @@ Credit notes do not get the note.
 
 - [DEVELOPMENT.md](DEVELOPMENT.md): setup, operating systems, running, testing and building
 - [backend/README.md](backend/README.md): scheduled tasks, e-invoices, scripts and database migrations
-- [frontend/README.md](frontend/README.md): frontend notes, including why PrimeVue stays on version 4
+- [frontend/README.md](frontend/README.md): frontend notes, including the translations and why PrimeVue stays on version 4
 - [deployment/README.md](deployment/README.md): server, deployment, UAT and operations

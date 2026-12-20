@@ -4,6 +4,7 @@ import Checkbox from "primevue/checkbox";
 import InputText from "primevue/inputtext";
 import SelectButton from "primevue/selectbutton";
 import { computed, ref } from "vue";
+import { useI18n } from "vue-i18n";
 
 import {
   type LogFilter,
@@ -13,11 +14,13 @@ import {
   getLogsUrl,
 } from "@/backendClient";
 
-const levelOptions: { label: string; value: LogLevel | "all" }[] = [
-  { label: "Alle", value: "all" },
-  { label: "Warnungen und Fehler", value: "warn" },
-  { label: "Nur Fehler", value: "error" },
-];
+const { t } = useI18n();
+
+const levelOptions = computed<{ label: string; value: LogLevel | "all" }[]>(() => [
+  { label: t("debug.logs.levels.all"), value: "all" },
+  { label: t("debug.logs.levels.warn"), value: "warn" },
+  { label: t("debug.logs.levels.error"), value: "error" },
+]);
 
 const level = ref<LogLevel | "all">("all");
 const grep = ref("");
@@ -60,7 +63,8 @@ async function search() {
     logs.value = await getLogs(filter);
   } catch (error) {
     logs.value = undefined;
-    errorMessage.value = getErrorDetail(error) ?? `Die Logs konnten nicht geladen werden: ${error}`;
+    errorMessage.value =
+      getErrorDetail(error) ?? t("debug.logs.loadFailed", { error: String(error) });
   } finally {
     isLoading.value = false;
   }
@@ -74,8 +78,7 @@ const lineCount = computed(() => {
 
 const lineCountLabel = computed(() => {
   if (lineCount.value === undefined) return "";
-  if (lineCount.value === 0) return "Keine Treffer";
-  return lineCount.value === 1 ? "1 Zeile" : `${lineCount.value} Zeilen`;
+  return t("debug.logs.lineCount", lineCount.value);
 });
 
 const downloadUrl = computed(() =>
@@ -89,7 +92,7 @@ const downloadUrl = computed(() =>
       <!-- the application and the cron log combined, with the lines of the cron log tagged [cron] -->
       <!-- a quick filter: choosing a level searches right away -->
       <div class="flex flex-col gap-1">
-        <span id="logs-level-label">Level</span>
+        <span id="logs-level-label">{{ t("debug.logs.level") }}</span>
         <SelectButton
           v-model="level"
           :options="levelOptions"
@@ -103,15 +106,19 @@ const downloadUrl = computed(() =>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div class="flex flex-col gap-1">
-          <label for="logs-grep">Filter (Regex)</label>
-          <InputText id="logs-grep" v-model="grep" placeholder="z.B. POST|Dropbox" />
+          <label for="logs-grep">{{ t("debug.logs.grep") }}</label>
+          <InputText id="logs-grep" v-model="grep" :placeholder="t('debug.logs.grepPlaceholder')" />
         </div>
         <div class="flex flex-col gap-1">
-          <label for="logs-exclude">Ausschließen (Regex)</label>
-          <InputText id="logs-exclude" v-model="exclude" placeholder="z.B. \[cron\]" />
+          <label for="logs-exclude">{{ t("debug.logs.exclude") }}</label>
+          <InputText
+            id="logs-exclude"
+            v-model="exclude"
+            :placeholder="t('debug.logs.excludePlaceholder')"
+          />
         </div>
         <div class="flex flex-col gap-1">
-          <label for="logs-context">Kontextzeilen</label>
+          <label for="logs-context">{{ t("debug.logs.context") }}</label>
           <InputText
             id="logs-context"
             v-model="context"
@@ -121,7 +128,7 @@ const downloadUrl = computed(() =>
           />
         </div>
         <div class="flex flex-col gap-1">
-          <label for="logs-tail">Letzte Zeilen</label>
+          <label for="logs-tail">{{ t("debug.logs.tail") }}</label>
           <InputText
             id="logs-tail"
             v-model="tail"
@@ -130,19 +137,24 @@ const downloadUrl = computed(() =>
             inputmode="numeric"
             aria-describedby="logs-tail-hint"
           />
-          <small id="logs-tail-hint" class="text-gray-500">Leer lassen für alle Zeilen</small>
+          <small id="logs-tail-hint" class="text-gray-500">{{ t("debug.logs.tailHint") }}</small>
         </div>
       </div>
       <div class="flex items-center gap-2">
         <Checkbox inputId="logs-ignore-case" v-model="ignoreCase" binary />
-        <label for="logs-ignore-case">Groß-/Kleinschreibung ignorieren</label>
+        <label for="logs-ignore-case">{{ t("debug.logs.ignoreCase") }}</label>
       </div>
       <div class="flex gap-2">
-        <Button type="submit" label="Suchen" icon="pi pi-search" :loading="isLoading" />
+        <Button
+          type="submit"
+          :label="t('debug.logs.search')"
+          icon="pi pi-search"
+          :loading="isLoading"
+        />
         <Button
           as="a"
           :href="downloadUrl"
-          label="Herunterladen"
+          :label="t('debug.logs.download')"
           icon="pi pi-download"
           severity="secondary"
           data-testid="logs-download"

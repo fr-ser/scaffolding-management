@@ -15,6 +15,7 @@ import Tabs from "primevue/tabs";
 import Tag from "primevue/tag";
 import Textarea from "primevue/textarea";
 import { computed, onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
 import { createOrder, getClient, getClients, getOrder, updateOrder } from "@/backendClient";
@@ -40,9 +41,10 @@ import type {
 } from "@/global/types/entities";
 import { getOrderListPath } from "@/helpers/routes";
 import { debounce } from "@/helpers/utils";
+import { getEnumOptions } from "@/i18n/enums";
 import { useUserStore } from "@/store";
-import { FrontendOrderStatusMap } from "@/types";
 
+const { t } = useI18n();
 const userStore = useUserStore();
 
 const router = useRouter();
@@ -60,10 +62,10 @@ const orderInfo = ref<OrderCreate | Order>({
 
 const isLoading = ref<boolean>(true);
 
-const discountChoice = [
-  { value: true, label: "ja" },
-  { value: false, label: "nein" },
-];
+const discountChoice = computed(() => [
+  { value: true, label: t("common.yes") },
+  { value: false, label: t("common.no") },
+]);
 const isEditing = computed(() => {
   return Boolean(route.params.id);
 });
@@ -133,11 +135,11 @@ const onSaveOrder = async () => {
 
   if (isEditing.value) {
     await updateOrder(`${route.params.id}`, payload);
-    notifications.showNotification("Der Auftrag wurde gespeichert");
+    notifications.showNotification(t("orders.saved"));
   } else {
     await createOrder(payload);
     router.push(getOrderListPath());
-    notifications.showNotification("Ein neuer Auftrag wurde erstellt");
+    notifications.showNotification(t("orders.created"));
   }
 };
 
@@ -264,7 +266,7 @@ const tabDataByKind = computed<Record<DocumentKind, SubOrderTabData[]>>(() => {
 
   for (const element of typedOrder.offers || []) {
     tabs[DocumentKind.offer].push({
-      label: `Angebot ${formatIsoDateString(element.offer_date)}`,
+      label: t("orders.tabs.offer", { date: formatIsoDateString(element.offer_date) }),
       key: getSubOrderKey(DocumentKind.offer, element.id),
       kind: DocumentKind.offer,
       item: element,
@@ -273,7 +275,7 @@ const tabDataByKind = computed<Record<DocumentKind, SubOrderTabData[]>>(() => {
 
   if (showNewOfferTab.value) {
     tabs[DocumentKind.offer].push({
-      label: "Neues Angebot",
+      label: t("orders.tabs.newOffer"),
       key: getNewSubOrderKey(DocumentKind.offer),
       kind: DocumentKind.offer,
       item: null,
@@ -282,7 +284,7 @@ const tabDataByKind = computed<Record<DocumentKind, SubOrderTabData[]>>(() => {
 
   for (const element of typedOrder.invoices || []) {
     tabs[DocumentKind.invoice].push({
-      label: `Rechnung ${formatIsoDateString(element.invoice_date)}`,
+      label: t("orders.tabs.invoice", { date: formatIsoDateString(element.invoice_date) }),
       key: getSubOrderKey(DocumentKind.invoice, element.id),
       kind: DocumentKind.invoice,
       item: element,
@@ -291,7 +293,7 @@ const tabDataByKind = computed<Record<DocumentKind, SubOrderTabData[]>>(() => {
 
   if (showNewInvoiceTab.value) {
     tabs[DocumentKind.invoice].push({
-      label: "Neue Rechnung",
+      label: t("orders.tabs.newInvoice"),
       key: getNewSubOrderKey(DocumentKind.invoice),
       kind: DocumentKind.invoice,
       item: null,
@@ -300,7 +302,7 @@ const tabDataByKind = computed<Record<DocumentKind, SubOrderTabData[]>>(() => {
 
   for (const element of typedOrder.credit_notes || []) {
     tabs[DocumentKind.creditNote].push({
-      label: `Gutschrift ${formatIsoDateString(element.credit_date)}`,
+      label: t("orders.tabs.creditNote", { date: formatIsoDateString(element.credit_date) }),
       key: getSubOrderKey(DocumentKind.creditNote, element.id),
       kind: DocumentKind.creditNote,
       item: element,
@@ -309,7 +311,7 @@ const tabDataByKind = computed<Record<DocumentKind, SubOrderTabData[]>>(() => {
 
   if (showNewCreditNoteTab.value) {
     tabs[DocumentKind.creditNote].push({
-      label: "Neue Gutschrift",
+      label: t("orders.tabs.newCreditNote"),
       key: getNewSubOrderKey(DocumentKind.creditNote),
       kind: DocumentKind.creditNote,
       item: null,
@@ -318,7 +320,7 @@ const tabDataByKind = computed<Record<DocumentKind, SubOrderTabData[]>>(() => {
 
   for (const element of typedOrder.overdue_notices || []) {
     tabs[DocumentKind.overdueNotice].push({
-      label: `Mahnung ${formatIsoDateString(element.notice_date)}`,
+      label: t("orders.tabs.overdueNotice", { date: formatIsoDateString(element.notice_date) }),
       key: getSubOrderKey(DocumentKind.overdueNotice, element.id),
       kind: DocumentKind.overdueNotice,
       item: element,
@@ -327,7 +329,7 @@ const tabDataByKind = computed<Record<DocumentKind, SubOrderTabData[]>>(() => {
 
   if (showNewOverdueNoticeTab.value) {
     tabs[DocumentKind.overdueNotice].push({
-      label: "Neue Mahnung",
+      label: t("orders.tabs.newOverdueNotice"),
       key: getNewSubOrderKey(DocumentKind.overdueNotice),
       kind: DocumentKind.overdueNotice,
       item: null,
@@ -343,20 +345,24 @@ const shouldUseGroupedTabs = computed(() => tabData.value.length > directTabThre
 
 const groupedTabData = computed(() =>
   [
-    { kind: DocumentKind.offer, label: "Angebote", tabs: tabDataByKind.value[DocumentKind.offer] },
+    {
+      kind: DocumentKind.offer,
+      label: t("orders.tabGroups.offer"),
+      tabs: tabDataByKind.value[DocumentKind.offer],
+    },
     {
       kind: DocumentKind.invoice,
-      label: "Rechnungen",
+      label: t("orders.tabGroups.invoice"),
       tabs: tabDataByKind.value[DocumentKind.invoice],
     },
     {
       kind: DocumentKind.creditNote,
-      label: "Gutschriften",
+      label: t("orders.tabGroups.creditNote"),
       tabs: tabDataByKind.value[DocumentKind.creditNote],
     },
     {
       kind: DocumentKind.overdueNotice,
-      label: "Mahnungen",
+      label: t("orders.tabGroups.overdueNotice"),
       tabs: tabDataByKind.value[DocumentKind.overdueNotice],
     },
   ].filter((group) => group.tabs.length > 0),
@@ -378,14 +384,14 @@ const groupedTabData = computed(() =>
       v-if="userStore.permissions.includes(UserPermissions.ORDERS_UPDATE)"
       @click="onSaveOrder"
       type="button"
-      label="Auftrag Speichern"
+      :label="t('orders.save')"
       data-testid="order-save-button"
     />
     <Button
       v-if="userStore.permissions.includes(UserPermissions.ORDERS_CREATE_DELETE) && isEditing"
       @click="onClickDeleteOrder"
       type="button"
-      label="Löschen"
+      :label="t('common.delete')"
       severity="danger"
       text
       raised
@@ -398,33 +404,31 @@ const groupedTabData = computed(() =>
     <Card>
       <template #content>
         <div class="flex flex-col gap-y-5">
-          <p class="font-bold">Daten</p>
+          <p class="font-bold">{{ t("orders.sections.data") }}</p>
           <Tag
             v-if="selectedClient?.reverse_vat"
             severity="warn"
             icon="pi pi-exclamation-triangle"
-            value="Reverse Charge (ohne MwSt.)"
+            :value="t('orders.reverseChargeTag')"
           />
           <div class="flex flex-row flex-wrap gap-6">
             <FloatLabel class="grow">
               <InputText id="order-title" v-model="orderInfo.title" class="w-full" />
-              <label for="order-title">Bauvorhaben</label>
+              <label for="order-title">{{ t("orders.fields.title") }}</label>
             </FloatLabel>
             <FloatLabel>
               <Select
                 v-model="orderInfo.status"
-                optionLabel="value"
-                optionValue="key"
-                :options="
-                  Object.entries(FrontendOrderStatusMap).map(([key, value]) => ({ key, value }))
-                "
+                optionLabel="label"
+                optionValue="value"
+                :options="getEnumOptions('orderStatus')"
                 class="min-w-32"
                 id="order-status"
               />
-              <label for="order-status">Status</label>
+              <label for="order-status">{{ t("common.status") }}</label>
             </FloatLabel>
           </div>
-          <p class="font-bold">Skonto</p>
+          <p class="font-bold">{{ t("orders.sections.cashDiscount") }}</p>
           <div class="flex flex-row flex-wrap justify-between gap-6 mt-3">
             <FloatLabel>
               <Select
@@ -435,7 +439,7 @@ const groupedTabData = computed(() =>
                 optionLabel="label"
                 optionValue="value"
               />
-              <label for="select-discount">Skontoberechtigt</label>
+              <label for="select-discount">{{ t("orders.fields.canHaveCashDiscount") }}</label>
             </FloatLabel>
             <FloatLabel>
               <Select
@@ -444,7 +448,7 @@ const groupedTabData = computed(() =>
                 class="min-w-48"
                 id="select"
               />
-              <label for="select">Skontodauer</label>
+              <label for="select">{{ t("orders.fields.discountDuration") }}</label>
             </FloatLabel>
             <FloatLabel>
               <InputNumber
@@ -457,16 +461,18 @@ const groupedTabData = computed(() =>
                 :inputProps="{ inputmode: 'decimal' }"
               />
               <!-- inputmode: decimal is required to show comma/dot on a mobile iOS keyboard -->
-              <label for="percent">Skonto(%)</label>
+              <label for="percent">{{ t("orders.fields.discountPercentage") }}</label>
             </FloatLabel>
           </div>
 
           <div>
-            <label for="description" class="w-full font-bold my-3">Beschreibung</label>
+            <label for="description" class="w-full font-bold my-3">{{
+              t("common.description")
+            }}</label>
             <Textarea v-model="orderInfo.description" rows="3" class="w-full" id="description" />
           </div>
           <div class="my-1 w-full flex flex-col">
-            <p class="font-bold">Kunde</p>
+            <p class="font-bold">{{ t("orders.sections.client") }}</p>
             <AutoComplete
               v-model="selectedClient"
               :optionLabel="getClientLabel"
@@ -494,12 +500,15 @@ const groupedTabData = computed(() =>
       <template #content>
         <div class="flex flex-col gap-y-5">
           <div v-if="isEditing && userStore.permissions.includes(UserPermissions.SUB_ORDERS_EDIT)">
-            <p class="font-bold mb-2">Unteraufträge</p>
+            <p class="font-bold mb-2">{{ t("orders.sections.subOrders") }}</p>
             <div class="flex flex-row flex-wrap gap-2">
-              <Button label="Angebot erstellen" @click="onClickCreateOffer" />
-              <Button label="Rechnung erstellen" @click="onClickCreateInvoice" />
-              <Button label="Gutschrift erstellen" @click="onClickCreateCreditNote" />
-              <Button label="Mahnung erstellen" @click="onClickCreateOverdueNotice" />
+              <Button :label="t('orders.createOffer')" @click="onClickCreateOffer" />
+              <Button :label="t('orders.createInvoice')" @click="onClickCreateInvoice" />
+              <Button :label="t('orders.createCreditNote')" @click="onClickCreateCreditNote" />
+              <Button
+                :label="t('orders.createOverdueNotice')"
+                @click="onClickCreateOverdueNotice"
+              />
             </div>
             <Tabs
               v-if="

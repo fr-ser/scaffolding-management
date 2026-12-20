@@ -3,11 +3,11 @@ import Button from "primevue/button";
 import Toast from "primevue/toast";
 import { useToast } from "primevue/usetoast";
 import { computed, ref } from "vue";
+import { useI18n } from "vue-i18n";
 
 import { createDocumentBySubOrder, isAppErrorCode } from "@/backendClient";
 import useConfirmations from "@/composables/useConfirmations";
 import useNotifications from "@/composables/useNotifications";
-import { documentKindLabels } from "@/global/translations";
 import { DocumentKind } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { getEInvoiceValidationMessage } from "@/helpers/eInvoiceValidation";
@@ -18,6 +18,7 @@ const props = defineProps<{
   kind: DocumentKind;
   hasExistingDocument?: boolean;
 }>();
+const { t } = useI18n();
 const confirm = useConfirmations();
 const toast = useToast();
 const notifications = useNotifications();
@@ -32,14 +33,21 @@ const isSingleDocumentKind = computed(
 const isCreateDisabled = computed(
   () => isSingleDocumentKind.value && (props.hasExistingDocument || hasCreatedDocument.value),
 );
+const alreadyExistsMessageKeys = {
+  [DocumentKind.offer]: "subOrders.createDocument.alreadyExists.offer",
+  [DocumentKind.invoice]: "subOrders.createDocument.alreadyExists.invoice",
+  [DocumentKind.overdueNotice]: "subOrders.createDocument.alreadyExists.overdueNotice",
+  [DocumentKind.creditNote]: "subOrders.createDocument.alreadyExists.creditNote",
+} as const;
+const alreadyExistsMessage = computed(() => t(alreadyExistsMessageKeys[props.kind]));
 const createButtonTooltip = computed(() =>
-  isCreateDisabled.value
-    ? `Für diese ${documentKindLabels[props.kind]} existiert bereits ein Dokument.`
-    : undefined,
+  isCreateDisabled.value ? alreadyExistsMessage.value : undefined,
 );
 
 async function confirmCreateDocument() {
-  const confirmationResult = await confirm.showConfirmation("Wollen Sie ein Dokument erstellen?");
+  const confirmationResult = await confirm.showConfirmation(
+    t("subOrders.createDocument.confirmation"),
+  );
   if (!confirmationResult) return;
 
   try {
@@ -53,10 +61,7 @@ async function confirmCreateDocument() {
       notifications.showNotification(validationMessage, "error");
     } else if (isAppErrorCode(error, ErrorCode.DUPLICATE_DOCUMENT)) {
       hasCreatedDocument.value = true;
-      notifications.showNotification(
-        `Für diese ${documentKindLabels[props.kind]} existiert bereits ein Dokument.`,
-        "error",
-      );
+      notifications.showNotification(alreadyExistsMessage.value, "error");
     } else {
       throw error;
     }
@@ -67,9 +72,9 @@ async function confirmCreateDocument() {
 <template>
   <Toast :group="toastGroup">
     <template #message>
-      <span> Ein Dokumente wurde erstellt: </span>
+      <span> {{ t("subOrders.createDocument.created") }} </span>
       <router-link :key="documentLink" :to="documentLink">
-        <Button label="Link zum Dokument" link />
+        <Button :label="t('subOrders.createDocument.link')" link />
       </router-link>
     </template>
   </Toast>
@@ -82,7 +87,7 @@ async function confirmCreateDocument() {
     <Button
       @click="confirmCreateDocument"
       :disabled="isCreateDisabled"
-      label="Dokument Erstellen"
+      :label="t('subOrders.createDocument.button')"
       data-testid="create-document-button"
       outlined
       size="small"

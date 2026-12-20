@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import Button from "primevue/button";
 import { onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
 
 import { getErrorDetail, getFail2banStatus } from "@/backendClient";
 import type { Fail2banStatus } from "@/global/types/backendTypes";
 import { formatRelativeTime, formatTimestamp } from "@/helpers/timestamps";
 
-/** The jails of deployment/fail2ban/jail.local; others are named by their jail name. */
-const jailLabels: Record<string, string> = {
-  sshd: "SSH-Anmeldungen",
-  scaffolding: "Anmeldungen in der App",
-  "scaffolding-scanner": "Schwachstellen-Scanner",
-};
+const { t, te } = useI18n();
+
+/** The jails of deployment/fail2ban/jail.local have a label; others are named by their jail name. */
+function getJailLabel(jail: string): string {
+  const key = `debug.fail2ban.jails.${jail}`;
+  return te(key) ? t(key) : jail;
+}
 
 const status = ref<Fail2banStatus>();
 /** When the status was loaded, in milliseconds, so the relative times do not change until it is reloaded. */
@@ -28,7 +30,7 @@ async function load() {
   } catch (error) {
     status.value = undefined;
     errorMessage.value =
-      getErrorDetail(error) ?? `Der Status von fail2ban konnte nicht geladen werden: ${error}`;
+      getErrorDetail(error) ?? t("debug.fail2ban.loadFailed", { error: String(error) });
   } finally {
     isLoading.value = false;
   }
@@ -45,7 +47,7 @@ function formatTime(timestamp: number): string {
   <div class="flex flex-col gap-4">
     <div>
       <Button
-        label="Aktualisieren"
+        :label="t('common.refresh')"
         icon="pi pi-refresh"
         severity="secondary"
         :loading="isLoading"
@@ -56,18 +58,18 @@ function formatTime(timestamp: number): string {
       {{ errorMessage }}
     </p>
     <p v-else-if="status?.state === 'not_installed'" data-testid="fail2ban-message">
-      fail2ban ist auf diesem Server nicht installiert.
+      {{ t("debug.fail2ban.notInstalled") }}
     </p>
     <p
       v-else-if="status?.state === 'not_running'"
       class="text-red-600"
       data-testid="fail2ban-message"
     >
-      fail2ban läuft nicht, es werden also keine IP-Adressen gesperrt: {{ status.detail }}
+      {{ t("debug.fail2ban.notRunning", { detail: status.detail }) }}
     </p>
     <template v-else-if="status?.state === 'running'">
       <p v-if="status.jails.length === 0" data-testid="fail2ban-message">
-        fail2ban läuft, überwacht aber keine Anmeldungen.
+        {{ t("debug.fail2ban.noJails") }}
       </p>
       <section
         v-for="jail in status.jails"
@@ -76,25 +78,27 @@ function formatTime(timestamp: number): string {
         :data-testid="`fail2ban-jail-${jail.name}`"
       >
         <h2 class="font-bold">
-          {{ jailLabels[jail.name] ?? jail.name }}
+          {{ getJailLabel(jail.name) }}
           <span class="font-mono font-normal text-sm text-gray-500">{{ jail.name }}</span>
         </h2>
         <dl class="counters">
-          <dt>Fehlversuche, die für eine Sperre zählen</dt>
+          <dt>{{ t("debug.fail2ban.currentlyFailed") }}</dt>
           <dd>{{ jail.currently_failed }}</dd>
-          <dt>Fehlversuche seit dem Start von fail2ban</dt>
+          <dt>{{ t("debug.fail2ban.totalFailed") }}</dt>
           <dd>{{ jail.total_failed }}</dd>
-          <dt>Sperren seit dem Start von fail2ban</dt>
+          <dt>{{ t("debug.fail2ban.totalBanned") }}</dt>
           <dd>{{ jail.total_banned }}</dd>
         </dl>
-        <p v-if="jail.bans.length === 0" class="text-gray-500">Keine gesperrten Adressen.</p>
+        <p v-if="jail.bans.length === 0" class="text-gray-500">
+          {{ t("debug.fail2ban.noBans") }}
+        </p>
         <div v-else class="bans">
           <table>
             <thead>
               <tr>
-                <th>IP-Adresse</th>
-                <th>Gesperrt seit</th>
-                <th>Gesperrt bis</th>
+                <th>{{ t("debug.fail2ban.ipAddress") }}</th>
+                <th>{{ t("debug.fail2ban.bannedSince") }}</th>
+                <th>{{ t("debug.fail2ban.bannedUntil") }}</th>
               </tr>
             </thead>
             <tbody>
@@ -102,12 +106,20 @@ function formatTime(timestamp: number): string {
                 <td class="font-mono">{{ ban.ip }}</td>
                 <td>
                   <!-- on small screens the header is hidden and each cell gets its own line -->
-                  <span class="sm:hidden text-gray-500">Gesperrt seit:</span>
+                  <span class="sm:hidden text-gray-500">{{
+                    t("debug.fail2ban.bannedSinceWithColon")
+                  }}</span>
                   {{ formatTime(ban.banned_since) }}
                 </td>
                 <td>
-                  <span class="sm:hidden text-gray-500">Gesperrt bis:</span>
-                  {{ ban.banned_until === null ? "dauerhaft" : formatTime(ban.banned_until) }}
+                  <span class="sm:hidden text-gray-500">{{
+                    t("debug.fail2ban.bannedUntilWithColon")
+                  }}</span>
+                  {{
+                    ban.banned_until === null
+                      ? t("debug.fail2ban.permanent")
+                      : formatTime(ban.banned_until)
+                  }}
                 </td>
               </tr>
             </tbody>

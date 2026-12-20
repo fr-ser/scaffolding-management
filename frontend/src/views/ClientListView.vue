@@ -5,6 +5,7 @@ import IconField from "primevue/iconfield";
 import InputIcon from "primevue/inputicon";
 import InputText from "primevue/inputtext";
 import { computed, onMounted, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 
 import { deleteClient, getClients, isAppErrorCode } from "@/backendClient";
 import useConfirmations from "@/composables/useConfirmations";
@@ -15,12 +16,13 @@ import { getClientCreatePath, getClientEditPath } from "@/helpers/routes";
 import { debounce } from "@/helpers/utils";
 import { useUserStore } from "@/store";
 
+const { t } = useI18n();
 const userStore = useUserStore();
 
 const editButtonText = computed(() => {
   return userStore.permissions.includes(UserPermissions.CLIENTS_EDIT)
-    ? "Anschauen / Bearbeiten"
-    : "Anschauen";
+    ? t("common.viewOrEdit")
+    : t("common.view");
 });
 
 const confirm = useConfirmations();
@@ -58,23 +60,18 @@ function getClientLabel(client: Client) {
 }
 
 async function onClickDelete(client: Client) {
-  const confirmationResult = await confirm.showConfirmation(
-    "Sind Sie sich sicher, dass der Kunde gelöscht werden soll?",
-  );
+  const confirmationResult = await confirm.showConfirmation(t("clients.deleteConfirmation"));
   if (!confirmationResult) return;
 
   try {
     await deleteClient(client.id);
     loadData();
-    notifications.showNotification("Der Kunde wurde gelöscht");
+    notifications.showNotification(t("clients.deleted"));
   } catch (error) {
     if (isAppErrorCode(error, ErrorCode.FK_CONSTRAINT_ORDER)) {
-      notifications.showNotification(
-        "Es existieren noch Aufträge für diesen Kunden. Diese müssen zuerst gelöscht werden.",
-        "error",
-      );
+      notifications.showNotification(t("clients.deleteHasOrders"), "error");
     } else {
-      notifications.showNotification("Der Kunde konnte nicht gelöscht werden.", "error");
+      notifications.showNotification(t("clients.deleteFailed"), "error");
     }
   }
 }
@@ -93,7 +90,7 @@ onMounted(async () => {
         <InputIcon class="pi pi-search" />
         <InputText
           v-model="search"
-          placeholder="Suche (Name oder Firma)"
+          :placeholder="t('clients.searchPlaceholder')"
           class="pl-10 w-full"
           data-testid="client-search-input"
         />
@@ -103,9 +100,9 @@ onMounted(async () => {
         :to="getClientCreatePath()"
       >
         <Button
-          label="Kunden erstellen"
+          :label="t('clients.create')"
           rounded
-          aria-label="Neuen Kunden erstellen"
+          :aria-label="t('clients.createAriaLabel')"
           data-testid="client-create-button"
         />
       </router-link>
@@ -130,7 +127,7 @@ onMounted(async () => {
               <Button
                 v-if="userStore.permissions.includes(UserPermissions.CLIENTS_EDIT)"
                 @click="onClickDelete(client)"
-                label="Löschen"
+                :label="t('common.delete')"
                 icon="pi pi-times"
                 severity="danger"
                 size="small"
@@ -140,7 +137,7 @@ onMounted(async () => {
         </template>
       </Card>
       <div class="mt-2 flex justify-center">
-        <Button v-if="hasMore" @click="loadMore">Weitere Kunden laden</Button>
+        <Button v-if="hasMore" @click="loadMore">{{ t("clients.loadMore") }}</Button>
       </div>
     </div>
   </div>

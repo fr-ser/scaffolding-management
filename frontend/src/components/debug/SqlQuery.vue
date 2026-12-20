@@ -2,10 +2,12 @@
 import Button from "primevue/button";
 import Textarea from "primevue/textarea";
 import { computed, ref } from "vue";
+import { useI18n } from "vue-i18n";
 
 import { getErrorDetail, runSqlQuery } from "@/backendClient";
 import type { SqlQueryResult } from "@/global/types/backendTypes";
 
+const { t } = useI18n();
 const sql = ref("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name");
 const result = ref<SqlQueryResult>();
 const errorMessage = ref<string>();
@@ -21,8 +23,7 @@ async function run() {
     result.value = await runSqlQuery(sql.value);
   } catch (error) {
     result.value = undefined;
-    errorMessage.value =
-      getErrorDetail(error) ?? `Die Abfrage konnte nicht ausgeführt werden: ${error}`;
+    errorMessage.value = getErrorDetail(error) ?? t("debug.sql.failed", { error: String(error) });
   } finally {
     isLoading.value = false;
   }
@@ -30,9 +31,8 @@ async function run() {
 
 const rowCountLabel = computed(() => {
   if (result.value === undefined) return "";
-  const count = result.value.rows.length;
-  const label = count === 1 ? "1 Zeile" : `${count} Zeilen`;
-  return result.value.truncated ? `${label} (gekürzt, es gibt weitere Zeilen)` : label;
+  const label = t("debug.rowCount", result.value.rows.length);
+  return result.value.truncated ? t("debug.sql.truncated", { rows: label }) : label;
 });
 </script>
 
@@ -40,7 +40,7 @@ const rowCountLabel = computed(() => {
   <div class="flex flex-col gap-3">
     <form class="flex flex-col gap-3" @submit.prevent="run">
       <div class="flex flex-col gap-1">
-        <label for="sql-query">SQL (nur lesend)</label>
+        <label for="sql-query">{{ t("debug.sql.label") }}</label>
         <Textarea
           id="sql-query"
           v-model="sql"
@@ -54,12 +54,12 @@ const rowCountLabel = computed(() => {
       <div class="flex items-center gap-3">
         <Button
           type="submit"
-          label="Ausführen"
+          :label="t('debug.sql.run')"
           icon="pi pi-play"
           :loading="isLoading"
           :disabled="!canRun"
         />
-        <span class="text-sm text-gray-500">Strg/Cmd + Enter zum Ausführen</span>
+        <span class="text-sm text-gray-500">{{ t("debug.sql.shortcut") }}</span>
       </div>
     </form>
     <p v-if="errorMessage" class="text-red-600" data-testid="sql-error">{{ errorMessage }}</p>

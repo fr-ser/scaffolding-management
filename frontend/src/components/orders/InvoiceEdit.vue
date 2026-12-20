@@ -7,6 +7,7 @@ import FloatLabel from "primevue/floatlabel";
 import Select from "primevue/select";
 import Textarea from "primevue/textarea";
 import { ref } from "vue";
+import { useI18n } from "vue-i18n";
 
 import { createInvoice, deleteSubOrder, isAppErrorCode, updateInvoice } from "@/backendClient";
 import CreateDocumentButton from "@/components/orders/CreateDocumentButton.vue";
@@ -21,6 +22,7 @@ import type { InvoiceItemCreate } from "@/global/types/dataEditTypes";
 import type { Invoice, Order } from "@/global/types/entities";
 import { getEInvoiceValidationMessage } from "@/helpers/eInvoiceValidation";
 import { formatDateToIsoString } from "@/helpers/utils";
+import { getEnumOptions } from "@/i18n/enums";
 
 const props = defineProps<{
   existingInvoice?: Invoice;
@@ -36,6 +38,7 @@ const emit = defineEmits<{
   saved: [id: number];
 }>();
 
+const { t } = useI18n();
 const confirm = useConfirmations();
 const notifications = useNotifications();
 
@@ -61,23 +64,18 @@ function onServiceDateDelete(index: number) {
 }
 
 async function onDeleteInvoice() {
-  const confirmationResult = await confirm.showConfirmation(
-    "Möchten Sie die Rechnung wirklich löschen?",
-  );
+  const confirmationResult = await confirm.showConfirmation(t("invoices.deleteConfirmation"));
   if (!confirmationResult) return;
 
   try {
     await deleteSubOrder(finalExistingSubOrder.value!.id, DocumentKind.invoice);
-    notifications.showNotification("Die Rechnung wurde gelöscht.");
+    notifications.showNotification(t("invoices.deleted"));
     emit("deleted");
   } catch (error) {
     if (isAppErrorCode(error, ErrorCode.FK_CONSTRAINT_DOCUMENT)) {
-      notifications.showNotification(
-        "Es existieren noch Dokumente für diese Rechnung. Diese müssen zuerst gelöscht werden.",
-        "error",
-      );
+      notifications.showNotification(t("invoices.deleteHasDocuments"), "error");
     } else {
-      notifications.showNotification("Die Rechnung konnte nicht gelöscht werden.", "error");
+      notifications.showNotification(t("invoices.deleteFailed"), "error");
     }
   }
 }
@@ -111,16 +109,16 @@ async function onSaveInvoice() {
         : await createInvoice(payload);
   } catch (error) {
     notifications.showNotification(
-      getEInvoiceValidationMessage(error) || "Die Rechnung konnte nicht gespeichert werden.",
+      getEInvoiceValidationMessage(error) || t("invoices.saveFailed"),
       "error",
     );
     return;
   }
   if (finalExistingSubOrder.value != null) {
-    notifications.showNotification("Die Rechnungsänderung wurde gespeichert.");
+    notifications.showNotification(t("invoices.updated"));
     emit("saved", finalExistingSubOrder.value.id);
   } else {
-    notifications.showNotification("Eine neue Rechnung wurde erstellt.");
+    notifications.showNotification(t("invoices.created"));
     finalExistingSubOrder.value = savedInvoice;
     emit("saved", savedInvoice.id);
   }
@@ -143,12 +141,12 @@ function onUpdatePositions(positions: InvoiceItemCreate[]) {
     <Button
       v-if="finalExistingSubOrder"
       @click="onDeleteInvoice"
-      label="Rechnung löschen"
+      :label="t('invoices.delete')"
       severity="danger"
       text
       raised
     />
-    <Button @click="onSaveInvoice" label="Rechnung speichern" text raised />
+    <Button @click="onSaveInvoice" :label="t('invoices.save')" text raised />
   </div>
   <div class="flex flex-row flex-wrap gap-8 pt-10">
     <section
@@ -162,7 +160,7 @@ function onUpdatePositions(positions: InvoiceItemCreate[]) {
           showIcon
           iconDisplay="input"
         />
-        <label for="invoice-date-input">Rechnungsdatum</label>
+        <label for="invoice-date-input">{{ t("invoices.fields.invoiceDate") }}</label>
       </FloatLabel>
       <FloatLabel>
         <DatePicker
@@ -172,16 +170,18 @@ function onUpdatePositions(positions: InvoiceItemCreate[]) {
           showIcon
           iconDisplay="input"
         />
-        <label for="payment-target-input">Zahlungsziel</label>
+        <label for="payment-target-input">{{ t("invoices.fields.paymentTarget") }}</label>
       </FloatLabel>
       <FloatLabel class="min-w-32">
         <Select
           id="invoice-info-status"
           v-model="status"
-          :options="Object.values(PaymentStatus)"
+          :options="getEnumOptions('paymentStatus')"
+          optionLabel="label"
+          optionValue="value"
           class="w-full"
         />
-        <label for="invoice-info-status">Zahlungsstatus:</label>
+        <label for="invoice-info-status">{{ t("invoices.fields.status") }}</label>
       </FloatLabel>
     </section>
     <section
@@ -201,14 +201,16 @@ function onUpdatePositions(positions: InvoiceItemCreate[]) {
             iconDisplay="input"
             class="w-full sm:w-auto"
           />
-          <label :for="`service-date-${idx + 1}`"> Leistungsdatum {{ idx + 1 }} </label>
+          <label :for="`service-date-${idx + 1}`">
+            {{ t("invoices.fields.serviceDate", { index: idx + 1 }) }}
+          </label>
         </FloatLabel>
         <Button @click="onServiceDateDelete(idx)" icon="pi pi-times" severity="danger" text />
       </div>
       <Button
         @click="serviceDates.push({})"
         icon="pi pi-plus"
-        label="Leistungsdatum"
+        :label="t('invoices.addServiceDate')"
         rounded
         text
       />
@@ -216,7 +218,7 @@ function onUpdatePositions(positions: InvoiceItemCreate[]) {
   </div>
   <FloatLabel class="mt-8">
     <Textarea id="description" v-model="description" class="w-full" autoResize rows="2" cols="30" />
-    <label for="description">Beschreibung</label>
+    <label for="description">{{ t("subOrders.description") }}</label>
   </FloatLabel>
 
   <Divider />

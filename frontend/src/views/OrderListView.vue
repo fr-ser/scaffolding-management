@@ -5,6 +5,7 @@ import IconField from "primevue/iconfield";
 import InputIcon from "primevue/inputicon";
 import InputText from "primevue/inputtext";
 import { computed, onMounted, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 
 import { getOrders } from "@/backendClient";
 import useOrderLogic from "@/composables/useOrderLogic";
@@ -14,13 +15,14 @@ import { getOrderCreatePath, getOrderEditPath } from "@/helpers/routes";
 import { debounce } from "@/helpers/utils";
 import { useUserStore } from "@/store";
 
+const { t } = useI18n();
 const userStore = useUserStore();
 const { deleteOrderWithConfirmation } = useOrderLogic();
 
 const editButtonText = computed(() => {
   return userStore.permissions.includes(UserPermissions.ORDERS_UPDATE)
-    ? "Anschauen / Bearbeiten"
-    : "Anschauen";
+    ? t("common.viewOrEdit")
+    : t("common.view");
 });
 
 const ordersList = ref<Order[]>([]);
@@ -62,7 +64,7 @@ onMounted(async () => {
         <InputIcon class="pi pi-search" />
         <InputText
           v-model="search"
-          placeholder="Suche (ID oder Bauvorhaben)"
+          :placeholder="t('orders.searchPlaceholder')"
           class="pl-10 w-full"
           data-testid="order-search-input"
         />
@@ -72,9 +74,9 @@ onMounted(async () => {
         :to="getOrderCreatePath()"
       >
         <Button
-          label="Auftrag anlegen"
+          :label="t('orders.create')"
           rounded
-          aria-label="Neuen Auftrag anlegen"
+          :aria-label="t('orders.createAriaLabel')"
           data-testid="order-create-button"
         />
       </router-link>
@@ -99,7 +101,7 @@ onMounted(async () => {
               <Button
                 v-if="userStore.permissions.includes(UserPermissions.ORDERS_CREATE_DELETE)"
                 @click="onClickDeleteOrder(order)"
-                label="Löschen"
+                :label="t('common.delete')"
                 icon="pi pi-times"
                 severity="danger"
                 size="small"
@@ -110,7 +112,7 @@ onMounted(async () => {
         </template>
       </Card>
       <div class="mt-2 flex justify-center">
-        <Button v-if="hasMore" @click="loadMore">Weitere Aufträge laden</Button>
+        <Button v-if="hasMore" @click="loadMore">{{ t("orders.loadMore") }}</Button>
       </div>
     </div>
   </div>

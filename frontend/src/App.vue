@@ -2,12 +2,14 @@
 import ConfirmDialog from "primevue/confirmdialog";
 import Toast from "primevue/toast";
 import { onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { RouterView } from "vue-router";
 
 import NavigationBar from "@/components/NavigationBar.vue";
 import { setGlobalToastRef } from "@/composables/useNotifications";
 import { useUserStore } from "@/store";
 
+const { t } = useI18n();
 const userStore = useUserStore();
 const toast = ref();
 // set only by the UAT build (`make uat-deploy`), so testers never mistake it for production
@@ -24,7 +26,7 @@ onMounted(() => {
     <Toast class="w-3/4 sm:w-max" group="global" ref="toast" />
     <ConfirmDialog class="w-max"></ConfirmDialog>
     <div v-if="IS_UAT" class="bg-amber-100 text-amber-900 text-xs text-center py-0.5">
-      Testumgebung (UAT) – Änderungen haben keine Auswirkung auf die echten Daten
+      {{ t("common.uatBanner") }}
     </div>
     <NavigationBar />
     <div class="px-3 py-3 bg-neutral-100 grow overflow-auto">

@@ -2,12 +2,14 @@
 import Button from "primevue/button";
 import Menubar from "primevue/menubar";
 import { computed } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 
 import { UserPermissions } from "@/global/types/backendTypes";
 import * as routes from "@/helpers/routes";
 import { useUserStore } from "@/store";
 
+const { t } = useI18n();
 const route = useRoute();
 const userStore = useUserStore();
 const VITE_COMPANY_NAME = import.meta.env.VITE_COMPANY_NAME;
@@ -15,12 +17,12 @@ const VITE_COMPANY_NAME = import.meta.env.VITE_COMPANY_NAME;
 const items = computed(() => {
   const baseRoutes = [
     {
-      label: "Kunden",
+      label: t("navigation.clients"),
       icon: "pi pi-user",
       route: routes.getClientListPath(),
     },
     {
-      label: "Aufträge",
+      label: t("navigation.orders"),
       icon: "pi pi-shop",
       route: routes.getOrderListPath(),
     },
@@ -28,7 +30,7 @@ const items = computed(() => {
 
   if (userStore.permissions.includes(UserPermissions.SUB_ORDERS_VIEW)) {
     baseRoutes.push({
-      label: "Berichte",
+      label: t("navigation.reports"),
       icon: "pi pi-sitemap",
       route: routes.getReportingPath(),
     });
@@ -36,7 +38,7 @@ const items = computed(() => {
 
   if (userStore.permissions.includes(UserPermissions.DOCUMENTS_VIEW)) {
     baseRoutes.push({
-      label: "Dokumente",
+      label: t("navigation.documents"),
       icon: "pi pi-file-pdf",
       route: routes.getDocumentListPath(),
     });
@@ -44,7 +46,7 @@ const items = computed(() => {
 
   if (userStore.permissions.includes(UserPermissions.ARTICLES_VIEW)) {
     baseRoutes.push({
-      label: "Artikel",
+      label: t("navigation.articles"),
       icon: "pi pi-list",
       route: routes.getArticleListPath(),
     });
@@ -52,7 +54,7 @@ const items = computed(() => {
 
   if (userStore.permissions.includes(UserPermissions.DEBUG_PAGE_VIEW)) {
     baseRoutes.push({
-      label: "Debug",
+      label: t("navigation.debug"),
       icon: "pi pi-wrench",
       route: routes.getDebugPath(),
     });
@@ -101,8 +103,8 @@ function isActive(link: string) {
           text
           rounded
           severity="secondary"
-          aria-label="Abmelden"
-          v-tooltip.bottom="'Abmelden'"
+          :aria-label="t('navigation.logout')"
+          v-tooltip.bottom="t('navigation.logout')"
           data-testid="logout-button"
           @click="userStore.logout()"
         />

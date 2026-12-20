@@ -7,14 +7,15 @@ import InputText from "primevue/inputtext";
 import Select from "primevue/select";
 import Textarea from "primevue/textarea";
 import { ref } from "vue";
+import { useI18n } from "vue-i18n";
 
 import { createArticle, deleteArticle, updateArticle } from "@/backendClient";
 import UnitSelect from "@/components/common/UnitSelect.vue";
 import { useArticleValidation } from "@/composables/useArticleLogic";
 import useConfirmations from "@/composables/useConfirmations";
 import useNotifications from "@/composables/useNotifications";
-import { ArticleKind } from "@/global/types/appTypes";
 import type { Article } from "@/global/types/entities";
+import { getEnumOptions } from "@/i18n/enums";
 
 const emit = defineEmits(["reloadArticleView"]);
 
@@ -23,6 +24,7 @@ const props = defineProps<{
   isNew?: boolean;
 }>();
 
+const { t } = useI18n();
 const confirm = useConfirmations();
 const notifications = useNotifications();
 
@@ -38,26 +40,24 @@ const onClickSave = async () => {
     // The placeholder article also holds frontend state (e.g. isNew), which the backend rejects.
     const { kind, title, description, unit, price } = payload;
     await createArticle({ kind, title, description, unit, price });
-    notifications.showNotification("Ein neuer Artikel wurde erstellt");
+    notifications.showNotification(t("articles.created"));
     emit("reloadArticleView");
   } else {
     await updateArticle(`${payload.id}`, payload);
-    notifications.showNotification("Die Änderungen wurden gespeichert");
+    notifications.showNotification(t("common.changesSaved"));
   }
 };
 
 async function onClickDelete() {
-  const confirmationResult = await confirm.showConfirmation(
-    "Sind Sie sich sicher, dass der Artikel gelöscht werden soll?",
-  );
+  const confirmationResult = await confirm.showConfirmation(t("articles.deleteConfirmation"));
   if (!confirmationResult) return;
 
   try {
     await deleteArticle(`${editableArticle.value.id}`);
     emit("reloadArticleView");
-    notifications.showNotification("Der Artikel wurde gelöscht");
+    notifications.showNotification(t("articles.deleted"));
   } catch {
-    notifications.showNotification("Der Artikel konnte nicht gelöscht werden.", "error");
+    notifications.showNotification(t("articles.deleteFailed"), "error");
   }
 }
 </script>
@@ -65,12 +65,14 @@ async function onClickDelete() {
 <template>
   <Card>
     <template #content>
-      <div v-if="isNew" class="flex justify-center mb-3 py-1.5 bg-green-100">NEU</div>
+      <div v-if="isNew" class="flex justify-center mb-3 py-1.5 bg-green-100">
+        {{ t("articles.new") }}
+      </div>
       <form class="flex flex-row flex-wrap gap-x-3 gap-y-6 pt-4">
         <div class="min-w-72 grow flex flex-col gap-6">
           <FloatLabel>
             <InputText id="titel" v-model="editableArticle.title" class="w-full" />
-            <label for="titel">Titel</label>
+            <label for="titel">{{ t("common.title") }}</label>
           </FloatLabel>
           <FloatLabel>
             <Textarea
@@ -81,23 +83,25 @@ async function onClickDelete() {
               rows="7"
               cols="30"
             />
-            <label for="text">Bezeichnung</label>
+            <label for="text">{{ t("common.itemDescription") }}</label>
           </FloatLabel>
         </div>
         <div class="grow md:grow-0 min-w-72 flex flex-col flex-wrap justify-end gap-6">
           <FloatLabel>
             <Select
               v-model="editableArticle.kind"
-              :options="Object.values(ArticleKind)"
+              :options="getEnumOptions('articleKind')"
+              optionLabel="label"
+              optionValue="value"
               class="w-full"
               id="article-kind"
               data-testid="article-kind-dropdown"
             />
-            <label for="article-kind">Art</label>
+            <label for="article-kind">{{ t("articles.kind") }}</label>
           </FloatLabel>
           <FloatLabel>
             <UnitSelect inputId="unit" v-model="editableArticle.unit" />
-            <label for="unit">Einheit</label>
+            <label for="unit">{{ t("common.unit") }}</label>
           </FloatLabel>
           <FloatLabel class="grow">
             <InputNumber
@@ -111,7 +115,7 @@ async function onClickDelete() {
               data-testid="price-input"
             />
             <!-- inputmode: decimal is required to show comma/dot on a mobile iOS keyboard -->
-            <label for="price">Preis</label>
+            <label for="price">{{ t("common.price") }}</label>
           </FloatLabel>
           <div class="flex flex-row flex-wrap justify-end">
             <Button
@@ -121,7 +125,7 @@ async function onClickDelete() {
               severity="danger"
               text
               rounded
-              aria-label="Artikel löschen"
+              :aria-label="t('articles.deleteAriaLabel')"
               data-testid="article-delete-button"
             />
             <Button
@@ -129,7 +133,7 @@ async function onClickDelete() {
               icon="pi pi-save"
               text
               rounded
-              aria-label="Artikel speichern"
+              :aria-label="t('articles.saveAriaLabel')"
               data-testid="article-save-button"
             />
           </div>

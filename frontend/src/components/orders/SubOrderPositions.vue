@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import Button from "primevue/button";
 import { computed, nextTick, ref } from "vue";
+import { useI18n } from "vue-i18n";
 
 import SubOrderItem from "@/components/orders/SubOrderItem.vue";
 import useNotifications from "@/composables/useNotifications";
@@ -10,6 +11,7 @@ import { getInvoiceNetSum, getInvoiceTotals } from "@/global/invoiceCalculations
 import { ArticleKind } from "@/global/types/appTypes";
 import type { InvoiceItemCreate, OfferItemCreate } from "@/global/types/dataEditTypes";
 import { formatDateToIsoString, getScrollableParent } from "@/helpers/utils";
+import { getEnumLabel } from "@/i18n/enums";
 
 interface ExtendedItem extends OfferItemCreate {
   managedPosition?: boolean;
@@ -31,6 +33,7 @@ const emit = defineEmits<{
 const vatDateString = computed(() => formatDateToIsoString(props.vatDate));
 const vatRate = computed(() => getVatRate({ isoDate: vatDateString.value }));
 
+const { t } = useI18n();
 const notifications = useNotifications();
 
 const itemsNetSum = computed(() => {
@@ -86,30 +89,37 @@ async function onItemCreate(kind: ArticleKind) {
 <template>
   <div class="flex flex-row justify-between flex-wrap gap-4">
     <div class="grow flex flex-row flex-wrap gap-x-10 gap-y-2 items-center">
-      <div class="font-bold">Summe:</div>
-      <span>Netto: {{ formatNumber(itemsNetSum, { currency: true }) }} </span>
-      <span>USt: {{ isReverseVat ? "-" : formatNumber(totals.vat, { currency: true }) }}</span>
-      <span
-        >Brutto:
-        {{ isReverseVat ? "-" : formatNumber(totals.gross, { currency: true }) }}
-      </span>
+      <div class="font-bold">{{ t("subOrders.sum") }}</div>
+      <span>{{
+        t("subOrders.net", { amount: formatNumber(itemsNetSum, { currency: true }) })
+      }}</span>
+      <span>{{
+        t("subOrders.vat", {
+          amount: isReverseVat ? "-" : formatNumber(totals.vat, { currency: true }),
+        })
+      }}</span>
+      <span>{{
+        t("subOrders.gross", {
+          amount: isReverseVat ? "-" : formatNumber(totals.gross, { currency: true }),
+        })
+      }}</span>
     </div>
     <div class="flex flex-wrap items-center gap-2">
       <Button
         @click="
           onItemCreate(ArticleKind.item);
-          notifications.showNotification('Artikel hinzugefügt');
+          notifications.showNotification(t('positions.itemAdded'));
         "
         icon="pi pi-plus"
-        label="Artikel"
+        :label="getEnumLabel('articleKind', ArticleKind.item)"
       />
       <Button
         @click="
           onItemCreate(ArticleKind.heading);
-          notifications.showNotification('Hinweis hinzugefügt');
+          notifications.showNotification(t('positions.headingAdded'));
         "
         icon="pi pi-plus"
-        label="Hinweis"
+        :label="getEnumLabel('articleKind', ArticleKind.heading)"
       />
     </div>
   </div>

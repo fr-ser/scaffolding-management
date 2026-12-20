@@ -9,6 +9,7 @@ import { createApp } from "vue";
 import App from "@/App.vue";
 import "@/assets/main.css";
 import { showGlobalErrorToast } from "@/composables/useNotifications";
+import { getPrimeVueLocale, i18n } from "@/i18n";
 import router from "@/router";
 
 const app = createApp(App);
@@ -16,6 +17,7 @@ app.use(ConfirmationService);
 app.use(ToastService);
 
 app.use(PrimeVue, {
+  locale: getPrimeVueLocale(i18n.global.locale.value),
   theme: {
     preset: Aura,
     options: {
@@ -30,12 +32,13 @@ app.use(PrimeVue, {
   },
 });
 
+app.use(i18n);
 app.use(createPinia());
 app.use(router);
 app.directive("tooltip", Tooltip);
 
 function errorHandler(err: unknown) {
-  showGlobalErrorToast("Ein Fehler ist aufgetreten: " + String(err));
+  showGlobalErrorToast(i18n.global.t("common.unexpectedError", { error: String(err) }));
 }
 
 app.config.errorHandler = errorHandler;

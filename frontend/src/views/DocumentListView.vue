@@ -7,6 +7,7 @@ import IconField from "primevue/iconfield";
 import InputIcon from "primevue/inputicon";
 import InputText from "primevue/inputtext";
 import { onMounted, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 
 import { deleteDocument, getDocumentPdf, getDocuments, isAppErrorCode } from "@/backendClient";
 import useConfirmations from "@/composables/useConfirmations";
@@ -24,7 +25,9 @@ import type {
 import { getEInvoiceValidationMessage } from "@/helpers/eInvoiceValidation";
 import { getDocumentViewPath } from "@/helpers/routes";
 import { debounce } from "@/helpers/utils";
+import { getEnumLabel } from "@/i18n/enums";
 
+const { t } = useI18n();
 const confirm = useConfirmations();
 const notifications = useNotifications();
 
@@ -74,29 +77,21 @@ function getDocumentTypeById(id: string) {
 async function removeDocument(
   doc: OfferDocument | OverdueNoticeDocument | InvoiceDocument | CreditNoteDocument,
 ) {
-  const confirmationResult = await confirm.showConfirmation(
-    "Sind Sie sicher, dass Sie das Dokument löschen möchten?",
-  );
+  const confirmationResult = await confirm.showConfirmation(t("documents.deleteConfirmation"));
   if (!confirmationResult) return;
 
   try {
     const kind = getDocumentType(doc);
     await deleteDocument(doc.id, kind);
     loadData();
-    notifications.showNotification("Das Dokument wurde gelöscht");
+    notifications.showNotification(t("documents.deleted"));
   } catch (error) {
     if (isAppErrorCode(error, ErrorCode.FK_CONSTRAINT_OVERDUE_NOTICE)) {
-      notifications.showNotification(
-        "Es existiert noch eine Mahnung für dieses Rechnungsdokument. Diese muss zuerst gelöscht werden.",
-        "error",
-      );
+      notifications.showNotification(t("documents.deleteHasOverdueNotice"), "error");
     } else if (isAppErrorCode(error, ErrorCode.FK_CONSTRAINT_CREDIT_NOTE_DOCUMENT)) {
-      notifications.showNotification(
-        "Es existiert noch ein Gutschriftsdokument, das dieses Rechnungsdokument referenziert. Dieses muss zuerst gelöscht werden.",
-        "error",
-      );
+      notifications.showNotification(t("documents.deleteHasCreditNote"), "error");
     } else {
-      notifications.showNotification("Das Dokument konnte nicht gelöscht werden.", "error");
+      notifications.showNotification(t("documents.deleteFailed"), "error");
     }
   }
 }
@@ -111,10 +106,8 @@ watch(areAllDocumentsSelected, (currentValue) => {
 
 async function onClickCreatePdf() {
   const confirmationResult = await confirm.showConfirmation(
-    `Wollen Sie für die folgenden Dokumente eine PDF-Datei erstellen: ${documentSelection.value.join(", ")}?${
-      documentSelection.value.length > 1
-        ? "\nSammel-PDFs sind reine Druckansichten und keine E-Rechnungen."
-        : ""
+    `${t("documents.createPdfConfirmation", { ids: documentSelection.value.join(", ") })}${
+      documentSelection.value.length > 1 ? `\n${t("documents.collectivePdfNote")}` : ""
     }`,
   );
   if (!confirmationResult) return;
@@ -123,7 +116,7 @@ async function onClickCreatePdf() {
   });
   try {
     const response = await getDocumentPdf(selectedValuesArray);
-    notifications.showNotification("Ein PDF-Dokument wurde erstellt");
+    notifications.showNotification(t("documents.pdfCreated"));
     const fileName =
       selectedValuesArray.length > 1
         ? "Dokumente.pdf"
@@ -137,7 +130,7 @@ async function onClickCreatePdf() {
     saveAs(response, fileName);
   } catch (error) {
     notifications.showNotification(
-      getEInvoiceValidationMessage(error) || "Das PDF konnte nicht erstellt werden.",
+      getEInvoiceValidationMessage(error) || t("documents.pdfFailed"),
       "error",
     );
   }
@@ -157,12 +150,12 @@ onMounted(async () => {
 
       <IconField class="grow">
         <InputIcon class="pi pi-search" />
-        <InputText v-model="search" placeholder="Suche" class="pl-10 w-full" />
+        <InputText v-model="search" :placeholder="t('common.search')" class="pl-10 w-full" />
       </IconField>
       <Button
         @click="onClickCreatePdf"
         type="button"
-        label="PDF speichern"
+        :label="t('documents.savePdf')"
         :disabled="documentSelection.length === 0"
       />
     </div>
@@ -172,13 +165,14 @@ onMounted(async () => {
           <div class="flex gap-2 flex-row justify-between items-center">
             <div>
               <Checkbox class="mr-5" v-model="documentSelection" :value="document.id" />
-              {{ getDocumentType(document) }} - {{ document.id }} - {{ document.order_title }}
+              {{ getEnumLabel("documentKind", getDocumentType(document)) }} - {{ document.id }} -
+              {{ document.order_title }}
             </div>
             <div class="flex flex-row flex-wrap gap-2">
               <div>
                 <router-link :to="getDocumentViewPath(getDocumentType(document), document.id)">
                   <Button
-                    label="Anschauen"
+                    :label="t('common.view')"
                     icon="pi pi-search"
                     severity="secondary"
                     outlined
@@ -188,7 +182,7 @@ onMounted(async () => {
               </div>
               <Button
                 @click="removeDocument(document)"
-                label="Löschen"
+                :label="t('common.delete')"
                 icon="pi pi-times"
                 severity="danger"
                 size="small"
@@ -198,7 +192,7 @@ onMounted(async () => {
         </template>
       </Card>
       <div class="mt-2 flex justify-center">
-        <Button v-if="hasMore" @click="loadMore">Weitere Dokumente laden</Button>
+        <Button v-if="hasMore" @click="loadMore">{{ t("documents.loadMore") }}</Button>
       </div>
     </div>
   </div>

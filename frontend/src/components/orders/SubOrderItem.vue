@@ -7,6 +7,7 @@ import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
 import Textarea from "primevue/textarea";
 import { computed, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 
 import { getArticles } from "@/backendClient";
 import UnitSelect from "@/components/common/UnitSelect.vue";
@@ -31,6 +32,7 @@ const emit = defineEmits<{
   deleted: [];
 }>();
 
+const { t } = useI18n();
 const articleSearch = ref("");
 const filteredArticles = ref<Article[]>([]);
 const isArticlesListVisible = ref(false);
@@ -93,15 +95,15 @@ watch(
   <Divider class="mt-6" />
   <div class="mb-2 flex flex-col gap-y-6">
     <div class="flex flex-row justify-between items-center">
-      <p class="font-bold mr-4">Position {{ index }}</p>
+      <p class="font-bold mr-4">{{ t("positions.title", { index }) }}</p>
       <div v-if="lineTotals">
-        Netto:
-        {{ formatNumber((negate ? -1 : 1) * lineTotals.net, { currency: true }) }}
-        - Brutto:
         {{
-          isReverseVat
-            ? "-"
-            : formatNumber((negate ? -1 : 1) * lineTotals.gross, { currency: true })
+          t("positions.lineTotals", {
+            net: formatNumber((negate ? -1 : 1) * lineTotals.net, { currency: true }),
+            gross: isReverseVat
+              ? "-"
+              : formatNumber((negate ? -1 : 1) * lineTotals.gross, { currency: true }),
+          })
         }}
       </div>
       <div>
@@ -127,7 +129,7 @@ watch(
             class="w-full"
             :disabled="isAppManagedPosition"
           />
-          <label for="titel">Titel</label>
+          <label for="titel">{{ t("common.title") }}</label>
         </FloatLabel>
         <FloatLabel>
           <Textarea
@@ -139,7 +141,7 @@ watch(
             cols="30"
             :disabled="isAppManagedPosition"
           />
-          <label for="text">Bezeichnung</label>
+          <label for="text">{{ t("common.itemDescription") }}</label>
         </FloatLabel>
       </section>
       <section
@@ -159,11 +161,11 @@ watch(
             :inputProps="{ inputmode: 'decimal' }"
           />
           <!-- inputmode: decimal is required to show comma/dot on a mobile iOS keyboard -->
-          <label for="number">Anzahl</label>
+          <label for="number">{{ t("common.amount") }}</label>
         </FloatLabel>
         <FloatLabel>
           <UnitSelect inputId="unit" v-model="editableItem.unit" :disabled="isAppManagedPosition" />
-          <label for="unit">Einheit</label>
+          <label for="unit">{{ t("common.unit") }}</label>
         </FloatLabel>
         <FloatLabel>
           <InputNumber
@@ -177,13 +179,18 @@ watch(
             :inputProps="{ inputmode: 'decimal' }"
           />
           <!-- inputmode: decimal is required to show comma/dot on a mobile iOS keyboard -->
-          <label for="price">Preis</label>
+          <label for="price">{{ t("common.price") }}</label>
         </FloatLabel>
       </section>
     </div>
   </div>
-  <Dialog class="w-full sm:w-4/6" v-model:visible="isArticlesListVisible" modal header="Artikel">
-    <InputText placeholder="Suche" class="w-full" v-model="articleSearch" />
+  <Dialog
+    class="w-full sm:w-4/6"
+    v-model:visible="isArticlesListVisible"
+    modal
+    :header="t('positions.articlesDialogHeader')"
+  >
+    <InputText :placeholder="t('common.search')" class="w-full" v-model="articleSearch" />
     <Divider />
     <div v-for="article in filteredArticles" :key="article.id">
       <div

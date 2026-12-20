@@ -1,24 +1,19 @@
 <script setup lang="ts">
 import Button from "primevue/button";
 import { computed, onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
 
 import { getDatabaseOverview, getErrorDetail } from "@/backendClient";
 import type { DatabaseOverviewEntry } from "@/global/types/backendTypes";
 import { formatRelativeTime, formatTimestamp } from "@/helpers/timestamps";
 
-const tableLabels: Record<string, string> = {
-  client: "Kunden",
-  article: "Artikel",
-  order: "Aufträge",
-  offer: "Angebote",
-  invoice: "Rechnungen",
-  credit_note: "Gutschriften",
-  overdue_notice: "Mahnungen",
-  offer_document: "Angebotsdokumente",
-  invoice_document: "Rechnungsdokumente",
-  credit_note_document: "Gutschriftsdokumente",
-  overdue_notice_document: "Mahnungsdokumente",
-};
+const { t, te } = useI18n();
+
+/** The label of a table of the overview, or its name for a table without one. */
+function getTableLabel(table: string): string {
+  const key = `debug.database.tables.${table}`;
+  return te(key) ? t(key) : table;
+}
 
 const entries = ref<DatabaseOverviewEntry[]>();
 /** When the overview was loaded, in milliseconds, so the ages do not change until it is reloaded. */
@@ -42,7 +37,7 @@ async function load() {
   } catch (error) {
     entries.value = undefined;
     errorMessage.value =
-      getErrorDetail(error) ?? `Die Datenbankübersicht konnte nicht geladen werden: ${error}`;
+      getErrorDetail(error) ?? t("debug.database.loadFailed", { error: String(error) });
   } finally {
     isLoading.value = false;
   }
@@ -55,7 +50,7 @@ onMounted(load);
   <div class="flex flex-col gap-3">
     <div>
       <Button
-        label="Aktualisieren"
+        :label="t('common.refresh')"
         icon="pi pi-refresh"
         severity="secondary"
         :loading="isLoading"
@@ -69,20 +64,23 @@ onMounted(load);
       <table>
         <thead>
           <tr>
-            <th>Daten</th>
-            <th>Tabelle</th>
-            <th class="number">Anzahl</th>
-            <th>Zuletzt erstellt</th>
+            <th>{{ t("debug.database.columns.data") }}</th>
+            <th>{{ t("debug.database.columns.table") }}</th>
+            <th class="number">{{ t("debug.database.columns.count") }}</th>
+            <th>{{ t("debug.database.columns.lastCreated") }}</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="entry in sortedEntries" :key="entry.table">
-            <td>{{ tableLabels[entry.table] ?? entry.table }}</td>
+            <td>{{ getTableLabel(entry.table) }}</td>
             <td class="table-name font-mono">{{ entry.table }}</td>
             <td class="number">{{ entry.count.toLocaleString("de-DE") }}</td>
             <td class="created">
               <!-- on small screens the header is hidden and this cell gets its own line -->
-              <span class="sm:hidden text-gray-500">Zuletzt erstellt: </span>
+              <!-- the space is part of the expression: Vue drops a space between it and the end tag -->
+              <span class="sm:hidden text-gray-500">{{
+                `${t("debug.database.lastCreated")} `
+              }}</span>
               <span v-if="entry.last_created_at === null" class="text-gray-400">–</span>
               <template v-else>
                 {{ formatTimestamp(entry.last_created_at) }}
