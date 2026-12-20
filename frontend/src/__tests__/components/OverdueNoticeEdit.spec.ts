@@ -9,6 +9,7 @@ import {
 } from "@/__tests__/helpers/mocks";
 import { createOverdueNotice, isAppErrorCode, updateOverdueNotice } from "@/backendClient";
 import OverdueNoticeEdit from "@/components/orders/OverdueNoticeEdit.vue";
+import { OverdueNoticePaymentStatus } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 
 const showNotification = vi.hoisted(() => vi.fn());
@@ -76,3 +77,17 @@ test.each([false, true])(
     expect(wrapper.emitted("saved")).toBeUndefined();
   },
 );
+
+test("offers the payment states of overdue notices", () => {
+  const order = getOrderMock();
+  const wrapper = shallowMount(OverdueNoticeEdit, {
+    props: { order },
+    global: { stubs: { Button: buttonStub } },
+  });
+
+  const paymentStatusSelect = wrapper
+    .findAllComponents({ name: "Select" })
+    .find((select) => select.attributes("id") === "payment-status");
+  const options = paymentStatusSelect?.props("options") as { value: string }[];
+  expect(options.map((option) => option.value)).toEqual(Object.values(OverdueNoticePaymentStatus));
+});

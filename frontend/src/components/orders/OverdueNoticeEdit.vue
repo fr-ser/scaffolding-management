@@ -246,7 +246,7 @@ async function onClickSave() {
       <Select
         id="payment-status"
         v-model="paymentStatus"
-        :options="getEnumOptions('paymentStatus')"
+        :options="getEnumOptions('overdueNoticePaymentStatus')"
         optionLabel="label"
         optionValue="value"
         class="w-full"
