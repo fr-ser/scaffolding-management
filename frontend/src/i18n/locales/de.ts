@@ -27,9 +27,6 @@ export default {
     unexpectedError: "Ein Fehler ist aufgetreten: {error}",
     uatBanner: "Testumgebung (UAT) – Änderungen haben keine Auswirkung auf die echten Daten",
   },
-  language: {
-    label: "Sprache",
-  },
   confirmation: {
     header: "Bestätigung",
     accept: "Bestätigen",

@@ -1,9 +1,9 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { ArticleKind, ClientSalutation, OrderStatus } from "@/global/types/appTypes";
-import { getLocale, i18n, setLocale } from "@/i18n";
+import { i18n } from "@/i18n";
 import { getEnumLabel, getEnumOptions } from "@/i18n/enums";
 import de from "@/i18n/locales/de";
 
@@ -24,6 +24,10 @@ function getMessage(key: string): unknown {
 }
 
 describe("i18n", () => {
+  afterEach(() => {
+    i18n.global.locale.value = "de";
+  });
+
   it("has a German message for every static key in the source", () => {
     // the types of vue-i18n accept any key, so a typo would only show the key in the browser
     const missingKeys = getSourceFiles(SOURCE_DIR).flatMap((file) => {
@@ -45,19 +49,13 @@ describe("i18n", () => {
     expect(navigationBar).toContain('t("navigation.clients")');
   });
 
-  it("starts in German and remembers another language", () => {
-    expect(getLocale()).toBe("de");
+  it("shows German to everyone", () => {
+    expect(i18n.global.locale.value).toBe("de");
     expect(i18n.global.t("navigation.clients")).toBe("Kunden");
-
-    setLocale("en");
-
-    expect(i18n.global.t("navigation.clients")).toBe("Clients");
-    expect(localStorage.getItem("locale")).toBe("en");
-    expect(document.documentElement.lang).toBe("en");
   });
 
   it("translates the labels of enums but keeps their stored values", () => {
-    setLocale("en");
+    i18n.global.locale.value = "en";
 
     expect(getEnumLabel("orderStatus", OrderStatus.preparation)).toBe("Set up");
     expect(getEnumOptions("articleKind")).toEqual([
@@ -67,7 +65,7 @@ describe("i18n", () => {
   });
 
   it("shows enum values without a label as they are", () => {
-    setLocale("en");
+    i18n.global.locale.value = "en";
 
     expect(getEnumLabel("paymentStatus", "Unbekannt")).toBe("Unbekannt");
     expect(getEnumLabel("clientSalutation", ClientSalutation.empty)).toBe("");

@@ -27,9 +27,6 @@ const en: MessageSchema = {
     unexpectedError: "An error occurred: {error}",
     uatBanner: "Test environment (UAT) – changes do not affect the real data",
   },
-  language: {
-    label: "Language",
-  },
   confirmation: {
     header: "Confirmation",
     accept: "Confirm",

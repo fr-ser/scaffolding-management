@@ -7,12 +7,14 @@ Run `npm run dev` to start the development server and `npm run test` to run all 
 ## Translations
 
 The texts of the web interface are in `src/i18n/locales/`, one file per language, and shown with [vue-i18n](https://vue-i18n.intlify.dev/).
-German (`de.ts`) is the default and defines the message keys; the type check fails if another language misses a key or has one too many, and `src/__tests__/i18n.spec.ts` fails if the code uses a key that does not exist.
+German (`de.ts`) is the language everyone sees and defines the message keys; English (`en.ts`) is kept complete but cannot be chosen yet.
+The type check fails if another language misses a key or has one too many, and `src/__tests__/i18n.spec.ts` fails if the code uses a key that does not exist.
 vue-i18n treats `{`, `}`, `@`, `$` and `|` in a message as syntax, so write them as a literal such as `{'|'}`.
 
 - A new text gets a key in every language file and is shown with `t("…")` from `useI18n()` in components, or with `i18n.global.t` from `@/i18n` elsewhere.
 - Enum values (e.g. the order status) are stored in German: show them with `getEnumLabel` and `getEnumOptions` from `@/i18n/enums`, which translate them by the name of the enum member.
-- A new language needs its file in `src/i18n/locales/`, an entry in `SUPPORTED_LOCALES` and `LOCALE_NAMES` in `src/i18n/index.ts`, and its PrimeVue texts from `primelocale` in `getPrimeVueLocale`.
+- A new language needs its file in `src/i18n/locales/`, an entry in `SupportedLocale` and the messages of `src/i18n/index.ts`, and its PrimeVue texts from `primelocale` in `getPrimeVueLocale`.
+- Letting users choose the language would set `i18n.global.locale` and the PrimeVue locale of the app (`$primevue.config.locale`); today both are fixed to German.
 - The preview of a document (`src/components/documents/`, except the email dialog) and the defaults of the document emails are not translated, as the clients receive them (see "Languages" in the main README).
 
 Numbers and dates keep the German format in every language.

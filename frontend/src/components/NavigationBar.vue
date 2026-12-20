@@ -1,20 +1,12 @@
 <script setup lang="ts">
 import Button from "primevue/button";
 import Menubar from "primevue/menubar";
-import Select from "primevue/select";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 
 import { UserPermissions } from "@/global/types/backendTypes";
 import * as routes from "@/helpers/routes";
-import {
-  LOCALE_NAMES,
-  SUPPORTED_LOCALES,
-  type SupportedLocale,
-  getLocale,
-  setLocale,
-} from "@/i18n";
 import { useUserStore } from "@/store";
 
 const { t } = useI18n();
@@ -71,15 +63,6 @@ const items = computed(() => {
   return baseRoutes;
 });
 
-const localeOptions = SUPPORTED_LOCALES.map((locale) => ({
-  label: LOCALE_NAMES[locale],
-  value: locale,
-}));
-const locale = computed({
-  get: getLocale,
-  set: (value: SupportedLocale) => setLocale(value),
-});
-
 /** Derived from the router, so it stays correct after back/forward and links elsewhere. */
 function isActive(link: string) {
   return route.path === link || route.path.startsWith(link + "/");
@@ -115,15 +98,6 @@ function isActive(link: string) {
         <span class="app-title">
           {{ VITE_COMPANY_NAME }}
         </span>
-        <Select
-          v-model="locale"
-          :options="localeOptions"
-          optionLabel="label"
-          optionValue="value"
-          :ariaLabel="t('language.label')"
-          size="small"
-          data-testid="language-select"
-        />
         <Button
           icon="pi pi-sign-out"
           text

@@ -4,7 +4,7 @@ import PrimeVue from "primevue/config";
 import ConfirmationService from "primevue/confirmationservice";
 import ToastService from "primevue/toastservice";
 import Tooltip from "primevue/tooltip";
-import { createApp, watch } from "vue";
+import { createApp } from "vue";
 
 import App from "@/App.vue";
 import "@/assets/main.css";
@@ -30,11 +30,6 @@ app.use(PrimeVue, {
       },
     },
   },
-});
-
-// PrimeVue's own texts (e.g. of the date picker) follow the language of the web interface
-watch(i18n.global.locale, (locale) => {
-  app.config.globalProperties.$primevue.config.locale = getPrimeVueLocale(locale);
 });
 
 app.use(i18n);

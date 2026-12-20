@@ -1,4 +1,4 @@
-import { getLocale, i18n } from "@/i18n";
+import { i18n } from "@/i18n";
 
 // The dates stay in the German format in every language of the web interface, like the business dates.
 const dateTimeFormat = new Intl.DateTimeFormat("de-DE", {
@@ -17,7 +17,7 @@ export function formatTimestamp(timestamp: number): string {
  * in the language of the web interface, e.g. `vor 30 Minuten` or `in 2 Stunden`.
  */
 export function formatRelativeTime(timestamp: number, now: number): string {
-  const relativeTimeFormat = new Intl.RelativeTimeFormat(getLocale());
+  const relativeTimeFormat = new Intl.RelativeTimeFormat(i18n.global.locale.value);
   const minutes = Math.round((timestamp * 1000 - now) / 60_000);
   if (minutes === 0) return i18n.global.t("timestamps.justNow");
   if (Math.abs(minutes) < 60) return relativeTimeFormat.format(minutes, "minute");
