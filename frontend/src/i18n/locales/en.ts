@@ -404,7 +404,7 @@ const en: MessageSchema = {
     tabs: {
       logs: "Logs",
       fail2ban: "fail2ban",
-      database: "Database",
+      activity: "Activity",
       sql: "SQL",
     },
     rowCount: "{count} row | {count} rows",
@@ -435,9 +435,24 @@ const en: MessageSchema = {
       truncated: "{rows} (truncated, there are more rows)",
       failed: "The query could not be run: {error}",
     },
-    database: {
-      loadFailed: "The database overview could not be loaded: {error}",
+    activity: {
+      loadFailed: "The activity could not be loaded: {error}",
+      users: "Latest page load per user",
+      noPageLoads: "No user has opened the app yet.",
+      database: "Database",
+      unknown: "Unknown",
+      deviceTypes: {
+        mobile: "Phone",
+        tablet: "Tablet",
+        desktop: "Computer",
+        tv: "TV",
+      },
       columns: {
+        user: "User",
+        lastPageLoad: "Latest page load",
+        device: "Device",
+        window: "Window",
+        screen: "Screen",
         data: "Data",
         table: "Table",
         count: "Count",

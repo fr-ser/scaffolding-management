@@ -414,7 +414,7 @@ export default {
     tabs: {
       logs: "Logs",
       fail2ban: "fail2ban",
-      database: "Datenbank",
+      activity: "Aktivität",
       sql: "SQL",
     },
     rowCount: "{count} Zeile | {count} Zeilen",
@@ -445,9 +445,24 @@ export default {
       truncated: "{rows} (gekürzt, es gibt weitere Zeilen)",
       failed: "Die Abfrage konnte nicht ausgeführt werden: {error}",
     },
-    database: {
-      loadFailed: "Die Datenbankübersicht konnte nicht geladen werden: {error}",
+    activity: {
+      loadFailed: "Die Aktivität konnte nicht geladen werden: {error}",
+      users: "Letzter Seitenaufruf je Benutzer",
+      noPageLoads: "Noch kein Benutzer hat die App geöffnet.",
+      database: "Datenbank",
+      unknown: "Unbekannt",
+      deviceTypes: {
+        mobile: "Handy",
+        tablet: "Tablet",
+        desktop: "Computer",
+        tv: "Fernseher",
+      },
       columns: {
+        user: "Benutzer",
+        lastPageLoad: "Letzter Seitenaufruf",
+        device: "Gerät",
+        window: "Fenster",
+        screen: "Bildschirm",
         data: "Daten",
         table: "Tabelle",
         count: "Anzahl",

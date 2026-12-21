@@ -118,7 +118,6 @@ const READ_ONLY_METHODS = ["GET", "HEAD"];
 export const READ_ONLY_ALLOWED_ENDPOINTS = [
   { method: "POST", path: "/api/documents/pdf-download" },
   { method: "POST", path: "/api/sql" },
-  { method: "POST", path: "/api/users/device" },
 ];
 
 function isReadOnlyAllowed(req: express.Request) {

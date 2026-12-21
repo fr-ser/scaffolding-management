@@ -9,6 +9,7 @@ import type {
   DropboxFile,
   ErrorCode,
   Fail2banStatus,
+  LastPageLoadEntry,
   PaginationResponse,
   SaveDocumentsAsPdfPayload,
   SendDocumentsAsEMail,
@@ -367,6 +368,12 @@ export async function runSqlQuery(sql: string): Promise<SqlQueryResult> {
 /** The count and newest creation time of each major entity (see the `/api/database` route). */
 export async function getDatabaseOverview(): Promise<DatabaseOverviewEntry[]> {
   const response = await axiosInstance.get("/api/database/overview");
+  return response.data;
+}
+
+/** The latest page load of each user, the most recent first (see the `/api/database` route). */
+export async function getLastPageLoads(): Promise<LastPageLoadEntry[]> {
+  const response = await axiosInstance.get("/api/database/last-page-loads");
   return response.data;
 }
 

@@ -107,6 +107,27 @@ export interface DatabaseOverviewEntry {
   last_created_at: number | null;
 }
 
+/** The device of the latest page load of a user (see the `/api/users/device` route). */
+export interface LastPageLoadEntry {
+  user_name: string;
+  /** The first page load, in Unix seconds. */
+  created_at: number;
+  /** The latest page load, in Unix seconds. */
+  updated_at: number;
+  /** null where the user agent tells nothing */
+  device_type: string | null;
+  os: string | null;
+  browser: string | null;
+  /** in CSS pixels, like the window size */
+  screen_width: number;
+  screen_height: number;
+  window_width: number;
+  window_height: number;
+  pixel_ratio: number;
+  touch_points: number;
+  user_agent: string | null;
+}
+
 /** An IP address that a fail2ban jail blocks in the firewall. */
 export interface Fail2banBan {
   ip: string;

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import {
   READONLY_USER,
@@ -8,6 +8,7 @@ import {
   USER_INVOICING_NAME,
   USER_PARTNER_NAME,
 } from "@/config";
+import { LastPageLoad } from "@/db/entities/last_page_load";
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { apiError, getRequest, useTestApp } from "@/tests/api-utils";
 
@@ -66,6 +67,12 @@ describe("Device route", () => {
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 " +
     "(KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
 
+  const pageLoads = () => app.dataSource.getRepository(LastPageLoad);
+
+  beforeEach(async () => {
+    await pageLoads().clear();
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -94,14 +101,80 @@ describe("Device route", () => {
     ]);
   });
 
-  test("lets the read-only user report the device", async () => {
+  test("stores the device as the latest page load of the user", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const request = getRequest(app.server, "api/users/device", {
+      method: "POST",
+      userName: USER_EMPLOYEE_NAME,
+      body: device,
+    });
+    request.headers.set("User-Agent", iPhoneUserAgent);
+
+    expect((await fetch(request)).status).toBe(204);
+    expect(await pageLoads().find()).toEqual([
+      {
+        user_name: USER_EMPLOYEE_NAME,
+        created_at: expect.any(Number),
+        updated_at: expect.any(Number),
+        device_type: "mobile",
+        os: "iOS 26.0",
+        browser: "Safari 26.0",
+        screen_width: 375,
+        screen_height: 667,
+        window_width: 375,
+        window_height: 548,
+        pixel_ratio: 2,
+        touch_points: 5,
+        user_agent: iPhoneUserAgent,
+      },
+    ]);
+  });
+
+  test("replaces the earlier page load of the same user and keeps the time of the first", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const report = (userName: string, body: typeof device) =>
+      app.send("api/users/device", { method: "POST", userName, body });
+    await report(USER_EMPLOYEE_NAME, device);
+    await report(USER_ADMIN_NAME, device);
+    const [firstEmployee, admin] = await pageLoads().find({ order: { updated_at: "ASC" } });
+
+    const desktop = { ...device, screenWidth: 1920, windowWidth: 1903, touchPoints: 0 };
+    expect((await report(USER_EMPLOYEE_NAME, desktop)).status).toBe(204);
+
+    const employee = await pageLoads().findOneByOrFail({ user_name: USER_EMPLOYEE_NAME });
+    expect(employee).toMatchObject({
+      created_at: firstEmployee.created_at,
+      screen_width: 1920,
+      window_width: 1903,
+      touch_points: 0,
+    });
+    expect(employee.updated_at).toBeGreaterThan(admin.updated_at);
+    expect(await pageLoads().findOneByOrFail({ user_name: USER_ADMIN_NAME })).toEqual(admin);
+  });
+
+  test("stores no user agent for a request with an empty one", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const request = getRequest(app.server, "api/users/device", {
+      method: "POST",
+      body: device,
+    });
+    request.headers.set("User-Agent", "");
+
+    expect((await fetch(request)).status).toBe(204);
+    expect(await pageLoads().find()).toEqual([
+      expect.objectContaining({ device_type: null, os: null, browser: null, user_agent: null }),
+    ]);
+  });
+
+  test("does not let the read-only user report the device, as it stores data", async () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
     const response = await app.send("api/users/device", {
       method: "POST",
       userName: READONLY_USER!.name,
       body: device,
     });
-    expect(response.status).toBe(204);
+    expect(response.status).toBe(403);
+    expect(await pageLoads().count()).toBe(0);
   });
 
   test("rejects an invalid device", async () => {

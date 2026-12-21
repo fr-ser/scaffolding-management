@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { describeDevice } from "@/helpers/device";
+import { describeDevice, parseUserAgent } from "@/helpers/device";
 
 const phone = {
   screenWidth: 412,
@@ -53,5 +53,24 @@ describe("describeDevice", () => {
     expect(describeDevice(undefined, desktop)).toMatch(
       /^unknown, unknown, unknown, screen 1920x1080, .*, user agent ""$/,
     );
+  });
+});
+
+describe("parseUserAgent", () => {
+  test("reads the device type, OS and browser", () => {
+    const userAgent =
+      "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) " +
+      "Chrome/143.0.0.0 Mobile Safari/537.36";
+    expect(parseUserAgent(userAgent, 5)).toEqual({
+      deviceType: "mobile",
+      os: "Android 10",
+      browser: "Chrome 143.0.0.0",
+    });
+  });
+
+  test("tells nothing without a user agent", () => {
+    for (const userAgent of [undefined, ""]) {
+      expect(parseUserAgent(userAgent, 0)).toEqual({ deviceType: null, os: null, browser: null });
+    }
   });
 });
