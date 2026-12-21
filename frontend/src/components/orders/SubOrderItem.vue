@@ -94,9 +94,10 @@ watch(
 <template>
   <Divider class="mt-6" />
   <div class="mb-2 flex flex-col gap-y-6">
-    <div class="flex flex-row justify-between items-center">
+    <!-- on phones the totals get their own row: beside the title they pushed the buttons onto each other -->
+    <div class="flex flex-row flex-wrap justify-between items-center gap-y-2">
       <p class="font-bold mr-4">{{ t("positions.title", { index }) }}</p>
-      <div v-if="lineTotals">
+      <div v-if="lineTotals" class="order-last w-full sm:order-none sm:w-auto">
         {{
           t("positions.lineTotals", {
             net: formatNumber((negate ? -1 : 1) * lineTotals.net, { currency: true }),
@@ -106,10 +107,9 @@ watch(
           })
         }}
       </div>
-      <div>
+      <div class="flex shrink-0 gap-3">
         <Button
           @click="openArticlesList()"
-          class="mr-3"
           icon="pi pi-search"
           size="small"
           severity="secondary"
@@ -156,7 +156,7 @@ watch(
             locale="de-DE"
             :minFractionDigits="0"
             :maxFractionDigits="10"
-            class="w-full"
+            fluid
             :disabled="isAppManagedPosition"
             :inputProps="{ inputmode: 'decimal' }"
           />
@@ -174,7 +174,7 @@ watch(
             locale="de-DE"
             :minFractionDigits="0"
             :maxFractionDigits="10"
-            class="w-full"
+            fluid
             :disabled="isAppManagedPosition"
             :inputProps="{ inputmode: 'decimal' }"
           />

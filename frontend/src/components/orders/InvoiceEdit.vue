@@ -150,7 +150,7 @@ function onUpdatePositions(positions: InvoiceItemCreate[]) {
   </div>
   <div class="flex flex-row flex-wrap gap-8 pt-10">
     <section
-      class="flex flex-col flex-wrap justify-items-start gap-x-2 gap-y-6 sm:flex-row sm:items-center"
+      class="flex flex-col justify-items-start gap-x-2 gap-y-6 sm:flex-row sm:flex-wrap sm:items-center"
     >
       <FloatLabel>
         <DatePicker
@@ -185,7 +185,7 @@ function onUpdatePositions(positions: InvoiceItemCreate[]) {
       </FloatLabel>
     </section>
     <section
-      class="flex flex-col justify-items-start gap-2 sm:flex-row sm:gap-8 sm:items-center flex-wrap"
+      class="flex flex-col justify-items-start gap-6 sm:flex-row sm:gap-8 sm:items-center flex-wrap"
     >
       <div
         class="flex flex-row justify-start gap-2 items-center w-full sm:w-auto"

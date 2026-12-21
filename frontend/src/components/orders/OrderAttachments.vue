@@ -63,7 +63,7 @@ async function onDeleteClick(fileName: string) {
 
 <template>
   <div class="font-bold my-2">{{ t("orders.attachments.title") }}</div>
-  <div class="flex flex-row gap-4">
+  <div class="flex flex-row flex-wrap items-center gap-4">
     <Button
       :label="t('orders.attachments.show')"
       severity="secondary"

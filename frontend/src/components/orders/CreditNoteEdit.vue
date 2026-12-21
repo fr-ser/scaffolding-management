@@ -157,7 +157,7 @@ function onUpdatePositions(positions: CreditNoteItemCreate[]) {
   </div>
   <div class="flex flex-row flex-wrap gap-8 pt-10">
     <section
-      class="flex flex-col flex-wrap justify-items-start gap-x-2 gap-y-6 sm:flex-row sm:items-center"
+      class="flex flex-col justify-items-start gap-x-2 gap-y-6 sm:flex-row sm:flex-wrap sm:items-center"
     >
       <FloatLabel>
         <DatePicker

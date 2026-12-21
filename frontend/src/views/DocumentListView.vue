@@ -145,15 +145,16 @@ onMounted(async () => {
 
 <template>
   <div class="flex flex-col overflow-hidden h-full">
-    <div class="flex w-full gap-x-6 mb-3 items-center">
+    <div class="flex w-full gap-x-3 sm:gap-x-6 mb-3 items-center">
       <Checkbox class="mx-5" v-model="areAllDocumentsSelected" :binary="true" />
 
-      <IconField class="grow">
+      <IconField class="grow min-w-0">
         <InputIcon class="pi pi-search" />
         <InputText v-model="search" :placeholder="t('common.search')" class="pl-10 w-full" />
       </IconField>
       <Button
         @click="onClickCreatePdf"
+        class="shrink-0"
         type="button"
         :label="t('documents.savePdf')"
         :disabled="documentSelection.length === 0"
@@ -164,10 +165,13 @@ onMounted(async () => {
         <template #content>
           <!-- on phones the buttons get their own row: beside a long title they would shrink, wrap and not line up -->
           <div class="flex flex-col sm:flex-row gap-2 sm:justify-between sm:items-center">
-            <div>
-              <Checkbox class="mr-5" v-model="documentSelection" :value="document.id" />
-              {{ getEnumLabel("documentKind", getDocumentType(document)) }} - {{ document.id }} -
-              {{ document.order_title }}
+            <!-- a title that wraps stays beside the checkbox -->
+            <div class="flex items-center">
+              <Checkbox class="mr-5 shrink-0" v-model="documentSelection" :value="document.id" />
+              <span>
+                {{ getEnumLabel("documentKind", getDocumentType(document)) }} - {{ document.id }} -
+                {{ document.order_title }}
+              </span>
             </div>
             <div class="flex flex-row gap-2 shrink-0 self-end sm:self-auto">
               <div>

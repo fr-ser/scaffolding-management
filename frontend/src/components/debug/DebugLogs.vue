@@ -93,6 +93,7 @@ const downloadUrl = computed(() =>
       <!-- a quick filter: choosing a level searches right away -->
       <div class="flex flex-col gap-1">
         <span id="logs-level-label">{{ t("debug.logs.level") }}</span>
+        <!-- the buttons hide their overflow, so on phones they shrank below their label -->
         <SelectButton
           v-model="level"
           :options="levelOptions"
@@ -100,6 +101,7 @@ const downloadUrl = computed(() =>
           optionValue="value"
           :allowEmpty="false"
           ariaLabelledby="logs-level-label"
+          :pt="{ pcToggleButton: { root: { class: 'min-w-min' } } }"
           data-testid="logs-level"
           @change="search"
         />

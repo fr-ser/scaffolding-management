@@ -198,8 +198,10 @@ async function onClickSave() {
     />
     <Button @click="onClickSave" :label="t('overdueNotices.save')" text raised />
   </div>
+  <!-- wraps only from sm: in a wrapping column the fields keep their own width and stick out of a phone screen -->
+  <!-- the inputs of InputNumber need a relative width to shrink with them -->
   <section
-    class="mt-10 flex flex-col flex-wrap justify-items-start gap-x-2 gap-y-6 sm:flex-row sm:items-center"
+    class="mt-10 flex flex-col justify-items-start gap-x-2 gap-y-6 sm:flex-row sm:flex-wrap sm:items-center"
   >
     <FloatLabel>
       <DatePicker
@@ -256,6 +258,7 @@ async function onClickSave() {
     <FloatLabel>
       <InputNumber
         id="notice-costs"
+        inputClass="w-full"
         v-model="noticeCosts"
         locale="de-DE"
         :minFractionDigits="0"
@@ -268,6 +271,7 @@ async function onClickSave() {
     <FloatLabel>
       <InputNumber
         id="default-interest"
+        inputClass="w-full"
         v-model="defaultInterest"
         locale="de-DE"
         :minFractionDigits="0"
