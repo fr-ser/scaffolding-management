@@ -7,6 +7,7 @@ import * as common from "@/schemas/common";
 import * as documents from "@/schemas/documents";
 import * as orders from "@/schemas/orders";
 import * as sql from "@/schemas/sql";
+import * as users from "@/schemas/users";
 
 /** Query and route parameter schemas, where blank strings are not stored. */
 const notBodySchemas: unknown[] = [common.numericId];
@@ -40,7 +41,7 @@ function findPlainStrings(schema: z.ZodType, path: string): string[] {
 }
 
 test("body schemas use the non-blank text schema for every string", () => {
-  const modules = { articles, clients, common, documents, orders, sql };
+  const modules = { articles, clients, common, documents, orders, sql, users };
   const plainStrings = Object.entries(modules).flatMap(([moduleName, module]) =>
     Object.entries(module as Record<string, unknown>)
       .filter(([name, value]) => value instanceof z.ZodType && !name.endsWith("Query"))

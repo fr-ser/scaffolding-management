@@ -123,6 +123,19 @@ Multi-line entries like these repeat the timestamp and level on every line, so t
 A route does not need to log an error it throws: the error handler logs it together with the method and URL of the request.
 A crash of the app or a cron task is logged as `ERROR` before it exits.
 
+### Device of the user
+
+Each time the app loads in a browser, it sends the screen size, window size, pixel ratio and touch points to the backend, which logs them with the device type, OS and browser read from the user agent, and the full user agent:
+
+```txt
+2026-01-01T10:00:00.000Z INFO  Device of admin: mobile, iOS 26.0, Safari 26.0, screen 375x667, window 375x548, pixel ratio 2, touch points 5, user agent "Mozilla/5.0 (iPhone; ..."
+```
+
+Basic Auth has no sign-in request, so the app sends this on every page load.
+Navigating within the app logs nothing, so `/api/logs?grep=Device%20of` lists about one line per visit.
+Phones send a user agent without the model and often with a frozen OS version, so the sizes are the more reliable hint at the device.
+iPads claim to be a Mac and are logged as tablets because of their touch screen.
+
 ## Build for production
 
 Build backend and frontend assets:

@@ -4,6 +4,7 @@ import axios from "axios";
 import { neverFunction } from "@/global/helpers";
 import { DocumentKind } from "@/global/types/appTypes";
 import type {
+  ClientDevice,
   DatabaseOverviewEntry,
   DropboxFile,
   ErrorCode,
@@ -305,6 +306,19 @@ export async function deleteOrderAttachment(orderId: string, fileName: string) {
 export async function getUserData() {
   const response = await axiosInstance.get(`/api/users`);
   return response.data as UserData;
+}
+
+/** Lets the backend log the device, which the app does once per page load. */
+export async function reportDevice(): Promise<void> {
+  const device: ClientDevice = {
+    screenWidth: window.screen.width,
+    screenHeight: window.screen.height,
+    windowWidth: window.innerWidth,
+    windowHeight: window.innerHeight,
+    pixelRatio: window.devicePixelRatio,
+    touchPoints: navigator.maxTouchPoints,
+  };
+  await axiosInstance.post("/api/users/device", device);
 }
 
 /** Makes the server reject the next page load, so the browser forgets the login (see `logoutChallenge`). */

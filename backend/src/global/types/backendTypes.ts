@@ -138,3 +138,16 @@ export type Fail2banStatus =
 export interface UserData {
   permissions: UserPermissions[];
 }
+
+/**
+ * What only the browser knows about the device, in CSS pixels, which the frontend sends once per page load
+ * so that the backend can log it with the user agent.
+ */
+export interface ClientDevice {
+  screenWidth: number;
+  screenHeight: number;
+  windowWidth: number;
+  windowHeight: number;
+  pixelRatio: number;
+  touchPoints: number;
+}
