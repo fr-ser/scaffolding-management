@@ -126,7 +126,7 @@ function onUpdatePositions(positions: OfferItemCreate[]) {
     <Button @click="onSaveOffer" :label="t('offers.save')" text raised />
   </div>
   <section
-    class="mt-10 flex flex-col flex-wrap justify-items-start gap-x-2 gap-y-6 sm:flex-row sm:items-center"
+    class="mt-10 flex flex-col justify-items-start gap-x-2 gap-y-6 sm:flex-row sm:flex-wrap sm:items-center"
   >
     <FloatLabel>
       <DatePicker

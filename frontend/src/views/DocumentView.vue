@@ -83,11 +83,12 @@ onMounted(async () => {
 
 <template>
   <div class="">
-    <div class="flex flex-row justify-between mb-2">
+    <div class="flex flex-row justify-between items-start gap-2 mb-2">
       <router-link :to="getDocumentListPath()">
         <Button icon="pi pi-arrow-left" size="small" severity="secondary" text raised />
       </router-link>
-      <div class="flex gap-x-2">
+      <!-- on phones the buttons wrap onto a second row: wrapped labels gave them different heights -->
+      <div class="flex flex-wrap justify-end gap-2 whitespace-nowrap">
         <Button
           :label="isEInvoice ? t('documents.saveEInvoice') : t('documents.savePdf')"
           severity="info"

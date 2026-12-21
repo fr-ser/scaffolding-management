@@ -53,6 +53,7 @@ const rowCountLabel = computed(() => {
       </div>
       <div class="flex items-center gap-3">
         <Button
+          class="shrink-0"
           type="submit"
           :label="t('debug.sql.run')"
           icon="pi pi-play"
