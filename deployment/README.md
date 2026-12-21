@@ -157,17 +157,6 @@ A missing log file gives an empty response.
 Every line starts with the UTC timestamp and a level, `INFO`, `WARN` or `ERROR` (see [Logging](../DEVELOPMENT.md#logging)), e.g. `2026-01-01T10:00:02.000Z ERROR Unexpected error in GET /api/orders/1/attachments`.
 Lines written by other programs and lines from before the levels were added have none.
 
-Each time the app loads in a browser, it sends the screen size, window size, pixel ratio and touch points to the backend, which logs them with the device type, OS and browser read from the user agent, and the full user agent:
-
-```txt
-2026-01-01T10:00:00.000Z INFO  Device of admin: mobile, iOS 26.0, Safari 26.0, screen 375x667, window 375x548, pixel ratio 2, touch points 5, user agent "Mozilla/5.0 (iPhone; ..."
-```
-
-Basic Auth has no sign-in request, so the app sends this on every page load.
-Navigating within the app logs nothing, so `/api/logs?grep=Device%20of` lists about one line per visit.
-Phones send a user agent without the model and often with a frozen OS version, so the sizes are the more reliable hint at the device.
-iPads claim to be a Mac and are logged as tablets because of their touch screen.
-
 The optional query parameters are applied in this order:
 
 | Parameter         | Effect                                                                                     | Like      |
