@@ -118,16 +118,6 @@ Requests are logged with the level of their response: 5xx is `ERROR`, 4xx and re
 The 401 that asks a browser for the login on its first request is `INFO`, only a 401 for wrong credentials is `WARN`.
 The 401 that completes a logout is `INFO` too, with the user `logged-out`.
 
-Each time the app loads in a browser, it sends the screen size, window size, pixel ratio and touch support to the backend, which logs them with the browser, OS and full user agent:
-
-```txt
-2026-01-01T10:00:00.000Z INFO  Device of admin: mobile, iOS 26.0, Safari 26.0, screen 375x667, window 375x548, pixel ratio 2, touch points 5, user agent "Mozilla/5.0 (iPhone; ..."
-```
-
-Basic Auth has no sign-in request, so a page load is the closest to the start of a session; navigating within the app logs nothing.
-Phones send a user agent without the model and often with a frozen OS version, so the sizes are the more reliable hint at the device.
-iPads claim to be a Mac and are told apart by their touch screen.
-
 An error passed to `logWarn` or `logError` is logged with its stack trace, cause and properties.
 Multi-line entries like these repeat the timestamp and level on every line, so the level filter of the [log endpoint](deployment/README.md#log-endpoint) keeps the whole entry.
 A route does not need to log an error it throws: the error handler logs it together with the method and URL of the request.
