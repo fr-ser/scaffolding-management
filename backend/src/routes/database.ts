@@ -13,10 +13,15 @@ import {
   OverdueNoticeDocument,
 } from "@/db/entities/documents";
 import { Invoice } from "@/db/entities/invoice";
+import { LastPageLoad } from "@/db/entities/last_page_load";
 import { Offer } from "@/db/entities/offer";
 import { Order } from "@/db/entities/order";
 import { OverdueNotice } from "@/db/entities/overdue_notice";
-import { DatabaseOverviewEntry, UserPermissions } from "@/global/types/backendTypes";
+import {
+  DatabaseOverviewEntry,
+  LastPageLoadEntry,
+  UserPermissions,
+} from "@/global/types/backendTypes";
 
 /** The major entities in the order of the business flow; their line items are left out. */
 const OVERVIEW_ENTITIES: EntityTarget<ObjectLiteral>[] = [
@@ -58,5 +63,18 @@ databaseRouter.get(
     );
     res.setHeader("Cache-Control", "no-store");
     res.json(overview);
+  },
+);
+
+/** The latest page load of each user, the most recent first, e.g. to see who uses the app on which device. */
+databaseRouter.get(
+  "/last-page-loads",
+  checkPermissionMiddleware(UserPermissions.DATABASE_QUERY),
+  async (_req: express.Request, res: express.Response<LastPageLoadEntry[]>) => {
+    const pageLoads = await getAppDataSource()
+      .getRepository(LastPageLoad)
+      .find({ order: { updated_at: "DESC" } });
+    res.setHeader("Cache-Control", "no-store");
+    res.json(pageLoads);
   },
 );

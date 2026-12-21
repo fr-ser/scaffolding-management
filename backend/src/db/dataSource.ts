@@ -16,6 +16,7 @@ import {
   OverdueNoticeDocument,
 } from "@/db/entities/documents";
 import { Invoice } from "@/db/entities/invoice";
+import { LastPageLoad } from "@/db/entities/last_page_load";
 import { Offer } from "@/db/entities/offer";
 import { Order } from "@/db/entities/order";
 import { CreditNoteItem, InvoiceItem, OfferItem } from "@/db/entities/order_items";
@@ -43,6 +44,7 @@ export function getDataSourceConfig(path: string) {
       InvoiceDocumentItem,
       OfferDocumentItem,
       CreditNoteDocumentItem,
+      LastPageLoad,
     ],
     migrations: ["./dist/src/migrations/*"],
   } as DataSourceOptions;
