@@ -132,7 +132,8 @@ Each time the app loads in a browser, it sends the screen size, window size, pix
 ```
 
 Basic Auth has no sign-in request, so the app sends this on every page load.
-Navigating within the app logs nothing, so `/api/logs?grep=Device%20of` lists about one line per visit.
+Navigating within the app logs nothing, so `/api/logs?grep=Device%20of` lists about one line per visit, as far back as the log goes.
+The backend also keeps the latest page load of each user in the `last_page_load` table, which the "Aktivität" tab of the [debug page](deployment/README.md#debug-page) shows; the read-only user reports nothing, as it may not store data.
 Phones send a user agent without the model and often with a frozen OS version, so the sizes are the more reliable hint at the device.
 iPads claim to be a Mac and are logged as tablets because of their touch screen.
 

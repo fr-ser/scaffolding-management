@@ -202,6 +202,8 @@ curl -u "$READONLY_USERNAME" "https://<address>:<https port>/api/sql" \
 
 `GET /api/database/overview` needs the same permission and returns for each major entity (clients, articles, orders, offers, invoices, credit notes, overdue notices and their documents) the table, the number of rows and when the newest row was created (`created_at` in Unix seconds, `null` for an empty table), e.g. `[{ "table": "client", "count": 120, "last_created_at": 1765880000.5 }, ...]`.
 
+`GET /api/database/last-page-loads` needs the same permission and returns the latest page load of each user, the most recent first (see [Device of the user](../DEVELOPMENT.md#device-of-the-user)): the user name, when the user first (`created_at`) and last (`updated_at`) loaded the app in Unix seconds, and the device of the latest page load.
+
 Be aware of two things:
 
 - Both logins that may use it can read every table, including all client data.
@@ -210,9 +212,9 @@ Be aware of two things:
 ### Debug Page
 
 The app has a page at `/debug` with four tabs.
+"Aktivität" opens first and shows the two overviews above as tables: the latest page load of each user, with its device and the full user agent as tooltip, and for each major entity when its newest row was created, the most recently created first, both with the time in German local time and how long ago it was.
 "Logs" shows the application and the cron log combined, with a quick filter for the level ("Alle", "Warnungen und Fehler", "Nur Fehler") that searches right away, a form for the other filters (e.g. `\[cron\]` to include or exclude the cron lines), a scrollable result, and a button that downloads the logs of the last search.
 "fail2ban" shows the status of [fail2ban](#fail2ban): for each jail the failed logins and the banned addresses with when their ban started and ends, or that fail2ban is not installed or not running.
-"Datenbank" shows the overview above as a table, the most recently created first, with the time in German local time and how long ago it was.
 "SQL" runs read-only queries as described above (Ctrl/Cmd + Enter runs them) and shows the result as a table.
 Only the system administrator sees the page, through the "Debug" item in the menu bar; the read-only user uses the endpoints above instead.
 Both logins are optional and enabled in the `.env` (see [Configuration](../DEVELOPMENT.md#configuration)).

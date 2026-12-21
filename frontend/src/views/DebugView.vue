@@ -7,7 +7,7 @@ import Tabs from "primevue/tabs";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
-import DatabaseOverview from "@/components/debug/DatabaseOverview.vue";
+import ActivityOverview from "@/components/debug/ActivityOverview.vue";
 import DebugLogs from "@/components/debug/DebugLogs.vue";
 import Fail2banOverview from "@/components/debug/Fail2banOverview.vue";
 import SqlQuery from "@/components/debug/SqlQuery.vue";
@@ -21,6 +21,8 @@ const canViewLogs = computed(() => userStore.permissions.includes(UserPermission
 const canQueryDatabase = computed(() =>
   userStore.permissions.includes(UserPermissions.DATABASE_QUERY),
 );
+// the activity is the overview, so the page opens with it; it needs the database
+const firstTab = computed(() => (canQueryDatabase.value ? "activity" : "logs"));
 </script>
 
 <template>
@@ -28,22 +30,22 @@ const canQueryDatabase = computed(() =>
     <h1 class="text-xl font-bold">{{ t("debug.title") }}</h1>
     <p v-if="!canViewPage">{{ t("debug.adminOnly") }}</p>
     <!-- not lazy: the inputs and results of a tab stay when switching -->
-    <Tabs v-else value="logs">
+    <Tabs v-else :value="firstTab">
       <TabList>
+        <Tab v-if="canQueryDatabase" value="activity">{{ t("debug.tabs.activity") }}</Tab>
         <Tab value="logs">{{ t("debug.tabs.logs") }}</Tab>
         <Tab v-if="canViewLogs" value="fail2ban">{{ t("debug.tabs.fail2ban") }}</Tab>
-        <Tab v-if="canQueryDatabase" value="database">{{ t("debug.tabs.database") }}</Tab>
         <Tab v-if="canQueryDatabase" value="sql">{{ t("debug.tabs.sql") }}</Tab>
       </TabList>
       <TabPanels>
+        <TabPanel v-if="canQueryDatabase" value="activity">
+          <ActivityOverview />
+        </TabPanel>
         <TabPanel value="logs">
           <DebugLogs />
         </TabPanel>
         <TabPanel v-if="canViewLogs" value="fail2ban">
           <Fail2banOverview />
-        </TabPanel>
-        <TabPanel v-if="canQueryDatabase" value="database">
-          <DatabaseOverview />
         </TabPanel>
         <TabPanel v-if="canQueryDatabase" value="sql">
           <SqlQuery />
