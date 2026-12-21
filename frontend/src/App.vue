@@ -5,6 +5,7 @@ import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterView } from "vue-router";
 
+import { reportDevice } from "@/backendClient";
 import NavigationBar from "@/components/NavigationBar.vue";
 import { setGlobalToastRef } from "@/composables/useNotifications";
 import { useUserStore } from "@/store";
@@ -17,6 +18,8 @@ const IS_UAT = import.meta.env.VITE_UAT === "true";
 
 onMounted(() => {
   userStore.loadPermissions();
+  // only for the log: a failure must not bother the user with an error message
+  reportDevice().catch(() => {});
   setGlobalToastRef(toast);
 });
 </script>
