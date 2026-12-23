@@ -9,14 +9,19 @@ import { filterLog } from "@/helpers/logFilter";
 import { validateRequest } from "@/helpers/validateRequest";
 import { LogSource, LogsQuery, logsQuery } from "@/schemas/logs";
 
-async function readLogFile(logFilePath: string): Promise<string> {
+async function readFileIfExists(filePath: string): Promise<string> {
   try {
-    return await readFile(logFilePath, "utf-8");
+    return await readFile(filePath, "utf-8");
   } catch (error) {
-    // nothing has been logged yet
+    // nothing has been logged or rotated yet
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return "";
     throw error;
   }
+}
+
+/** The log including its previous part, which logrotate moves to `<log>.1` (see `deployment/logrotate.conf`). */
+async function readLogFile(logFilePath: string): Promise<string> {
+  return (await readFileIfExists(`${logFilePath}.1`)) + (await readFileIfExists(logFilePath));
 }
 
 /**

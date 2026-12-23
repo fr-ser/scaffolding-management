@@ -139,18 +139,47 @@ Make sure the restored database matches the schema of the running version: the c
 `revert` swaps back the whole previous install including its database, so data entered since the last upgrade is lost.
 Before reverting, take a copy with `make backup-database` if that data might be needed.
 
+## Log Files
+
+| Log                              | Written by                      |
+| -------------------------------- | ------------------------------- |
+| `~/apps/logs/app.log`            | the production app, through PM2 |
+| `~/apps/logs/cron.log`           | the [cron jobs](#cron)          |
+| `~/apps/uat-scaffolding/app.log` | the UAT app, through PM2        |
+
+The production logs are outside the app folder, so a deployment and `revert` do not touch them.
+UAT is updated in its folder, which is never replaced, so its log stays there.
+
+A cron job runs `logrotate` with [`logrotate.conf`](./logrotate.conf) every day.
+It copies a log above 2 MB (about 10000 lines) to `<log>.1`, replacing the previous one, and empties the log in place (`copytruncate`).
+
+**Never shorten, copy back or replace an `app.log` in any other way**, as [fail2ban](#fail2ban) watches it.
+If the file gets smaller, its first line changes or another file takes its place, fail2ban reads it again from the start.
+It counts the old failed logins in it as if they had just happened, whatever their timestamps, and so bans legitimate users.
+In its own log (`/var/log/fail2ban.log`) this shows as "Detected a log entry ... before the current time in operation mode. This looks like a timezone problem", although the timezone is correct.
+
+This is how fail2ban 1.0.2 reacts:
+
+| Change of the log                                                  | Old failed logins |
+| ------------------------------------------------------------------ | ----------------- |
+| shortened with `tail` into the same file                           | counted again     |
+| copied (also with `cp -p`) into a folder that replaces the old one | counted again     |
+| emptied in place (logrotate with `copytruncate`)                   | not counted       |
+| reload or restart of fail2ban with an unchanged log                | not counted       |
+
 ## Logs and Data Without SSH
 
 The production logs and data can be read through the app itself, e.g. from a phone or a Claude Code cloud session.
 
 ### Log Endpoint
 
-`GET /api/logs` returns the application log (`~/apps/scaffolding/app.log`, written by PM2) and the log of the cron jobs (`~/apps/scaffolding/cron.log`, see [CRON](#cron)) combined, as plain text without color codes.
+`GET /api/logs` returns the application log (`~/apps/logs/app.log`, written by PM2) and the log of the cron jobs (`~/apps/logs/cron.log`, see [CRON](#cron)) combined, as plain text without color codes.
+Each starts with its previous part, e.g. `app.log.1`, if it has been rotated (see [Log Files](#log-files)).
 Their lines are ordered by time, and those of the cron log are tagged with `[cron]` after the timestamp and level, e.g. `2026-01-01T04:00:00.000Z ERROR [cron] Error in backup task`.
 Lines without a timestamp stay after the line before them.
 With `source=app` or `source=cron` it returns only that log, without tags.
 Only the system administrator and the read-only user may read them (`LOGS_VIEW` permission, see [Roles](../README.md#roles)).
-`LOG_FILE_PATH` in the `.env` changes the application log; the default `app.log` is relative to the app folder PM2 runs in.
+In production `pm2.config.js` sets `LOG_FILE_PATH` to the file that PM2 writes, which takes precedence over the `.env`; without it, as on UAT, the application log is `app.log` in the app folder.
 The cron log is always read as `cron.log` from the folder of the application log, where the crontab writes it.
 A missing log file gives an empty response.
 
@@ -226,16 +255,17 @@ Aside from the application deployment there are some cron jobs which should be c
 The task jobs:
 
 ```txt
-0 4 * * * cd ~/apps/scaffolding && /root/.nvm/versions/node/v26.14.0/bin/node dist/src/tasks/backup/task.js >> cron.log 2>&1
-0 3 * * 1 cd ~/apps/scaffolding && /root/.nvm/versions/node/v26.14.0/bin/node dist/src/tasks/overdue_email/task.js >> cron.log 2>&1
-0 5 1,15 * * cd ~/apps/scaffolding && /root/.nvm/versions/node/v26.14.0/bin/node dist/src/tasks/prepared_orders_mail/task.js >> cron.log 2>&1
+0 4 * * * cd ~/apps/scaffolding && /root/.nvm/versions/node/v26.14.0/bin/node dist/src/tasks/backup/task.js >> ~/apps/logs/cron.log 2>&1
+0 3 * * 1 cd ~/apps/scaffolding && /root/.nvm/versions/node/v26.14.0/bin/node dist/src/tasks/overdue_email/task.js >> ~/apps/logs/cron.log 2>&1
+0 5 1,15 * * cd ~/apps/scaffolding && /root/.nvm/versions/node/v26.14.0/bin/node dist/src/tasks/prepared_orders_mail/task.js >> ~/apps/logs/cron.log 2>&1
 ```
 
-The job to truncate large log files:
+The jobs fail if `~/apps/logs` is missing; every deployment creates it.
+
+The job to rotate large log files (see [Log Files](#log-files)), which needs `logrotate` (`apt-get install -y logrotate`):
 
 ```txt
-0 5 * * * echo "$(tail -n 10000 ~/apps/scaffolding/app.log)" > ~/apps/scaffolding/app.log
-0 5 * * * echo "$(tail -n 10000 ~/apps/scaffolding/cron.log)" > ~/apps/scaffolding/cron.log
+30 5 * * * /usr/sbin/logrotate --state ~/apps/logs/logrotate.state ~/apps/deployment/logrotate.conf
 ```
 
 The certificates are renewed by the job that the [pip installation of certbot](https://certbot.eff.org/instructions?ws=other&os=pip) adds to `/etc/crontab`.
@@ -299,7 +329,7 @@ The app itself does not limit failed logins.
 - Only localhost is never banned, as the admins have dynamic IP addresses.
 
 The configuration is in [`fail2ban/`](./fail2ban), laid out like `/etc/fail2ban`.
-Every deployment replaces `~/apps/deployment/fail2ban/` with it, and `make update` (the `upgrade` step) applies it with `make fail2ban-reload`.
+Every deployment replaces `~/apps/deployment/fail2ban/` with it, and `make update` (the `upgrade` step) and `make revert` apply it with `make fail2ban-reload`.
 That links `jail.local` and every filter into `/etc/fail2ban` (`make fail2ban-link`), removes the links to deleted filters, checks the configuration and reloads fail2ban, so a new filter needs no step on the server.
 The ports of the app are not in the public repository: they are set only on the server, in `/etc/fail2ban/jail.d/scaffolding-ports.local`.
 Without that file the `scaffolding` jail blocks every port.
@@ -322,6 +352,9 @@ fail2ban-client status scaffolding-scanner    # scanner requests and banned addr
 fail2ban-client set scaffolding unbanip <ip>  # e.g. someone who mistyped the app password
 tail -n 50 /var/log/fail2ban.log              # bans, and logins of localhost it ignored
 ```
+
+`unbanip` also deletes the earlier bans of the address, so its next ban starts at an hour again.
+If a user is banned without enough failed logins in the log, see [Log Files](#log-files).
 
 The "fail2ban" tab of the [debug page](#debug-page) and `GET /api/fail2ban/status` show the same without SSH: for each jail the failed logins and the banned addresses, with when each ban started and ends (Unix seconds, `null` for a permanent ban).
 They run `fail2ban-client`, which needs root, as the app runs in production.

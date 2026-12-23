@@ -6,6 +6,10 @@ BACKUP_DIR := $(HOME)/apps/database-backups
 # Number of copies to keep: deploying several times in a row must not push out the copy from before a migration.
 BACKUP_KEEP := 10
 
+# The logs of production, also outside the app folders: fail2ban reads a copied or replaced log again from its
+# start and counts the old failed logins as new ones, so no target may copy, move or rewrite app.log.
+LOG_DIR := $(HOME)/apps/logs
+
 # Pending migrations run on the copied database in the next install, before it is activated.
 # Every step between stopping production and activate-next leaves the live install untouched,
 # so on failure the previous version is started again and production keeps its database.
@@ -13,7 +17,6 @@ update: ensure-pm2 prepare-next stop-production
 	@$(MAKE) backup-database copy-production-state migrate-next || $(MAKE) restart-after-failure
 	$(MAKE) activate-next
 	$(MAKE) start-production
-	$(MAKE) fail2ban-reload
 
 # PM2 is a global npm package, which nvm installs per Node version: after the default Node version
 # changes, `pm2` is missing until it is installed again. Every target that uses PM2 depends on this,
@@ -28,13 +31,20 @@ ensure-pm2:
 	fi
 	@command -v pm2 > /dev/null || (echo "pm2 is still not on the PATH after installing it" && exit 1)
 
-start-production: ensure-pm2
+# Reloads fail2ban too, so that it always watches the log file that pm2.config.js names.
+start-production: ensure-pm2 create-logs
 	pm2 start pm2.config.js
 	pm2 save
+	$(MAKE) fail2ban-reload
+
+# fail2ban only watches files that exist when it loads its configuration, and the cron jobs need the folder.
+create-logs:
+	@mkdir -p $(LOG_DIR)
+	@touch $(LOG_DIR)/app.log $(LOG_DIR)/cron.log
 
 # Applies the fail2ban configuration in this folder: links it into /etc/fail2ban, checks it and reloads fail2ban.
-# A deployment copies a new version of it here, so `update` runs this too; without fail2ban it does nothing.
-fail2ban-reload:
+# A deployment copies a new version of it here, so `start-production` runs this too; without fail2ban it does nothing.
+fail2ban-reload: create-logs
 	@if ! command -v fail2ban-client > /dev/null; then echo "fail2ban is not installed: skipping its reload"; exit 0; fi; \
 		$(MAKE) --no-print-directory fail2ban-link && \
 		fail2ban-client -t && systemctl reload-or-restart fail2ban && systemctl is-active fail2ban
@@ -72,9 +82,6 @@ copy-production-state:
 	cp -r ~/apps/scaffolding/.env ~/apps/next-scaffolding
 	@# copy over the database
 	cp  ~/apps/scaffolding/*.db ~/apps/next-scaffolding
-	@# keep logs across directory swaps
-	@if [ -f "$$HOME/apps/scaffolding/app.log" ]; then cp -p "$$HOME/apps/scaffolding/app.log" "$$HOME/apps/next-scaffolding/app.log"; else touch "$$HOME/apps/next-scaffolding/app.log"; fi
-	@if [ -f "$$HOME/apps/scaffolding/cron.log" ]; then cp -p "$$HOME/apps/scaffolding/cron.log" "$$HOME/apps/next-scaffolding/cron.log"; else touch "$$HOME/apps/next-scaffolding/cron.log"; fi
 
 activate-next:
 	rm -rf ~/apps/backup-scaffolding
@@ -134,5 +141,4 @@ revert: ensure-pm2
 	mv ~/apps/backup-scaffolding ~/apps/scaffolding
 
 	pm2 delete scaffolding || true
-	pm2 start pm2.config.js
-	pm2 save
+	$(MAKE) start-production
