@@ -161,6 +161,27 @@ describe("Logs route", () => {
     expect(response.status).toBe(400);
   });
 
+  test("starts with the lines that logrotate moved to the previous log file", async () => {
+    const rotatedLine = "2026-01-01T09:00:00.000Z INFO  before the rotation";
+    const rotatedCronLine = "2026-01-01T03:00:00.000Z INFO  cron before the rotation";
+    await writeFile(`${logFilePath}.1`, rotatedLine + "\n");
+    await writeFile(`${cronLogFilePath}.1`, rotatedCronLine + "\n");
+    await writeFile(cronLogFilePath, CRON_LOG + "\n");
+    try {
+      const appLines = (await getLogs({ source: "app" })).body.split("\n");
+      expect(appLines[0]).toBe(rotatedLine);
+      expect(appLines[1]).toBe("2026-01-01T10:00:00.000Z INFO  Starting application");
+      expect((await getLogs({ source: "cron" })).body).toBe(`${rotatedCronLine}\n${CRON_LOG}\n`);
+
+      // right after the rotation the log itself is empty
+      await writeFile(logFilePath, "");
+      expect((await getLogs({ source: "app" })).body).toBe(rotatedLine + "\n");
+    } finally {
+      await unlink(`${logFilePath}.1`);
+      await unlink(`${cronLogFilePath}.1`);
+    }
+  });
+
   test("returns an empty body if there is no cron log file", async () => {
     await unlink(cronLogFilePath);
     const response = await getLogs({ source: "cron" });
