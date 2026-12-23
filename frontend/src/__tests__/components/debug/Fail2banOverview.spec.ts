@@ -38,12 +38,20 @@ describe("Fail2banOverview", () => {
     vi.mocked(getFail2banStatus).mockResolvedValue({
       state: "running",
       jails: [
-        { name: "scaffolding", currently_failed: 0, total_failed: 1, total_banned: 0, bans: [] },
+        {
+          name: "scaffolding",
+          currently_failed: 0,
+          total_failed: 1,
+          total_banned: 0,
+          banned_ips: [],
+          bans: [],
+        },
         {
           name: "sshd",
           currently_failed: 2,
           total_failed: 1234,
           total_banned: 3,
+          banned_ips: ["203.0.113.5", "2001:db8::9"],
           bans: [
             // since 30 minutes, for another 30 minutes
             {
@@ -99,10 +107,43 @@ describe("Fail2banOverview", () => {
     ]);
   });
 
+  it("lists only the addresses of a jail with many bans", async () => {
+    const ips = [1, 2, 3, 4, 5, 6].map((host) => `203.0.113.${host}`);
+    vi.mocked(getFail2banStatus).mockResolvedValue({
+      state: "running",
+      jails: [
+        {
+          name: "scaffolding-scanner",
+          currently_failed: 0,
+          total_failed: 60,
+          total_banned: 8,
+          banned_ips: ips,
+          bans: null,
+        },
+      ],
+    });
+    const wrapper = mountComponent();
+    await flushPromises();
+
+    const scanner = jail(wrapper, "scaffolding-scanner");
+    expect(scanner.text()).toContain("6 gesperrte Adressen:");
+    expect(scanner.findAll("li").map((item) => item.text())).toEqual(ips);
+    expect(scanner.find("table").exists()).toBe(false);
+  });
+
   it("names an unknown jail by its jail name", async () => {
     vi.mocked(getFail2banStatus).mockResolvedValue({
       state: "running",
-      jails: [{ name: "nginx", currently_failed: 0, total_failed: 0, total_banned: 0, bans: [] }],
+      jails: [
+        {
+          name: "nginx",
+          currently_failed: 0,
+          total_failed: 0,
+          total_banned: 0,
+          banned_ips: [],
+          bans: [],
+        },
+      ],
     });
     const wrapper = mountComponent();
     await flushPromises();

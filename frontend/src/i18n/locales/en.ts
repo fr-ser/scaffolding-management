@@ -487,6 +487,7 @@ const en: MessageSchema = {
       totalFailed: "Failed attempts since fail2ban started",
       totalBanned: "Bans since fail2ban started",
       noBans: "No banned addresses.",
+      bannedAddresses: "{count} banned addresses:",
       ipAddress: "IP address",
       bannedSince: "Banned since",
       bannedUntil: "Banned until",
