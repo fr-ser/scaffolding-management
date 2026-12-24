@@ -5,6 +5,7 @@ import express from "express";
  * Chrome on Android also cancels the prompt when the user switches to another app, e.g. a password manager.
  * So the page reloads when it becomes visible again, which opens a new prompt.
  * It does not reload right away, as the user could not leave the prompt then.
+ * The font size and the button color are those of the web interface.
  */
 export function getLoginPage(message: string): string {
   return `<!doctype html>
@@ -14,8 +15,8 @@ export function getLoginPage(message: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Anmeldung</title>
 <style>
-body { font: 1.1rem sans-serif; text-align: center; margin: 4rem 1rem }
-button { font: inherit; padding: .75rem 1.5rem }
+body { font: 14px system-ui, sans-serif; text-align: center; margin: 4rem 1rem }
+button { font: inherit; padding: 10px 20px; color: white; background: #10b981; border: 0; border-radius: 6px }
 </style>
 </head>
 <body>
