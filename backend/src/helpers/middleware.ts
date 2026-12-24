@@ -7,6 +7,7 @@ import morgan from "morgan";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import { LogLevel, formatLogLevel, logError, logWarn } from "@/helpers/logging";
+import { getLoginPage } from "@/helpers/loginPage";
 
 export function timeoutCheck(
   req: express.Request,
@@ -123,8 +124,9 @@ export function logoutChallenge(
   res
     .status(401)
     .set("WWW-Authenticate", `Basic realm="${BASIC_AUTH_REALM}"`)
-    .type("text/plain")
-    .send("Sie wurden abgemeldet. Laden Sie die Seite neu, um sich wieder anzumelden.");
+    .send(
+      getLoginPage("Sie wurden abgemeldet. Laden Sie die Seite neu, um sich wieder anzumelden."),
+    );
 }
 
 const SAFE_METHODS = ["GET", "HEAD", "OPTIONS"];

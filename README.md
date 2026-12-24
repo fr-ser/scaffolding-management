@@ -32,6 +32,8 @@ Everyone logs in with HTTP Basic Auth.
 Each role is one login, whose name and password are set in the `.env` file.
 The browser asks for the login and remembers it until it is closed or the user clicks the logout button (the arrow at the top right).
 After the logout the browser asks for a login again, so another user can log in.
+After the login the browser opens the page that was requested.
+Chrome on Android closes the login prompt when the user switches to another app, e.g. a password manager; the app opens it again when the user returns.
 
 | Role                         | Login variables                                  | Access                                                                                             |
 | ---------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
