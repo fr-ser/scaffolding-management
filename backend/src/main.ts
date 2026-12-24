@@ -10,6 +10,7 @@ import { USERS, readOnlyGuard } from "@/authorization";
 import { CRON_LOG_FILE_PATH, LOG_FILE_PATH, STATIC_FILE_ROOT } from "@/config";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
+import { getUnauthorizedResponse } from "@/helpers/loginPage";
 import {
   BASIC_AUTH_REALM,
   apiErrorHandler,
@@ -80,6 +81,7 @@ export function getApp(options?: {
     basicAuth({
       challenge: true,
       realm: BASIC_AUTH_REALM,
+      unauthorizedResponse: getUnauthorizedResponse,
       users: Object.entries(USERS).reduce(
         (acc, [name, { password }]) => {
           acc[name] = password;
