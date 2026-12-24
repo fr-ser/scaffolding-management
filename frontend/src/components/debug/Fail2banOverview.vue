@@ -89,7 +89,13 @@ function formatTime(timestamp: number): string {
           <dt>{{ t("debug.fail2ban.totalBanned") }}</dt>
           <dd>{{ jail.total_banned }}</dd>
         </dl>
-        <p v-if="jail.bans.length === 0" class="text-gray-500">
+        <template v-if="jail.bans === null">
+          <p>{{ t("debug.fail2ban.bannedAddresses", { count: jail.banned_ips.length }) }}</p>
+          <ul class="flex flex-wrap gap-x-4 font-mono text-sm">
+            <li v-for="ip in jail.banned_ips" :key="ip" class="wrap-anywhere">{{ ip }}</li>
+          </ul>
+        </template>
+        <p v-else-if="jail.bans.length === 0" class="text-gray-500">
           {{ t("debug.fail2ban.noBans") }}
         </p>
         <div v-else class="bans">

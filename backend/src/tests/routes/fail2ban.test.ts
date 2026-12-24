@@ -16,6 +16,7 @@ const STATUS: Fail2banStatus = {
       currently_failed: 2,
       total_failed: 7,
       total_banned: 1,
+      banned_ips: ["203.0.113.5"],
       bans: [{ ip: "203.0.113.5", banned_since: 1_797_500_000, banned_until: 1_797_503_600 }],
     },
   ],

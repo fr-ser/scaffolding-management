@@ -146,8 +146,10 @@ export interface Fail2banJail {
   total_failed: number;
   /** Bans since fail2ban started. */
   total_banned: number;
-  /** The current bans, the soonest to end first. */
-  bans: Fail2banBan[];
+  /** The addresses of all current bans. */
+  banned_ips: string[];
+  /** The current bans with their times, the soonest to end first; null if there are too many to show each in detail. */
+  bans: Fail2banBan[] | null;
 }
 
 /** fail2ban on the server: not installed (e.g. in development), not running, or its jails. */
