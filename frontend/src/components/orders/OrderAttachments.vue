@@ -46,7 +46,7 @@ function onUpload(event: FileUploadUploadEvent) {
 }
 
 async function onDeleteClick(fileName: string) {
-  const confirmationResult = confirm.showConfirmation(
+  const confirmationResult = await confirm.showConfirmation(
     t("orders.attachments.deleteConfirmation", { fileName }),
   );
   if (!confirmationResult) return;

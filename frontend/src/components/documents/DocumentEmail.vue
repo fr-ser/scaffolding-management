@@ -134,7 +134,7 @@ async function sendClick() {
   await sendEmail();
 }
 
-// Only the sending, not the confirmation: closing that with its X never resolves it.
+// only the sending, so that the button is not shown as loading during the confirmation
 const { isRunning: isSending, run: sendEmail } = useExclusiveAction(sendDocument);
 
 async function sendDocument() {
