@@ -19,9 +19,17 @@ async function readFileIfExists(filePath: string): Promise<string> {
   }
 }
 
-/** The log including its previous part, which logrotate moves to `<log>.1` (see `deployment/logrotate.conf`). */
+/**
+ * The log including its previous parts: logrotate moves the log to `<log>.1`, and the errors of the `<log>.1`
+ * that it replaces to `<log>.errors` (see `deployment/logrotate.conf`).
+ * Each line is in one file only, and the files follow each other in time.
+ */
 async function readLogFile(logFilePath: string): Promise<string> {
-  return (await readFileIfExists(`${logFilePath}.1`)) + (await readFileIfExists(logFilePath));
+  return (
+    (await readFileIfExists(`${logFilePath}.errors`)) +
+    (await readFileIfExists(`${logFilePath}.1`)) +
+    (await readFileIfExists(logFilePath))
+  );
 }
 
 /**

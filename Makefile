@@ -7,6 +7,11 @@ SSH_HOST ?= $(SSH_USER)@$(SSH_ADDRESS)
 SSH_CMD = ssh$(if $(SSH_PORT), -p $(SSH_PORT))
 SCP_CMD = scp -q$(if $(SSH_PORT), -P $(SSH_PORT))
 
+# Everything of the app that deployments do not swap (see "Data Folder" in deployment/README.md)
+DATA_DIR := ~/apps/data/scaffolding
+# An upload already brings the fail2ban configuration that watches this log, and fail2ban ignores missing files until its next reload.
+CREATE_LOG = mkdir -p $(DATA_DIR)/logs && touch $(DATA_DIR)/logs/app.log
+
 help: ## Show help
 	@echo "Available commands:"
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -74,10 +79,10 @@ deploy-ssh: ## connect to deploy target via ssh
 	$(SSH_CMD) $(SSH_HOST)
 
 deploy-database-to-local: ## copy the production database to the local machine
-	$(SCP_CMD) $(SSH_HOST):~/apps/scaffolding/production.db ./production.db
+	$(SCP_CMD) $(SSH_HOST):$(DATA_DIR)/production.db ./production.db
 
 deploy-database-to-remote: ## copy the local database to the deployment machine
-	$(SCP_CMD) ./production.db $(SSH_HOST):~/apps/scaffolding/production.copy.db
+	$(SCP_CMD) ./production.db $(SSH_HOST):$(DATA_DIR)/production.copy.db
 
 deploy-build: test-all deploy-build-no-test ## Build, test, and upload to production machine
 	@echo ""
@@ -94,7 +99,7 @@ deploy-build-no-test: ## build and upload to production machine, without tests
 deploy-upload: ## upload an existing production build (see build-all) to the production machine
 	@# scp only adds and overwrites files: the fail2ban folder is replaced, so that filters deleted here are
 	@# gone on the server too, and `make fail2ban-reload` of the upgrade removes their links in /etc/fail2ban
-	$(SSH_CMD) $(SSH_HOST) 'rm -rf ~/apps/next-scaffolding ~/apps/deployment/fail2ban && mkdir -p ~/apps/next-scaffolding'
+	$(SSH_CMD) $(SSH_HOST) 'rm -rf ~/apps/next-scaffolding ~/apps/deployment/fail2ban && mkdir -p ~/apps/next-scaffolding && $(CREATE_LOG)'
 	$(SCP_CMD) -r ./backend/dist $(SSH_HOST):~/apps/next-scaffolding
 	$(SCP_CMD) ./backend/package*.json $(SSH_HOST):~/apps/next-scaffolding
 	$(SCP_CMD) -r ./deployment $(SSH_HOST):~/apps
@@ -110,11 +115,11 @@ deploy-read-version: ## read the deployed version from the server and the commit
 deploy-upgrade: ## update the application and run pending database migrations on the deployment target - causes downtime
 	$(SSH_CMD) $(SSH_HOST) 'cd ~/apps/deployment && make update'
 
-deploy-revert: ## roll back to the previous version on the deployment target - causes downtime
+deploy-revert: ## roll back to the previous version (and its database if the last upgrade ran migrations) on the deployment target - causes downtime
 	$(SSH_CMD) $(SSH_HOST) 'cd ~/apps/deployment && make revert'
 
 uat-deploy: uat-build-no-test ## Build and upload to UAT machine
-	$(SSH_CMD) $(SSH_HOST) 'mkdir -p ~/apps/uat-scaffolding'
+	$(SSH_CMD) $(SSH_HOST) 'mkdir -p ~/apps/uat-scaffolding && $(CREATE_LOG)'
 	$(SCP_CMD) -r ./backend/dist $(SSH_HOST):~/apps/uat-scaffolding
 	$(SCP_CMD) ./backend/package*.json $(SSH_HOST):~/apps/uat-scaffolding
 	$(SCP_CMD) -r ./deployment $(SSH_HOST):~/apps

@@ -9,11 +9,43 @@ When the environment files need to be updated it has to be done in two places:
   - Local deployments need it in the repository root before building
   - CI deployments write it from the `ENV_PRODUCTION` secret of the `production` GitHub environment (paste the full file content there)
 
-- `.env` - remote
+- `~/apps/data/scaffolding/.env` - remote
   - This needs to be done on the remote before restarting the backend
-  - Each upgrade carries it over from the previous install
+  - It is in the [data folder](#data-folder), so upgrades and reverts leave it alone
 
 All variables, required and optional, are listed in [Configuration](../DEVELOPMENT.md#configuration).
+
+## Data Folder
+
+Everything the app writes, and its `.env`, is in `~/apps/data/scaffolding/` on the server, outside the app folders (`scaffolding`, `next-scaffolding` and `backup-scaffolding`), which upgrades and reverts swap:
+
+| File                     | Content                                                                                              |
+| ------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `.env`                   | The [environment](#environment) of the backend                                                       |
+| `production.db`          | The live database                                                                                    |
+| `backup-production.db`   | The database from before the last upgrade, for a revert; only exists if that upgrade ran migrations  |
+| `next-production.db`     | The copy an upgrade runs migrations on; only stays after a failed upgrade, until the next one        |
+| `reverted-production.db` | The database that the last revert replaced, with the data entered between the upgrade and the revert |
+| `logs/`                  | The [logs](#log-files)                                                                               |
+
+`pm2.config.js` passes the paths of the `.env`, the database and the log to the app as `CONFIG_PATH`, `DB_PATH` and `LOG_FILE_PATH`.
+They take precedence over the `.env`, so a `DB_PATH` in it has no effect in production.
+The [cron jobs](#cron) get the same paths through `run-task.js`.
+`backend/src/tests/deployment.test.ts` checks that all scripts agree on the paths, and runs upgrades and reverts in a temporary folder.
+
+These are not in the data folder:
+
+- the [images](#images-logo-and-favicon), which belong to the served files of an install and are copied by every upgrade
+- the [database backups](#database-backups-on-the-server) in `~/apps/database-backups/` and the certificates in `/etc/letsencrypt/`, which deployments do not swap either
+- the data of [UAT](#uat-environment), whose folder is updated in place
+
+Never move, replace or delete a database without the files that SQLite may keep next to it (`production.db-journal`, or `-wal` and `-shm`): they belong to an interrupted write, and SQLite would apply them to another database at the same path.
+`sh ~/apps/deployment/move-database.sh <database> <new path>` takes care of them.
+
+Up to December 2026 the `.env` and the database were in the app folder, copied by every upgrade, and the logs were in `~/apps/logs`.
+The first upgrade with the data folder moves the `.env` and the database and copies the logs (`prepare-data.sh`), without overwriting files that are already there.
+A revert to a version from before the data folder works, because it keeps the current `~/apps/deployment` folder and those versions understand the three variables too.
+Do not upload such an old version again, as that brings its own `deployment` folder, which looks for the data in the app folder.
 
 ## Images (Logo and Favicon)
 
@@ -34,7 +66,7 @@ Choose one of these actions:
 - `deploy` - run all tests, build, upload, and activate the new version (causes brief downtime)
 - `upload` - run all tests, build, and upload without activating
 - `upgrade` - activate the previously uploaded version (causes brief downtime)
-- `revert` - roll back to the previous version, including its database (causes brief downtime, see below)
+- `revert` - roll back to the previous version (causes brief downtime, see [Reverting](#reverting))
 
 Every upgrade backs up the database on the server first and runs pending migrations (see [Database Migrations](#database-migrations)).
 
@@ -89,7 +121,7 @@ This needs SSH access to the server and the `SSH_USER`, `SSH_ADDRESS`, and `SSH_
 
 - `make deploy-build` runs all tests, builds, and uploads the new version
 - `make deploy-upgrade` activates it and runs pending migrations (causes brief downtime)
-- `make deploy-revert` rolls back to the previous version
+- `make deploy-revert` rolls back to the previous version (see [Reverting](#reverting))
 
 ## Deployed Version
 
@@ -100,22 +132,24 @@ On the server, the file is `~/apps/scaffolding/dist/build-info.txt` (and `~/apps
 ## Database Migrations
 
 Migrations never run on application startup, but every upgrade runs the pending ones, so there is no separate release variant for them.
-An upgrade stops production, backs up the database (see below), and copies it into the uploaded version in `~/apps/next-scaffolding`.
-It then runs the pending migrations on that copy, which does nothing if there are none.
-If it applied any, it checks the result with SQLite's integrity and foreign key checks.
-Only if all of that succeeds does it activate the new version and start the app again.
+An upgrade stops production, backs up the database (see below), and copies it to `next-production.db` in the [data folder](#data-folder).
+It then runs the pending migrations on that copy.
+If there are none, it deletes the copy and the live database stays as it is.
+If it applied any, it checks the copy with SQLite's integrity and foreign key checks.
+Only if all of that succeeds does it activate the new version, put the migrated copy in place of the live database (which becomes `backup-production.db`), and start the app again.
 
 Before any of that it makes sure `pm2` is on the PATH and installs it with `npm install -g pm2` if not.
 nvm installs global packages per Node version, so after changing the default Node version on the server PM2 is missing until it is installed again.
 The deployment that installs it also runs `pm2 update`, which restarts the PM2 daemon and its apps with the new Node version.
 
 If any step after stopping production fails, the new version is not activated: the previous version is started again with its untouched database, and the deployment reports the failure.
-The uploaded version stays in `~/apps/next-scaffolding` for investigation.
+The uploaded version stays in `~/apps/next-scaffolding` and the copy of the database in `next-production.db` for investigation.
+If the `.env` or the database is missing, the upgrade fails before it stops production.
 
 Test the migration on UAT first: `cd ~/apps/deployment && make migrate-uat`.
 
 On the server, `cd ~/apps/deployment && make backup-database`, `make check-database`, or `make migrate` run a single step against the active install.
-They use the compiled datasource in `dist/`, as production has no TypeScript sources: never use the backend development migration command on deployed data.
+`make migrate` uses the compiled datasource in `dist/`, as production has no TypeScript sources: never use the backend development migration command on deployed data.
 
 ## Database Backups on the Server
 
@@ -125,33 +159,44 @@ The 10 newest copies are kept, so deploying several times in a row does not lose
 These copies are in addition to the nightly Dropbox backup (see CRON below).
 
 `make list-database-backups` lists them, newest first.
-To restore one, stop the app, copy it over the live database (`DB_PATH` in `~/apps/scaffolding/.env`), and start the app again:
+To restore one, stop the app, move the live database away, copy the backup in its place, and start the app again:
 
 ```bash
 cd ~/apps/deployment
 pm2 stop scaffolding
-cp ~/apps/database-backups/<time>_<commit>.db ~/apps/scaffolding/production.db
+sh move-database.sh ~/apps/data/scaffolding/production.db ~/apps/data/scaffolding/replaced-production.db
+cp ~/apps/database-backups/<time>_<commit>.db ~/apps/data/scaffolding/production.db
 pm2 start scaffolding
 ```
 
 Make sure the restored database matches the schema of the running version: the commit in the file name tells which version it belongs to.
 
-`revert` swaps back the whole previous install including its database, so data entered since the last upgrade is lost.
-Before reverting, take a copy with `make backup-database` if that data might be needed.
+## Reverting
+
+`revert` swaps back the previous version, which can be done once per upgrade.
+It never changes the `.env`, and what happens to the database depends on the last upgrade:
+
+- If it ran no migrations, the current database stays, with all data entered since then.
+- If it ran migrations, the previous version may not work with the current database, so the one from before the upgrade comes back.
+  The data entered since then is no longer in the app, but the replaced database stays as `reverted-production.db` in the [data folder](#data-folder) until the next such revert.
+
+Without a previous version it fails before it stops the app.
 
 ## Log Files
 
-| Log                              | Written by                      |
-| -------------------------------- | ------------------------------- |
-| `~/apps/logs/app.log`            | the production app, through PM2 |
-| `~/apps/logs/cron.log`           | the [cron jobs](#cron)          |
-| `~/apps/uat-scaffolding/app.log` | the UAT app, through PM2        |
+| Log                                     | Written by                      |
+| --------------------------------------- | ------------------------------- |
+| `~/apps/data/scaffolding/logs/app.log`  | the production app, through PM2 |
+| `~/apps/data/scaffolding/logs/cron.log` | the [cron jobs](#cron)          |
+| `~/apps/uat-scaffolding/app.log`        | the UAT app, through PM2        |
 
-The production logs are outside the app folder, so a deployment and `revert` do not touch them.
+The production logs are in the [data folder](#data-folder), so a deployment and `revert` do not touch them.
 UAT is updated in its folder, which is never replaced, so its log stays there.
 
 A cron job runs `logrotate` with [`logrotate.conf`](./logrotate.conf) every day.
 It copies a log above 2 MB (about 10000 lines) to `<log>.1`, replacing the previous one, and empties the log in place (`copytruncate`).
+The errors of the replaced `<log>.1` move to `<log>.errors` (`keep-old-errors.sh`), which keeps the newest 1 MB, so errors stay for much longer than the other lines.
+These are the lines with the level `ERROR` and the `FATAL ERROR` line that Node.js itself writes when it runs out of memory.
 
 **Never shorten, copy back or replace an `app.log` in any other way**, as [fail2ban](#fail2ban) watches it.
 If the file gets smaller, its first line changes or another file takes its place, fail2ban reads it again from the start.
@@ -166,6 +211,11 @@ This is how fail2ban 1.0.2 reacts:
 | copied (also with `cp -p`) into a folder that replaces the old one | counted again     |
 | emptied in place (logrotate with `copytruncate`)                   | not counted       |
 | reload or restart of fail2ban with an unchanged log                | not counted       |
+| the same lines in a log at a new path                              | counted again     |
+
+So when the path of a log changes, start with an empty log and make the old one its `<log>.1`, which fail2ban does not read.
+If a log is missing when fail2ban loads its configuration, it does not watch it until the next reload, and if all logs of a jail are missing it does not start at all, not even its `sshd` jail.
+So the uploads, which bring the configuration, and `make start-production` create the production log.
 
 ## Logs and Data Without SSH
 
@@ -173,8 +223,8 @@ The production logs and data can be read through the app itself, e.g. from a pho
 
 ### Log Endpoint
 
-`GET /api/logs` returns the application log (`~/apps/logs/app.log`, written by PM2) and the log of the cron jobs (`~/apps/logs/cron.log`, see [CRON](#cron)) combined, as plain text without color codes.
-Each starts with its previous part, e.g. `app.log.1`, if it has been rotated (see [Log Files](#log-files)).
+`GET /api/logs` returns the application log (`app.log`, written by PM2) and the log of the cron jobs (`cron.log`, see [CRON](#cron)) combined, as plain text without color codes.
+Each starts with its previous parts if it has been rotated: the old errors, e.g. `app.log.errors`, and then the previous log, e.g. `app.log.1` (see [Log Files](#log-files)).
 Their lines are ordered by time, and those of the cron log are tagged with `[cron]` after the timestamp and level, e.g. `2026-01-01T04:00:00.000Z ERROR [cron] Error in backup task`.
 Lines without a timestamp stay after the line before them.
 With `source=app` or `source=cron` it returns only that log, without tags.
@@ -255,17 +305,18 @@ Aside from the application deployment there are some cron jobs which should be c
 The task jobs:
 
 ```txt
-0 4 * * * cd ~/apps/scaffolding && /root/.nvm/versions/node/v26.14.0/bin/node dist/src/tasks/backup/task.js >> ~/apps/logs/cron.log 2>&1
-0 3 * * 1 cd ~/apps/scaffolding && /root/.nvm/versions/node/v26.14.0/bin/node dist/src/tasks/overdue_email/task.js >> ~/apps/logs/cron.log 2>&1
-0 5 1,15 * * cd ~/apps/scaffolding && /root/.nvm/versions/node/v26.14.0/bin/node dist/src/tasks/prepared_orders_mail/task.js >> ~/apps/logs/cron.log 2>&1
+0 4 * * * /root/.nvm/versions/node/v26.14.0/bin/node ~/apps/deployment/run-task.js backup >> ~/apps/data/scaffolding/logs/cron.log 2>&1
+0 3 * * 1 /root/.nvm/versions/node/v26.14.0/bin/node ~/apps/deployment/run-task.js overdue_email >> ~/apps/data/scaffolding/logs/cron.log 2>&1
+0 5 1,15 * * /root/.nvm/versions/node/v26.14.0/bin/node ~/apps/deployment/run-task.js prepared_orders_mail >> ~/apps/data/scaffolding/logs/cron.log 2>&1
 ```
 
-The jobs fail if `~/apps/logs` is missing; every deployment creates it.
+[`run-task.js`](./run-task.js) runs the task of the active version with the `.env` and the database in the [data folder](#data-folder), which it takes from `pm2.config.js`.
+Without it a task finds no `.env` and fails.
 
 The job to rotate large log files (see [Log Files](#log-files)), which needs `logrotate` (`apt-get install -y logrotate`):
 
 ```txt
-30 5 * * * /usr/sbin/logrotate --state ~/apps/logs/logrotate.state ~/apps/deployment/logrotate.conf
+30 5 * * * /usr/sbin/logrotate --state ~/apps/data/scaffolding/logs/logrotate.state ~/apps/deployment/logrotate.conf
 ```
 
 The certificates are renewed by the job that the [pip installation of certbot](https://certbot.eff.org/instructions?ws=other&os=pip) adds to `/etc/crontab`.
@@ -349,6 +400,7 @@ To check it and lift a ban:
 fail2ban-client status sshd
 fail2ban-client status scaffolding            # failed logins and banned addresses
 fail2ban-client status scaffolding-scanner    # scanner requests and banned addresses
+fail2ban-client get scaffolding logpath       # the logs it reads: production and UAT
 fail2ban-client set scaffolding unbanip <ip>  # e.g. someone who mistyped the app password
 tail -n 50 /var/log/fail2ban.log              # bans, and logins of localhost it ignored
 ```

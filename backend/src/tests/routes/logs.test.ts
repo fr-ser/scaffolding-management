@@ -182,6 +182,21 @@ describe("Logs route", () => {
     }
   });
 
+  test("starts with the errors that were kept from even older log files", async () => {
+    const oldError = "2025-12-01T10:00:00.000Z ERROR an old error";
+    const rotatedLine = "2026-01-01T09:00:00.000Z INFO  before the rotation";
+    await writeFile(`${logFilePath}.errors`, oldError + "\n");
+    await writeFile(`${logFilePath}.1`, rotatedLine + "\n");
+    try {
+      const lines = (await getLogs({})).body.split("\n");
+      expect(lines.slice(0, 2)).toEqual([oldError, rotatedLine]);
+      expect((await getLogs({ level: "error" })).body.split("\n")[0]).toBe(oldError);
+    } finally {
+      await unlink(`${logFilePath}.errors`);
+      await unlink(`${logFilePath}.1`);
+    }
+  });
+
   test("returns an empty body if there is no cron log file", async () => {
     await unlink(cronLogFilePath);
     const response = await getLogs({ source: "cron" });
