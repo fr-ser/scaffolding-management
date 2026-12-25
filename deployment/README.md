@@ -243,7 +243,7 @@ Be aware of two things:
 The app has a page at `/debug` with four tabs.
 "Aktivität" opens first and shows the two overviews above as tables: the latest page load of each user, with its device and the full user agent as tooltip, and for each major entity when its newest row was created, the most recently created first, both with the time in German local time and how long ago it was.
 "Logs" shows the application and the cron log combined, with a quick filter for the level ("Alle", "Warnungen und Fehler", "Nur Fehler") that searches right away, a form for the other filters (e.g. `\[cron\]` to include or exclude the cron lines), a scrollable result, and a button that downloads the logs of the last search.
-"fail2ban" shows the status of [fail2ban](#fail2ban): for each jail the failed logins and the banned addresses, or that fail2ban is not installed or not running.
+"fail2ban" shows the status of [fail2ban](#fail2ban): for each jail the failed logins, its configuration (e.g. how many failed logins lead to a ban and how long it lasts) and the banned addresses, or that fail2ban is not installed or not running.
 "SQL" runs read-only queries as described above (Ctrl/Cmd + Enter runs them) and shows the result as a table.
 Only the system administrator sees the page, through the "Debug" item in the menu bar; the read-only user uses the endpoints above instead.
 Both logins are optional and enabled in the `.env` (see [Configuration](../DEVELOPMENT.md#configuration)).
@@ -356,8 +356,10 @@ tail -n 50 /var/log/fail2ban.log              # bans, and logins of localhost it
 `unbanip` also deletes the earlier bans of the address, so its next ban starts at an hour again.
 If a user is banned without enough failed logins in the log, see [Log Files](#log-files).
 
-The "fail2ban" tab of the [debug page](#debug-page) and `GET /api/fail2ban/status` show the same without SSH: for each jail the failed logins and the banned addresses, with when each ban started and ends (Unix seconds, `null` for a permanent ban).
+The "fail2ban" tab of the [debug page](#debug-page) and `GET /api/fail2ban/status` show the same without SSH: for each jail the failed logins, its configuration and the banned addresses, with when each ban started and ends (Unix seconds, `null` for a permanent ban).
 A jail with more than 5 banned addresses lists only the addresses (`bans` is `null`, `banned_ips` has them all); `fail2ban-client get <jail> banip --with-time` prints their times.
+The configuration (`config`, durations in seconds) is what `fail2ban-client -d` reads from the files in `/etc/fail2ban`, including those that only exist on the server, so a change shows up there before `make fail2ban-reload` applies it.
+If it cannot be read, `config` is `null` and the log says why.
 They run `fail2ban-client`, which needs root, as the app runs in production.
 Only the system administrator and the read-only user may use them (`LOGS_VIEW` permission).
 

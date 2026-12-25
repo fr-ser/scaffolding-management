@@ -18,6 +18,14 @@ const STATUS: Fail2banStatus = {
       total_banned: 1,
       banned_ips: ["203.0.113.5"],
       bans: [{ ip: "203.0.113.5", banned_since: 1_797_500_000, banned_until: 1_797_503_600 }],
+      config: {
+        max_retry: 5,
+        find_time: 3600,
+        ban_time: 3600,
+        ban_time_increment: true,
+        max_ban_time: 604800,
+        ignored_ips: ["127.0.0.1/8"],
+      },
     },
   ],
 };

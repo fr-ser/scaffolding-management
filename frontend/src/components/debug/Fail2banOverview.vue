@@ -4,8 +4,8 @@ import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { getErrorDetail, getFail2banStatus } from "@/backendClient";
-import type { Fail2banStatus } from "@/global/types/backendTypes";
-import { formatRelativeTime, formatTimestamp } from "@/helpers/timestamps";
+import type { Fail2banJailConfig, Fail2banStatus } from "@/global/types/backendTypes";
+import { formatDuration, formatRelativeTime, formatTimestamp } from "@/helpers/timestamps";
 
 const { t, te } = useI18n();
 
@@ -37,6 +37,18 @@ async function load() {
 }
 
 onMounted(load);
+
+function formatBanTime(seconds: number | null): string {
+  return seconds === null ? t("debug.fail2ban.permanent") : formatDuration(seconds);
+}
+
+function describeRepeatedBans(config: Fail2banJailConfig): string {
+  if (!config.ban_time_increment) return t("debug.fail2ban.repeatedBansSame");
+  if (config.max_ban_time === null) return t("debug.fail2ban.repeatedBansLonger");
+  return t("debug.fail2ban.repeatedBansLongerUpTo", {
+    duration: formatDuration(config.max_ban_time),
+  });
+}
 
 function formatTime(timestamp: number): string {
   return `${formatTimestamp(timestamp)} (${formatRelativeTime(timestamp, loadedAt.value)})`;
@@ -89,6 +101,27 @@ function formatTime(timestamp: number): string {
           <dt>{{ t("debug.fail2ban.totalBanned") }}</dt>
           <dd>{{ jail.total_banned }}</dd>
         </dl>
+        <h3 class="text-sm font-bold">{{ t("debug.fail2ban.configuration") }}</h3>
+        <p v-if="jail.config === null" class="text-gray-500">
+          {{ t("debug.fail2ban.noConfiguration") }}
+        </p>
+        <dl v-else class="configuration">
+          <dt>{{ t("debug.fail2ban.maxRetry") }}</dt>
+          <dd>{{ jail.config.max_retry }}</dd>
+          <dt>{{ t("debug.fail2ban.findTime") }}</dt>
+          <dd>{{ formatDuration(jail.config.find_time) }}</dd>
+          <dt>{{ t("debug.fail2ban.banTime") }}</dt>
+          <dd>{{ formatBanTime(jail.config.ban_time) }}</dd>
+          <!-- a permanent ban cannot be followed by another -->
+          <template v-if="jail.config.ban_time !== null">
+            <dt>{{ t("debug.fail2ban.repeatedBans") }}</dt>
+            <dd>{{ describeRepeatedBans(jail.config) }}</dd>
+          </template>
+          <dt>{{ t("debug.fail2ban.ignoredAddresses") }}</dt>
+          <dd>
+            {{ jail.config.ignored_ips.join(", ") || t("debug.fail2ban.noIgnoredAddresses") }}
+          </dd>
+        </dl>
         <template v-if="jail.bans === null">
           <p>{{ t("debug.fail2ban.bannedAddresses", { count: jail.banned_ips.length }) }}</p>
           <ul class="flex flex-wrap gap-x-4 font-mono text-sm">
@@ -137,7 +170,8 @@ function formatTime(timestamp: number): string {
 </template>
 
 <style scoped>
-.counters {
+.counters,
+.configuration {
   display: grid;
   grid-template-columns: auto auto;
   justify-content: start;
