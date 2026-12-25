@@ -13,6 +13,7 @@ import { createOffer, deleteSubOrder, isAppErrorCode, updateOffer } from "@/back
 import CreateDocumentButton from "@/components/orders/CreateDocumentButton.vue";
 import SubOrderPositions from "@/components/orders/SubOrderPositions.vue";
 import useConfirmations from "@/composables/useConfirmations";
+import useExclusiveAction from "@/composables/useExclusiveAction";
 import useNotifications from "@/composables/useNotifications";
 import { getAutomaticRentalNote, useOfferValidation } from "@/composables/useOrderLogic";
 import { getInvoiceNetSum } from "@/global/invoiceCalculations";
@@ -74,7 +75,9 @@ async function onDeleteOffer() {
 
 const validation = useOfferValidation();
 
-async function onSaveOffer() {
+const { isRunning: isSaving, run: onSaveOffer } = useExclusiveAction(saveOffer);
+
+async function saveOffer() {
   const payloadItems: OfferItemCreate[] = [...offerItemsArray.value];
   if (hasAutomaticRentalNote.value) {
     payloadItems.push(getAutomaticRentalNote(getInvoiceNetSum(offerItemsArray.value)));
@@ -123,7 +126,7 @@ function onUpdatePositions(positions: OfferItemCreate[]) {
       text
       raised
     />
-    <Button @click="onSaveOffer" :label="t('offers.save')" text raised />
+    <Button @click="onSaveOffer" :loading="isSaving" :label="t('offers.save')" text raised />
   </div>
   <section
     class="mt-10 flex flex-col justify-items-start gap-x-2 gap-y-6 sm:flex-row sm:flex-wrap sm:items-center"

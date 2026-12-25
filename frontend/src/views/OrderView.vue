@@ -25,6 +25,7 @@ import OfferEdit from "@/components/orders/OfferEdit.vue";
 import OrderAttachments from "@/components/orders/OrderAttachments.vue";
 import OrderDocuments from "@/components/orders/OrderDocuments.vue";
 import OverdueNoticeEdit from "@/components/orders/OverdueNoticeEdit.vue";
+import useExclusiveAction from "@/composables/useExclusiveAction";
 import useNotifications from "@/composables/useNotifications";
 import useOrderLogic, { useOrderValidation } from "@/composables/useOrderLogic";
 import { formatIsoDateString } from "@/global/helpers";
@@ -119,7 +120,9 @@ type SubOrderTabData = {
 // Above this count, group by document type so the tab row stays readable.
 const directTabThreshold = 4;
 
-const onSaveOrder = async () => {
+const { isRunning: isSaving, run: onSaveOrder } = useExclusiveAction(saveOrder);
+
+async function saveOrder() {
   // Only the order fields: orderInfo also holds the loaded client and sub-orders.
   const order = orderInfo.value;
   const payload = validation.validateAndCleanPayload<OrderCreate>({
@@ -138,10 +141,11 @@ const onSaveOrder = async () => {
     notifications.showNotification(t("orders.saved"));
   } else {
     await createOrder(payload);
-    router.push(getOrderListPath());
     notifications.showNotification(t("orders.created"));
+    // awaited, as the save button could create another order until the page is left
+    await router.push(getOrderListPath());
   }
-};
+}
 
 async function loadOrderData() {
   const newOrder = await getOrder(route.params.id as string);
@@ -383,6 +387,7 @@ const groupedTabData = computed(() =>
     <Button
       v-if="userStore.permissions.includes(UserPermissions.ORDERS_UPDATE)"
       @click="onSaveOrder"
+      :loading="isSaving"
       type="button"
       :label="t('orders.save')"
       data-testid="order-save-button"

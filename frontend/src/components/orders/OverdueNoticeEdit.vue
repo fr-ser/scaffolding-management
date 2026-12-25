@@ -21,6 +21,7 @@ import {
 } from "@/backendClient";
 import CreateDocumentButton from "@/components/orders/CreateDocumentButton.vue";
 import useConfirmations from "@/composables/useConfirmations";
+import useExclusiveAction from "@/composables/useExclusiveAction";
 import useNotifications from "@/composables/useNotifications";
 import { useOverdueNoticeValidation } from "@/composables/useOrderLogic";
 import { formatIsoDateString, formatNumber, getVatRate } from "@/global/helpers";
@@ -138,7 +139,9 @@ async function onClickedDelete() {
 
 const validation = useOverdueNoticeValidation();
 
-async function onClickSave() {
+const { isRunning: isSaving, run: onClickSave } = useExclusiveAction(saveOverdueNotice);
+
+async function saveOverdueNotice() {
   const payload = validation.validateAndCleanPayload({
     order_id: props.order.id,
     payments_until: paymentsUntil.value ? formatDateToIsoString(paymentsUntil.value) : "",
@@ -196,7 +199,13 @@ async function onClickSave() {
       text
       raised
     />
-    <Button @click="onClickSave" :label="t('overdueNotices.save')" text raised />
+    <Button
+      @click="onClickSave"
+      :loading="isSaving"
+      :label="t('overdueNotices.save')"
+      text
+      raised
+    />
   </div>
   <!-- wraps only from sm: in a wrapping column the fields keep their own width and stick out of a phone screen -->
   <!-- the inputs of InputNumber need a relative width to shrink with them -->

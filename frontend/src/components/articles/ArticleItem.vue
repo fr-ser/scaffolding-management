@@ -13,6 +13,7 @@ import { createArticle, deleteArticle, updateArticle } from "@/backendClient";
 import UnitSelect from "@/components/common/UnitSelect.vue";
 import { useArticleValidation } from "@/composables/useArticleLogic";
 import useConfirmations from "@/composables/useConfirmations";
+import useExclusiveAction from "@/composables/useExclusiveAction";
 import useNotifications from "@/composables/useNotifications";
 import type { Article } from "@/global/types/entities";
 import { getEnumOptions } from "@/i18n/enums";
@@ -29,24 +30,29 @@ const confirm = useConfirmations();
 const notifications = useNotifications();
 
 const editableArticle = ref(props.article);
+// until the list is reloaded, saving a just created article again must update it
+const isNewArticle = ref(props.isNew);
 
 const validation = useArticleValidation();
 
-const onClickSave = async () => {
+const { isRunning: isSaving, run: onClickSave } = useExclusiveAction(saveArticle);
+
+async function saveArticle() {
   const payload = validation.validateAndCleanPayload(editableArticle.value);
   if (!payload) return;
 
-  if (props.isNew) {
+  if (isNewArticle.value) {
     // The placeholder article also holds frontend state (e.g. isNew), which the backend rejects.
     const { kind, title, description, unit, price } = payload;
-    await createArticle({ kind, title, description, unit, price });
+    editableArticle.value = await createArticle({ kind, title, description, unit, price });
+    isNewArticle.value = false;
     notifications.showNotification(t("articles.created"));
     emit("reloadArticleView");
   } else {
     await updateArticle(`${payload.id}`, payload);
     notifications.showNotification(t("common.changesSaved"));
   }
-};
+}
 
 async function onClickDelete() {
   const confirmationResult = await confirm.showConfirmation(t("articles.deleteConfirmation"));
@@ -65,7 +71,7 @@ async function onClickDelete() {
 <template>
   <Card>
     <template #content>
-      <div v-if="isNew" class="flex justify-center mb-3 py-1.5 bg-green-100">
+      <div v-if="isNewArticle" class="flex justify-center mb-3 py-1.5 bg-green-100">
         {{ t("articles.new") }}
       </div>
       <form class="flex flex-row flex-wrap gap-x-3 gap-y-6 pt-4">
@@ -120,7 +126,7 @@ async function onClickDelete() {
           <div class="flex flex-row flex-wrap justify-end">
             <Button
               @click="onClickDelete"
-              v-if="!isNew"
+              v-if="!isNewArticle"
               icon="pi pi-times"
               severity="danger"
               text
@@ -130,6 +136,7 @@ async function onClickDelete() {
             />
             <Button
               @click="onClickSave"
+              :loading="isSaving"
               icon="pi pi-save"
               text
               rounded

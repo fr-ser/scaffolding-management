@@ -1,4 +1,4 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -121,5 +121,18 @@ describe("DocumentEmail", () => {
 
     expect(showNotification).toHaveBeenCalledWith("Bitte geben Sie eine Nachricht an.", "error");
     expect(sendDocumentAsEmail).not.toHaveBeenCalled();
+  });
+
+  it("sends the e-mail only once while it is being sent", async () => {
+    vi.mocked(sendDocumentAsEmail).mockReturnValueOnce(new Promise(() => {}));
+    const wrapper = mountEmail(DocumentKind.invoice, "2026-12-01T12:00:00.000Z");
+    const sendButton = wrapper.findAll("button").find((button) => button.text() === "Senden");
+
+    void sendButton?.trigger("click");
+    void sendButton?.trigger("click");
+    await flushPromises();
+
+    expect(sendDocumentAsEmail).toHaveBeenCalledTimes(1);
+    expect(sendButton?.attributes("disabled")).toBeDefined();
   });
 });

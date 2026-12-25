@@ -8,7 +8,7 @@ export default function useConfirmations() {
 
   return {
     async showConfirmation(message: string) {
-      return new Promise((resolve) => {
+      return new Promise<boolean>((resolve) => {
         confirm.require({
           message,
           header: t("confirmation.header"),
@@ -18,6 +18,8 @@ export default function useConfirmations() {
           acceptLabel: t("confirmation.accept"),
           accept: () => resolve(true),
           reject: () => resolve(false),
+          // closed with the X or the Escape key, which calls neither of the above
+          onHide: () => resolve(false),
         });
       });
     },
