@@ -1,20 +1,33 @@
 .PHONY: *
 
-# Database copies taken on every deployment, kept outside the app folders so that
-# swapping or deleting those folders (activate-next, revert) never touches them.
+# The .env, the database and the logs are outside the app folders, which activate-next and revert swap
+# (see "Data Folder" in README.md; keep the path in step with pm2.config.js and prepare-data.sh).
+DATA_DIR := $(HOME)/apps/data/scaffolding
+DATABASE := $(DATA_DIR)/production.db
+# the migrated copy, until activate-next puts it in place
+NEXT_DATABASE := $(DATA_DIR)/next-production.db
+# the database from before the last upgrade, for revert; it only exists if that upgrade ran migrations
+BACKUP_DATABASE := $(DATA_DIR)/backup-production.db
+# the database that the last revert replaced
+REVERTED_DATABASE := $(DATA_DIR)/reverted-production.db
+# The live database, for recipes that run in an install: between the upload and the activation of the first version
+# with the data folder, these scripts are already on the server, but the database is still in the app folder.
+FIND_DATABASE = if [ -e $(DATABASE) ]; then echo $(DATABASE); else cd ~/apps/scaffolding && node ../deployment/database.js install-path; fi
+
+# Database copies taken on every deployment.
 BACKUP_DIR := $(HOME)/apps/database-backups
 # Number of copies to keep: deploying several times in a row must not push out the copy from before a migration.
 BACKUP_KEEP := 10
 
-# The logs of production, also outside the app folders: fail2ban reads a copied or replaced log again from its
-# start and counts the old failed logins as new ones, so no target may copy, move or rewrite app.log.
-LOG_DIR := $(HOME)/apps/logs
+# fail2ban reads a copied or replaced log again from its start and counts the old failed logins as new ones,
+# so no target may copy, move or rewrite app.log.
+LOG_DIR := $(DATA_DIR)/logs
 
-# Pending migrations run on the copied database in the next install, before it is activated.
-# Every step between stopping production and activate-next leaves the live install untouched,
-# so on failure the previous version is started again and production keeps its database.
-update: ensure-pm2 prepare-next stop-production
-	@$(MAKE) backup-database copy-production-state migrate-next || $(MAKE) restart-after-failure
+# Pending migrations run on a copy of the database, which replaces it when the new version is activated.
+# Every step between stopping production and activate-next leaves the live version and its database unchanged,
+# so on failure the previous version is started again with it.
+update: ensure-pm2 prepare-next check-data
+	@$(MAKE) prepare-data backup-database migrate-next || $(MAKE) restart-after-failure
 	$(MAKE) activate-next
 	$(MAKE) start-production
 
@@ -32,12 +45,21 @@ ensure-pm2:
 	@command -v pm2 > /dev/null || (echo "pm2 is still not on the PATH after installing it" && exit 1)
 
 # Reloads fail2ban too, so that it always watches the log file that pm2.config.js names.
-start-production: ensure-pm2 create-logs
+start-production: ensure-pm2 prepare-data create-logs
 	pm2 start pm2.config.js
 	pm2 save
 	$(MAKE) fail2ban-reload
 
+# Fails before production is stopped if the .env or the database is missing.
+check-data:
+	sh ./prepare-data.sh check
+
+# Moves the data of versions from before the data folder there. The app must not write to it meanwhile.
+prepare-data: stop-production
+	sh ./prepare-data.sh
+
 # fail2ban only watches files that exist when it loads its configuration, and the cron jobs need the folder.
+# The upload creates them too, as it already brings the configuration of fail2ban.
 create-logs:
 	@mkdir -p $(LOG_DIR)
 	@touch $(LOG_DIR)/app.log $(LOG_DIR)/cron.log
@@ -77,36 +99,41 @@ prepare-next:
 stop-production: ensure-pm2
 	pm2 delete scaffolding || true
 
-copy-production-state:
-	@# copy over the production configuration
-	cp -r ~/apps/scaffolding/.env ~/apps/next-scaffolding
-	@# copy over the database
-	cp  ~/apps/scaffolding/*.db ~/apps/next-scaffolding
-
 activate-next:
 	rm -rf ~/apps/backup-scaffolding
 	mv ~/apps/scaffolding ~/apps/backup-scaffolding
 	mv ~/apps/next-scaffolding ~/apps/scaffolding
+	@# Without migrations the database stays as it is, and a revert keeps it.
+	rm -f $(BACKUP_DATABASE)*
+	if [ -e $(NEXT_DATABASE) ]; then \
+		sh ./move-database.sh $(DATABASE) $(BACKUP_DATABASE) && sh ./move-database.sh $(NEXT_DATABASE) $(DATABASE); \
+	fi
 
 update-uat: ensure-pm2
 	cd ~/apps/uat-scaffolding && npm install --omit=dev --no-audit
 	pm2 restart uat-scaffolding || pm2 start pm2.uat.config.js
 	pm2 save
 
+# Applies pending migrations to the live database, with the active version.
 migrate:
-	cd ~/apps/scaffolding && CONFIG_PATH=.env ./node_modules/.bin/typeorm migration:run --dataSource ./dist/src/db/dataSource.js
+	cd ~/apps/scaffolding && CONFIG_PATH=$(DATA_DIR)/.env DB_PATH=$(DATABASE) ./node_modules/.bin/typeorm migration:run --dataSource ./dist/src/db/dataSource.js
 
-# migration:run does nothing without pending migrations; the database is only checked if it applied any.
+# migration:run does nothing without pending migrations; then the copy is not needed.
+# After a failure the copy stays for investigation, until the next upgrade.
 migrate-next:
+	rm -f $(NEXT_DATABASE)*
 	cd ~/apps/next-scaffolding && \
-		before=$$(node ../deployment/database.js migration-count) && \
-		CONFIG_PATH=.env ./node_modules/.bin/typeorm migration:run --dataSource ./dist/src/db/dataSource.js && \
-		after=$$(node ../deployment/database.js migration-count) && \
+		node ../deployment/database.js backup $(DATABASE) $(NEXT_DATABASE) && \
+		before=$$(node ../deployment/database.js migration-count $(NEXT_DATABASE)) && \
+		CONFIG_PATH=$(DATA_DIR)/.env DB_PATH=$(NEXT_DATABASE) \
+			./node_modules/.bin/typeorm migration:run --dataSource ./dist/src/db/dataSource.js && \
+		after=$$(node ../deployment/database.js migration-count $(NEXT_DATABASE)) && \
 		if [ "$$before" = "$$after" ]; then \
-			echo "No pending migrations"; \
+			echo "No pending migrations" && \
+			rm $(NEXT_DATABASE); \
 		else \
 			echo "Applied $$((after - before)) migration(s), checking the database" && \
-			node ../deployment/database.js check; \
+			node ../deployment/database.js check $(NEXT_DATABASE); \
 		fi
 
 migrate-uat:
@@ -115,16 +142,17 @@ migrate-uat:
 # Copy name: <time>_<commit of the version that used this database>.db, so names sort chronologically.
 backup-database:
 	mkdir -p $(BACKUP_DIR)
-	cd ~/apps/scaffolding && \
+	database=$$($(FIND_DATABASE)) && \
+		cd ~/apps/scaffolding && \
 		commit=$$(sed -n 's/^commit=//p' dist/build-info.txt 2>/dev/null | cut -c1-12) && \
-		node ../deployment/database.js backup "$(BACKUP_DIR)/$$(date +%Y-%m-%dT%H-%M-%S)_$${commit:-unknown}.db"
+		node ../deployment/database.js backup "$$database" "$(BACKUP_DIR)/$$(date +%Y-%m-%dT%H-%M-%S)_$${commit:-unknown}.db"
 	ls -1 $(BACKUP_DIR)/*.db | sort -r | tail -n +$$(( $(BACKUP_KEEP) + 1 )) | xargs -r rm -v --
 
 list-database-backups:
 	@ls -1 $(BACKUP_DIR)/*.db 2>/dev/null | sort -r || echo "No database backups in $(BACKUP_DIR)"
 
 check-database:
-	cd ~/apps/scaffolding && node ../deployment/database.js check
+	database=$$($(FIND_DATABASE)) && cd ~/apps/scaffolding && node ../deployment/database.js check "$$database"
 
 start-uat: ensure-pm2
 	pm2 start pm2.uat.config.js
@@ -134,11 +162,33 @@ stop-uat: ensure-pm2
 	pm2 stop uat-scaffolding
 	pm2 save
 
-# Restores the previous install including its database: data written since the last deployment is lost.
-revert: ensure-pm2
+# Restores the previous version. Only if the last upgrade ran migrations, which the previous version may not work with,
+# the database from before it comes back too: data written since then is then only in REVERTED_DATABASE.
+revert: check-previous-version ensure-pm2 check-data take-over-previous-database
+	$(MAKE) prepare-data
 	rm -rf ~/apps/next-scaffolding
 	mv ~/apps/scaffolding ~/apps/next-scaffolding
 	mv ~/apps/backup-scaffolding ~/apps/scaffolding
-
-	pm2 delete scaffolding || true
+	if [ -e $(BACKUP_DATABASE) ]; then \
+		rm -f $(REVERTED_DATABASE)* && \
+		sh ./move-database.sh $(DATABASE) $(REVERTED_DATABASE) && \
+		sh ./move-database.sh $(BACKUP_DATABASE) $(DATABASE); \
+	fi
 	$(MAKE) start-production
+
+check-previous-version:
+	@test -d ~/apps/backup-scaffolding || { echo "There is no previous version to revert to"; exit 1; }
+
+# An upgrade from before the data folder left the previous version with its own .env and database. That database is only
+# needed if the upgrade ran migrations; otherwise the live one stays, as after any other upgrade without migrations.
+take-over-previous-database:
+	@if [ -e ~/apps/backup-scaffolding/.env ] && [ ! -e $(BACKUP_DATABASE) ]; then \
+		live=$$($(FIND_DATABASE)) && \
+		cd ~/apps/backup-scaffolding && \
+		previous=$$(node ../deployment/database.js install-path) && \
+		previous_count=$$(node ../deployment/database.js migration-count "$$previous") && \
+		live_count=$$(node ../deployment/database.js migration-count "$$live") && \
+		if [ "$$previous_count" != "$$live_count" ]; then \
+			mkdir -p $(DATA_DIR) && sh ../deployment/move-database.sh "$$previous" $(BACKUP_DATABASE); \
+		fi; \
+	fi

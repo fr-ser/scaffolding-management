@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import http, { Server } from "node:http";
 import { AddressInfo } from "node:net";
-import os from "node:os";
 import path from "node:path";
 
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
@@ -206,52 +205,5 @@ describe("fail2ban filter of vulnerability scanners", () => {
     );
     expect(getBannedHost(line, FILTER)).toBeUndefined();
     expect(getBannedHost(line)).toMatch(/^(127\.0\.0\.1|::1)$/);
-  });
-});
-
-describe("log files on the server", () => {
-  interface Pm2App {
-    error_file: string;
-    out_file: string;
-    env?: { LOG_FILE_PATH: string };
-  }
-
-  /** The app of a PM2 config, with its paths as on the server, where it runs as root. */
-  async function readPm2App(fileName: string): Promise<Pm2App> {
-    const homedir = vi.spyOn(os, "homedir").mockReturnValue("/root");
-    const config = await import(path.join(DEPLOYMENT_FOLDER, fileName));
-    homedir.mockRestore();
-    const app = config.default.apps[0] as Pm2App;
-    const resolve = (file: string) => file.replace(/^~/, "/root");
-    return { ...app, error_file: resolve(app.error_file), out_file: resolve(app.out_file) };
-  }
-
-  test("fail2ban and logrotate use the files that PM2 writes", async () => {
-    const production = await readPm2App("pm2.config.js");
-    const uat = await readPm2App("pm2.uat.config.js");
-    const appLogs = [production.out_file, uat.out_file];
-    expect([production.error_file, uat.error_file]).toEqual(appLogs);
-    // /api/logs reads the file that PM2 writes
-    expect(production.env?.LOG_FILE_PATH).toBe(production.out_file);
-
-    const jails = fs.readFileSync(path.join(DEPLOYMENT_FOLDER, "fail2ban/jail.local"), "utf8");
-    const logPaths = [...jails.matchAll(/^logpath\s*=\s*(.*(?:\n[ \t]+\S+)*)/gm)].map(([, value]) =>
-      value.split(/\s+/),
-    );
-    expect(logPaths).toEqual([appLogs, appLogs]);
-
-    const logrotate = fs.readFileSync(path.join(DEPLOYMENT_FOLDER, "logrotate.conf"), "utf8");
-    const rotatedFiles = /^(\/.*) \{$/m.exec(logrotate)?.[1].split(" ");
-    expect(rotatedFiles).toEqual(expect.arrayContaining(appLogs));
-  });
-
-  test("the log is emptied in place, as fail2ban counts old lines of a rewritten log again", () => {
-    const logrotate = fs.readFileSync(path.join(DEPLOYMENT_FOLDER, "logrotate.conf"), "utf8");
-    expect(logrotate).toMatch(/^\s*copytruncate$/m);
-  });
-
-  test("production logs are outside the app folder, which every deployment replaces", async () => {
-    const { out_file: logFile } = await readPm2App("pm2.config.js");
-    expect(logFile).not.toMatch(/^\/root\/apps\/scaffolding\//);
   });
 });

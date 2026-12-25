@@ -1,6 +1,8 @@
 import dotenv from "dotenv";
 import path from "path";
 
+// Variables that are already set take precedence over the file. In production `deployment/pm2.config.js` sets
+// CONFIG_PATH, DB_PATH and LOG_FILE_PATH to the data folder, which deployments do not swap.
 const DOTENV_FILE_PATH = process.env.CONFIG_PATH || ".env";
 dotenv.config({ path: path.resolve(DOTENV_FILE_PATH) });
 
@@ -81,7 +83,6 @@ export const READONLY_USER = parseOptionalUser(
 );
 // The application log, written by the process manager (PM2) in production and by `make start-be` locally.
 // Relative paths resolve against the working directory, which is the app folder under PM2.
-// In production `deployment/pm2.config.js` sets it to the file outside the app folder that PM2 writes.
 export const LOG_FILE_PATH = process.env.LOG_FILE_PATH || "app.log";
 // The log of the cron tasks (`src/tasks/`): the crontab appends their output to `cron.log`
 // in the folder of the application log (see deployment/README.md).

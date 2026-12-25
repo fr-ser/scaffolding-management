@@ -23,7 +23,7 @@ enabled  = true
 filter   = scaffolding
 # If such a file is replaced or loses its first lines, fail2ban reads it again from the start and counts the old
 # failed logins as new ones: only append to it or empty it (see "Log Files" in deployment/README.md).
-logpath  = /root/apps/logs/app.log
+logpath  = /root/apps/data/scaffolding/logs/app.log
            /root/apps/uat-scaffolding/app.log
 # set explicitly, as the package may default to the systemd journal, which ignores the logpath
 backend  = polling
@@ -37,7 +37,7 @@ port     = 0:65535
 [scaffolding-scanner]
 enabled   = true
 filter    = scaffolding-scanner
-logpath   = /root/apps/logs/app.log
+logpath   = /root/apps/data/scaffolding/logs/app.log
             /root/apps/uat-scaffolding/app.log
 backend   = polling
 maxretry  = 3

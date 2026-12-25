@@ -21,7 +21,7 @@ on:
           deploy = test, build, upload and activate, running pending migrations (downtime);
           upload = test, build and upload only;
           upgrade = activate the uploaded version, running pending migrations (downtime);
-          revert = roll back to the previous version including its database (downtime)
+          revert = roll back to the previous version, and to its database if the last upgrade ran migrations (downtime)
         type: choice
         default: deploy
         options:
