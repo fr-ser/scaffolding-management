@@ -86,83 +86,85 @@ function formatTime(timestamp: number): string {
       <section
         v-for="jail in status.jails"
         :key="jail.name"
-        class="flex flex-col gap-2"
+        class="jail"
         :data-testid="`fail2ban-jail-${jail.name}`"
       >
-        <h2 class="font-bold">
+        <h2 class="jail-title">
           {{ getJailLabel(jail.name) }}
           <span class="font-mono font-normal text-sm text-gray-500">{{ jail.name }}</span>
         </h2>
-        <dl class="counters">
-          <dt>{{ t("debug.fail2ban.currentlyFailed") }}</dt>
-          <dd>{{ jail.currently_failed }}</dd>
-          <dt>{{ t("debug.fail2ban.totalFailed") }}</dt>
-          <dd>{{ jail.total_failed }}</dd>
-          <dt>{{ t("debug.fail2ban.totalBanned") }}</dt>
-          <dd>{{ jail.total_banned }}</dd>
-        </dl>
-        <h3 class="text-sm font-bold">{{ t("debug.fail2ban.configuration") }}</h3>
-        <p v-if="jail.config === null" class="text-gray-500">
-          {{ t("debug.fail2ban.noConfiguration") }}
-        </p>
-        <dl v-else class="configuration">
-          <dt>{{ t("debug.fail2ban.maxRetry") }}</dt>
-          <dd>{{ jail.config.max_retry }}</dd>
-          <dt>{{ t("debug.fail2ban.findTime") }}</dt>
-          <dd>{{ formatDuration(jail.config.find_time) }}</dd>
-          <dt>{{ t("debug.fail2ban.banTime") }}</dt>
-          <dd>{{ formatBanTime(jail.config.ban_time) }}</dd>
-          <!-- a permanent ban cannot be followed by another -->
-          <template v-if="jail.config.ban_time !== null">
-            <dt>{{ t("debug.fail2ban.repeatedBans") }}</dt>
-            <dd>{{ describeRepeatedBans(jail.config) }}</dd>
+        <div class="flex flex-col gap-2 p-3">
+          <dl class="counters">
+            <dt>{{ t("debug.fail2ban.currentlyFailed") }}</dt>
+            <dd>{{ jail.currently_failed }}</dd>
+            <dt>{{ t("debug.fail2ban.totalFailed") }}</dt>
+            <dd>{{ jail.total_failed }}</dd>
+            <dt>{{ t("debug.fail2ban.totalBanned") }}</dt>
+            <dd>{{ jail.total_banned }}</dd>
+          </dl>
+          <h3 class="text-sm font-bold">{{ t("debug.fail2ban.configuration") }}</h3>
+          <p v-if="jail.config === null" class="text-gray-500">
+            {{ t("debug.fail2ban.noConfiguration") }}
+          </p>
+          <dl v-else class="configuration">
+            <dt>{{ t("debug.fail2ban.maxRetry") }}</dt>
+            <dd>{{ jail.config.max_retry }}</dd>
+            <dt>{{ t("debug.fail2ban.findTime") }}</dt>
+            <dd>{{ formatDuration(jail.config.find_time) }}</dd>
+            <dt>{{ t("debug.fail2ban.banTime") }}</dt>
+            <dd>{{ formatBanTime(jail.config.ban_time) }}</dd>
+            <!-- a permanent ban cannot be followed by another -->
+            <template v-if="jail.config.ban_time !== null">
+              <dt>{{ t("debug.fail2ban.repeatedBans") }}</dt>
+              <dd>{{ describeRepeatedBans(jail.config) }}</dd>
+            </template>
+            <dt>{{ t("debug.fail2ban.ignoredAddresses") }}</dt>
+            <dd>
+              {{ jail.config.ignored_ips.join(", ") || t("debug.fail2ban.noIgnoredAddresses") }}
+            </dd>
+          </dl>
+          <template v-if="jail.bans === null">
+            <p>{{ t("debug.fail2ban.bannedAddresses", { count: jail.banned_ips.length }) }}</p>
+            <ul class="flex flex-wrap gap-x-4 font-mono text-sm">
+              <li v-for="ip in jail.banned_ips" :key="ip" class="wrap-anywhere">{{ ip }}</li>
+            </ul>
           </template>
-          <dt>{{ t("debug.fail2ban.ignoredAddresses") }}</dt>
-          <dd>
-            {{ jail.config.ignored_ips.join(", ") || t("debug.fail2ban.noIgnoredAddresses") }}
-          </dd>
-        </dl>
-        <template v-if="jail.bans === null">
-          <p>{{ t("debug.fail2ban.bannedAddresses", { count: jail.banned_ips.length }) }}</p>
-          <ul class="flex flex-wrap gap-x-4 font-mono text-sm">
-            <li v-for="ip in jail.banned_ips" :key="ip" class="wrap-anywhere">{{ ip }}</li>
-          </ul>
-        </template>
-        <p v-else-if="jail.bans.length === 0" class="text-gray-500">
-          {{ t("debug.fail2ban.noBans") }}
-        </p>
-        <div v-else class="bans">
-          <table>
-            <thead>
-              <tr>
-                <th>{{ t("debug.fail2ban.ipAddress") }}</th>
-                <th>{{ t("debug.fail2ban.bannedSince") }}</th>
-                <th>{{ t("debug.fail2ban.bannedUntil") }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="ban in jail.bans" :key="ban.ip">
-                <td class="font-mono">{{ ban.ip }}</td>
-                <td>
-                  <!-- on small screens the header is hidden and each cell gets its own line -->
-                  <span class="sm:hidden text-gray-500">{{
-                    t("debug.fail2ban.bannedSinceWithColon")
-                  }}</span>
-                  {{ formatTime(ban.banned_since) }}
-                </td>
-                <td>
-                  <span class="sm:hidden text-gray-500">{{
-                    t("debug.fail2ban.bannedUntilWithColon")
-                  }}</span>
-                  {{
-                    ban.banned_until === null
-                      ? t("debug.fail2ban.permanent")
-                      : formatTime(ban.banned_until)
-                  }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <p v-else-if="jail.bans.length === 0" class="text-gray-500">
+            {{ t("debug.fail2ban.noBans") }}
+          </p>
+          <div v-else class="bans">
+            <table>
+              <thead>
+                <tr>
+                  <th>{{ t("debug.fail2ban.ipAddress") }}</th>
+                  <th>{{ t("debug.fail2ban.bannedSince") }}</th>
+                  <th>{{ t("debug.fail2ban.bannedUntil") }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="ban in jail.bans" :key="ban.ip">
+                  <td class="font-mono">{{ ban.ip }}</td>
+                  <td>
+                    <!-- on small screens the header is hidden and each cell gets its own line -->
+                    <span class="sm:hidden text-gray-500">{{
+                      t("debug.fail2ban.bannedSinceWithColon")
+                    }}</span>
+                    {{ formatTime(ban.banned_since) }}
+                  </td>
+                  <td>
+                    <span class="sm:hidden text-gray-500">{{
+                      t("debug.fail2ban.bannedUntilWithColon")
+                    }}</span>
+                    {{
+                      ban.banned_until === null
+                        ? t("debug.fail2ban.permanent")
+                        : formatTime(ban.banned_until)
+                    }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
     </template>
@@ -170,6 +172,20 @@ function formatTime(timestamp: number): string {
 </template>
 
 <style scoped>
+/* a box with a title bar, so that it is clear where each jail starts and ends */
+.jail {
+  border: 1px solid var(--p-surface-300);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.jail-title {
+  padding: 0.5rem 0.75rem;
+  background-color: var(--p-surface-100);
+  border-bottom: 1px solid var(--p-surface-300);
+  font-weight: bold;
+}
+
 .counters,
 .configuration {
   display: grid;
