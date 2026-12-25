@@ -7,7 +7,7 @@ import { getFail2banStatus } from "@/helpers/fail2ban";
 export const fail2banRouter = express.Router();
 
 /**
- * The jails and current bans of fail2ban, which blocks IP addresses after failed logins (see deployment/README.md).
+ * The jails, their configuration and the current bans of fail2ban, which blocks IP addresses after failed logins (see deployment/README.md).
  * Like the logs, as the bans name the IP addresses of the failed logins.
  */
 fail2banRouter.get(

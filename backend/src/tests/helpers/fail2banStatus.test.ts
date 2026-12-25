@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import {
   Fail2banClient,
@@ -10,8 +10,11 @@ import {
   getFail2banStatus,
   parseBannedIps,
   parseBans,
+  parseDuration,
+  parseJailConfigs,
   parseJailNames,
 } from "@/helpers/fail2ban";
+import * as logging from "@/helpers/logging";
 
 // output of fail2ban-client 1.1.0 (the same in 1.0.2, which runs on the server)
 const STATUS = "Status\n|- Number of jail:\t2\n`- Jail list:\tscaffolding, sshd\n";
@@ -34,6 +37,44 @@ const SCAFFOLDING_STATUS = SSHD_STATUS.replace("sshd", "scaffolding")
   .replace("Currently failed:\t2", "Currently failed:\t0")
   .replace("Total failed:\t7", "Total failed:\t1")
   .replace("Total banned:\t3", "Total banned:\t0");
+
+// a part of the output of fail2ban-client -d
+const CONFIG = [
+  "['set', 'syslogsocket', 'auto']",
+  "['add', 'sshd', 'systemd']",
+  "['set', 'sshd', 'usedns', 'warn']",
+  "['set', 'sshd', 'maxretry', 5]",
+  "['set', 'sshd', 'maxmatches', 5]",
+  "['set', 'sshd', 'findtime', '1h']",
+  "['set', 'sshd', 'bantime', '1h']",
+  "['set', 'sshd', 'bantime.increment', True]",
+  "['set', 'sshd', 'bantime.maxtime', '1w']",
+  "['set', 'sshd', 'ignorecommand', '']",
+  "['set', 'sshd', 'addignoreip', '127.0.0.1/8', '::1']",
+  "['add', 'scaffolding', 'polling']",
+  "['set', 'scaffolding', 'maxretry', 10]",
+  "['set', 'scaffolding', 'findtime', '1d 12h']",
+  "['set', 'scaffolding', 'bantime', '-1']",
+  "['set', 'scaffolding', 'addignoreip']",
+  "['start', 'sshd']",
+  "",
+].join("\n");
+const SSHD_CONFIG = {
+  max_retry: 5,
+  find_time: 3600,
+  ban_time: 3600,
+  ban_time_increment: true,
+  max_ban_time: 604800,
+  ignored_ips: ["127.0.0.1/8", "::1"],
+};
+const SCAFFOLDING_CONFIG = {
+  max_retry: 10,
+  find_time: 36 * 3600,
+  ban_time: null,
+  ban_time_increment: false,
+  max_ban_time: null,
+  ignored_ips: [],
+};
 
 /** fail2ban prints the local time of the server; the expected values follow the time zone of the test. */
 function localTime(hours: number, minutes: number, seconds: number) {
@@ -116,10 +157,49 @@ describe("parseBans", () => {
   });
 });
 
+describe("parseDuration", () => {
+  test.each([
+    ["600", 600],
+    ["90m", 5400],
+    ["1h", 3600],
+    ["1d 12h", 129600],
+    ["1h30m", 5400],
+    ["2 weeks", 1209600],
+    ["1mo", 2629800],
+    ["-1", null],
+  ])("reads %s", (text, seconds) => {
+    expect(parseDuration(text)).toBe(seconds);
+  });
+
+  test.each(["", "1x", "h", "1h * 2"])("fails on %j", (text) => {
+    expect(() => parseDuration(text)).toThrow("Unexpected duration");
+  });
+});
+
+describe("parseJailConfigs", () => {
+  test("reads the configuration of every jail", () => {
+    expect(Object.fromEntries(parseJailConfigs(CONFIG))).toEqual({
+      sshd: SSHD_CONFIG,
+      scaffolding: SCAFFOLDING_CONFIG,
+    });
+  });
+
+  test("reads an empty longest ban as no limit", () => {
+    const output = CONFIG.replace("'bantime.maxtime', '1w'", "'bantime.maxtime', ''");
+    expect(parseJailConfigs(output).get("sshd")?.max_ban_time).toBeNull();
+  });
+
+  test("fails without a required option", () => {
+    const output = CONFIG.replace("['set', 'sshd', 'findtime', '1h']", "");
+    expect(() => parseJailConfigs(output)).toThrow('No "findtime" of the jail sshd');
+  });
+});
+
 describe("getFail2banStatus", () => {
-  test("returns the counters and bans of every jail", async () => {
+  test("returns the counters, bans and configuration of every jail", async () => {
     const client = fakeClient({
       status: STATUS,
+      "-d": CONFIG,
       "status sshd": SSHD_STATUS,
       "get sshd banip --with-time": SSHD_BANS,
       // without bans there is no need to ask for their times
@@ -135,6 +215,7 @@ describe("getFail2banStatus", () => {
           total_banned: 0,
           banned_ips: [],
           bans: [],
+          config: SCAFFOLDING_CONFIG,
         },
         {
           name: "sshd",
@@ -149,9 +230,31 @@ describe("getFail2banStatus", () => {
               banned_until: localTime(12, 20, 1),
             },
           ],
+          config: SSHD_CONFIG,
         },
       ],
     });
+  });
+
+  test("returns the status without the configuration if it cannot be read", async () => {
+    const logWarn = vi.spyOn(logging, "logWarn").mockReturnValue();
+    const outputs = { status: STATUS, "status sshd": SCAFFOLDING_STATUS };
+    const status = await getFail2banStatus(
+      // without output for -d
+      fakeClient({ ...outputs, "status scaffolding": SCAFFOLDING_STATUS }),
+    );
+    expect(status).toMatchObject({
+      state: "running",
+      jails: [
+        { name: "scaffolding", total_failed: 1, config: null },
+        { name: "sshd", total_failed: 1, config: null },
+      ],
+    });
+    expect(logWarn).toHaveBeenCalledExactlyOnceWith(
+      "The configuration of fail2ban could not be read",
+      expect.objectContaining({ message: "Unexpected fail2ban-client -d" }),
+    );
+    logWarn.mockRestore();
   });
 
   test("returns only the addresses of a jail with many bans, without asking for the times", async () => {
@@ -160,6 +263,7 @@ describe("getFail2banStatus", () => {
       getFail2banStatus(
         fakeClient({
           status: "Status\n|- Number of jail:\t1\n`- Jail list:\tsshd\n",
+          "-d": CONFIG,
           "status sshd": SSHD_STATUS.replace("203.0.113.5", bannedIps.join(" ")),
           ...(bannedIps.length <= MAX_DETAILED_BANS && {
             "get sshd banip --with-time": bannedIps
@@ -179,7 +283,7 @@ describe("getFail2banStatus", () => {
   test("lists the login jails before the scanner jail and unknown jails last", async () => {
     const status =
       "Status\n|- Number of jail:\t4\n`- Jail list:\tnginx, scaffolding, scaffolding-scanner, sshd\n";
-    const outputs: Record<string, string> = { status };
+    const outputs: Record<string, string> = { status, "-d": CONFIG };
     for (const name of ["nginx", "scaffolding", "scaffolding-scanner", "sshd"]) {
       outputs[`status ${name}`] = SCAFFOLDING_STATUS;
     }

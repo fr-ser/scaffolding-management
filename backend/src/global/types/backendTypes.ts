@@ -137,6 +137,22 @@ export interface Fail2banBan {
   banned_until: number | null;
 }
 
+/** When a fail2ban jail bans an IP address and for how long. */
+export interface Fail2banJailConfig {
+  /** Failed logins within `find_time` that lead to a ban. */
+  max_retry: number;
+  /** The time window in which failed logins count, in seconds. */
+  find_time: number;
+  /** How long a (first) ban lasts, in seconds; null for permanent bans. */
+  ban_time: number | null;
+  /** Whether further bans of the same address last longer each time. */
+  ban_time_increment: boolean;
+  /** The longest ban that `ban_time_increment` leads to, in seconds; null without a limit. */
+  max_ban_time: number | null;
+  /** The IP addresses and networks that are never banned. */
+  ignored_ips: string[];
+}
+
 /** A fail2ban jail, which bans IP addresses after too many failed logins of one kind (e.g. SSH). */
 export interface Fail2banJail {
   name: string;
@@ -150,6 +166,8 @@ export interface Fail2banJail {
   banned_ips: string[];
   /** The current bans with their times, the soonest to end first; null if there are too many to show each in detail. */
   bans: Fail2banBan[] | null;
+  /** The configuration of the jail; null if it could not be read. */
+  config: Fail2banJailConfig | null;
 }
 
 /** fail2ban on the server: not installed (e.g. in development), not running, or its jails. */
