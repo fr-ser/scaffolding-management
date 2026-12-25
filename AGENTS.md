@@ -136,6 +136,11 @@ In tests, UI selector strings (e.g. `getByRole("button", { name: "Speichern" })`
 - Keep try-catch blocks as small as possible — only the operations that can actually throw should be inside.
   This makes error attribution clear and avoids the anti-pattern of thoughtless global try-catch sections with generic handling.
 
+### Saving Forms
+
+- Wrap every action that creates a record or sends something in `useExclusiveAction` and pass its `isRunning` as `loading` to the button, so that a double click does not run it twice.
+  Do not include a confirmation dialog in the wrapped action: closing it with its X never resolves it.
+
 ### Data Validation
 
 - Data already in the database should be considered correct.

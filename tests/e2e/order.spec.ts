@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { getOrderEditPath, getOrderListPath } from "../../frontend/src/helpers/routes";
+import { deleteOrder, uniqueTitle } from "./helpers";
 
 test("create, edit and delete an order", async ({ page }) => {
   await page.goto(getOrderListPath());
@@ -39,6 +40,26 @@ test("create, edit and delete an order", async ({ page }) => {
   await page.getByRole("alertdialog").getByText("Bestätigen").click();
   await expect(page.getByText("Der Auftrag wurde gelöscht")).toBeVisible();
   await expect(page.getByTestId("order-card")).toHaveCount(0);
+});
+
+test("creates only one order on a double click", async ({ page }) => {
+  // a slow server leaves time for the second click
+  await page.route("**/api/orders/", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.continue();
+  });
+  const title = uniqueTitle("double click");
+
+  await page.goto(getOrderListPath());
+  await page.getByTestId("order-create-button").click();
+  await page.getByLabel("Bauvorhaben").fill(title);
+  await page.getByTestId("order-client-select").locator("input").fill("Company 1");
+  await page.getByRole("option").first().click();
+  await page.getByTestId("order-save-button").dblclick();
+  await expect(page.getByText("Ein neuer Auftrag wurde erstellt")).toBeVisible();
+
+  // expects exactly one order with the title
+  await deleteOrder(page, title);
 });
 
 test("switches between grouped suborders", async ({ page }) => {

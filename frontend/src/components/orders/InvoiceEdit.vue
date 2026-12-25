@@ -13,6 +13,7 @@ import { createInvoice, deleteSubOrder, isAppErrorCode, updateInvoice } from "@/
 import CreateDocumentButton from "@/components/orders/CreateDocumentButton.vue";
 import SubOrderPositions from "@/components/orders/SubOrderPositions.vue";
 import useConfirmations from "@/composables/useConfirmations";
+import useExclusiveAction from "@/composables/useExclusiveAction";
 import useNotifications from "@/composables/useNotifications";
 import { getAutomaticRentalNote, useInvoiceValidation } from "@/composables/useOrderLogic";
 import { getInvoiceNetSum } from "@/global/invoiceCalculations";
@@ -82,7 +83,9 @@ async function onDeleteInvoice() {
 
 const validation = useInvoiceValidation();
 
-async function onSaveInvoice() {
+const { isRunning: isSaving, run: onSaveInvoice } = useExclusiveAction(saveInvoice);
+
+async function saveInvoice() {
   const payloadItems: InvoiceItemCreate[] = [...invoiceItemsArray.value];
   if (hasAutomaticRentalNote.value) {
     payloadItems.push(getAutomaticRentalNote(getInvoiceNetSum(invoiceItemsArray.value)));
@@ -146,7 +149,7 @@ function onUpdatePositions(positions: InvoiceItemCreate[]) {
       text
       raised
     />
-    <Button @click="onSaveInvoice" :label="t('invoices.save')" text raised />
+    <Button @click="onSaveInvoice" :loading="isSaving" :label="t('invoices.save')" text raised />
   </div>
   <div class="flex flex-row flex-wrap gap-8 pt-10">
     <section

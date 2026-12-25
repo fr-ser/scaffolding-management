@@ -24,6 +24,7 @@ import {
 } from "@/backendClient";
 import { useClientValidation } from "@/composables/useClientLogic";
 import useConfirmations from "@/composables/useConfirmations";
+import useExclusiveAction from "@/composables/useExclusiveAction";
 import useNotifications from "@/composables/useNotifications";
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import type { ClientCreate, ClientUpdate } from "@/global/types/dataEditTypes";
@@ -101,7 +102,9 @@ const isEditing = computed(() => {
 
 const clientValidation = useClientValidation();
 
-const onSaveClient = async () => {
+const { isRunning: isSaving, run: onSaveClient } = useExclusiveAction(saveClient);
+
+async function saveClient() {
   const requestBody = {
     ...currentClient.value,
   };
@@ -128,10 +131,11 @@ const onSaveClient = async () => {
   if (isEditing.value) {
     notifications.showNotification(t("clients.updated"));
   } else {
-    router.push(getClientListPath());
     notifications.showNotification(t("clients.created"));
+    // awaited, as the save button could create another client until the page is left
+    await router.push(getClientListPath());
   }
-};
+}
 
 function onClientList() {
   router.push(getClientListPath());
@@ -164,7 +168,7 @@ onMounted(async () => {
       raised
     />
     <div v-if="userStore.permissions.includes(UserPermissions.CLIENTS_EDIT)" class="flex gap-x-2">
-      <Button @click="onSaveClient" :label="t('common.save')" text raised />
+      <Button @click="onSaveClient" :loading="isSaving" :label="t('common.save')" text raised />
       <Button
         @click="onClickDelete"
         v-if="isEditing"

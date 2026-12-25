@@ -12,6 +12,7 @@ import { useI18n } from "vue-i18n";
 
 import { sendDocumentAsEmail } from "@/backendClient";
 import useConfirmations from "@/composables/useConfirmations";
+import useExclusiveAction from "@/composables/useExclusiveAction";
 import useNotifications from "@/composables/useNotifications";
 import { getDocumentPdfFilename, isZugferdCreditNote } from "@/global/documentFilename";
 import { neverFunction } from "@/global/helpers";
@@ -130,6 +131,13 @@ async function sendClick() {
   const confirmationResult = await confirm.showConfirmation(t("email.sendConfirmation"));
   if (!confirmationResult) return;
 
+  await sendEmail();
+}
+
+// Only the sending, not the confirmation: closing that with its X never resolves it.
+const { isRunning: isSending, run: sendEmail } = useExclusiveAction(sendDocument);
+
+async function sendDocument() {
   try {
     await sendDocumentAsEmail(
       {
@@ -195,7 +203,12 @@ async function sendClick() {
         severity="secondary"
         @click="hideDialog"
       ></Button>
-      <Button type="button" :label="t('common.send')" @click="sendClick"></Button>
+      <Button
+        type="button"
+        :label="t('common.send')"
+        :loading="isSending"
+        @click="sendClick"
+      ></Button>
     </div>
   </Dialog>
 </template>

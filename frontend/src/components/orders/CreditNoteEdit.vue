@@ -20,6 +20,7 @@ import {
 import CreateDocumentButton from "@/components/orders/CreateDocumentButton.vue";
 import SubOrderPositions from "@/components/orders/SubOrderPositions.vue";
 import useConfirmations from "@/composables/useConfirmations";
+import useExclusiveAction from "@/composables/useExclusiveAction";
 import useNotifications from "@/composables/useNotifications";
 import { useCreditNoteValidation } from "@/composables/useOrderLogic";
 import { DocumentKind, PaymentStatus } from "@/global/types/appTypes";
@@ -90,7 +91,9 @@ async function onDeleteCreditNote() {
 
 const validation = useCreditNoteValidation();
 
-async function onSaveCreditNote() {
+const { isRunning: isSaving, run: onSaveCreditNote } = useExclusiveAction(saveCreditNote);
+
+async function saveCreditNote() {
   const validated = validation.validateAndCleanPayload({
     order_id: props.order.id,
     status: status.value,
@@ -153,7 +156,13 @@ function onUpdatePositions(positions: CreditNoteItemCreate[]) {
       text
       raised
     />
-    <Button @click="onSaveCreditNote" :label="t('creditNotes.save')" text raised />
+    <Button
+      @click="onSaveCreditNote"
+      :loading="isSaving"
+      :label="t('creditNotes.save')"
+      text
+      raised
+    />
   </div>
   <div class="flex flex-row flex-wrap gap-8 pt-10">
     <section
