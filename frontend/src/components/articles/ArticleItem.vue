@@ -6,7 +6,7 @@ import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
 import Select from "primevue/select";
 import Textarea from "primevue/textarea";
-import { ref } from "vue";
+import { ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { createArticle, deleteArticle, updateArticle } from "@/backendClient";
@@ -15,10 +15,14 @@ import { useArticleValidation } from "@/composables/useArticleLogic";
 import useConfirmations from "@/composables/useConfirmations";
 import useExclusiveAction from "@/composables/useExclusiveAction";
 import useNotifications from "@/composables/useNotifications";
+import useUnsavedChanges from "@/composables/useUnsavedChanges";
 import type { Article } from "@/global/types/entities";
 import { getEnumOptions } from "@/i18n/enums";
 
-const emit = defineEmits(["reloadArticleView"]);
+const emit = defineEmits<{
+  reloadArticleView: [];
+  unsavedChanges: [hasUnsavedChanges: boolean];
+}>();
 
 const props = defineProps<{
   article: Article;
@@ -37,6 +41,16 @@ const validation = useArticleValidation();
 
 const { isRunning: isSaving, run: onClickSave } = useExclusiveAction(saveArticle);
 
+const { hasUnsavedChanges, markSaved } = useUnsavedChanges({
+  getValues: () => {
+    const { kind, title, description, unit, price } = editableArticle.value;
+    return { kind, title, description, unit, price };
+  },
+  isSaving,
+});
+// sync, so that the list knows it before it is reloaded
+watch(hasUnsavedChanges, (value) => emit("unsavedChanges", value), { flush: "sync" });
+
 async function saveArticle() {
   const payload = validation.validateAndCleanPayload(editableArticle.value);
   if (!payload) return;
@@ -46,10 +60,12 @@ async function saveArticle() {
     const { kind, title, description, unit, price } = payload;
     editableArticle.value = await createArticle({ kind, title, description, unit, price });
     isNewArticle.value = false;
+    markSaved();
     notifications.showNotification(t("articles.created"));
     emit("reloadArticleView");
   } else {
     await updateArticle(`${payload.id}`, payload);
+    markSaved();
     notifications.showNotification(t("common.changesSaved"));
   }
 }
@@ -60,6 +76,7 @@ async function onClickDelete() {
 
   try {
     await deleteArticle(`${editableArticle.value.id}`);
+    markSaved();
     emit("reloadArticleView");
     notifications.showNotification(t("articles.deleted"));
   } catch {

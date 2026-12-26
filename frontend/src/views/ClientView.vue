@@ -22,15 +22,21 @@ import {
   isAppErrorCode,
   updateClient,
 } from "@/backendClient";
+import DraftBanner from "@/components/common/DraftBanner.vue";
 import { useClientValidation } from "@/composables/useClientLogic";
 import useConfirmations from "@/composables/useConfirmations";
+import useDraft from "@/composables/useDraft";
 import useExclusiveAction from "@/composables/useExclusiveAction";
 import useNotifications from "@/composables/useNotifications";
+import useUnsavedChanges, {
+  confirmClosingForms,
+  discardOpenForms,
+} from "@/composables/useUnsavedChanges";
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import type { ClientCreate, ClientUpdate } from "@/global/types/dataEditTypes";
 import type { Order } from "@/global/types/entities";
 import { getClientListPath, getOrderEditPath } from "@/helpers/routes";
-import { formatDateToIsoString } from "@/helpers/utils";
+import { findText, formatDateToIsoString } from "@/helpers/utils";
 import { getEnumOptions } from "@/i18n/enums";
 import { useUserStore } from "@/store";
 
@@ -75,6 +81,7 @@ async function onClickDelete() {
 
   try {
     await deleteClient(`${route.params.id}`);
+    discardOpenForms();
     router.push(getClientListPath());
     notifications.showNotification(t("clients.deleted"));
   } catch (error) {
@@ -96,13 +103,74 @@ const birthdayDate = ref<Date>();
 const router = useRouter();
 const route = useRoute();
 
-const isEditing = computed(() => {
-  return Boolean(route.params.id);
-});
+// Not computed: the route changes before this page is left, and the form would become that of a new client.
+const isEditing = Boolean(route.params.id);
+const isLoaded = ref(!isEditing);
+/** Also set once a new client was created, so that saving again updates it. */
+const savedClientId = ref(route.params.id as string | undefined);
 
 const clientValidation = useClientValidation();
 
 const { isRunning: isSaving, run: onSaveClient } = useExclusiveAction(saveClient);
+
+const mayEdit = () => userStore.permissions.includes(UserPermissions.CLIENTS_EDIT);
+
+function getFormValues() {
+  const client = currentClient.value;
+  return {
+    salutation: client.salutation,
+    first_name: client.first_name,
+    last_name: client.last_name,
+    company_name: client.company_name,
+    street_and_number: client.street_and_number,
+    postal_code: client.postal_code,
+    city: client.city,
+    country: client.country,
+    landline_phone: client.landline_phone,
+    mobile_phone: client.mobile_phone,
+    email: client.email,
+    reverse_vat: client.reverse_vat,
+    vat_id: client.vat_id,
+    comment: client.comment,
+    birthday: birthdayDate.value,
+  };
+}
+
+/** The name, or another text to recognize the client by. */
+function getClientLabel(client: ReturnType<typeof getFormValues>) {
+  const fullName = [client.first_name, client.last_name].filter(Boolean).join(" ");
+  return findText(
+    client.company_name,
+    fullName,
+    client.street_and_number,
+    client.city,
+    client.postal_code,
+    client.email,
+    client.landline_phone,
+    client.mobile_phone,
+    client.vat_id,
+    client.comment,
+  );
+}
+
+const draft = useDraft({
+  type: "client",
+  isNew: () => !savedClientId.value,
+  mayCreate: mayEdit,
+  getValues: getFormValues,
+  hasContent: (client) => getClientLabel(client) !== undefined,
+  getLabel: (client) => getClientLabel(client) ?? "",
+  restore({ birthday, ...client }) {
+    currentClient.value = client;
+    birthdayDate.value = birthday;
+  },
+});
+const { markSaved } = useUnsavedChanges({
+  getValues: getFormValues,
+  isSaving,
+  isTracked: () => isLoaded.value && mayEdit(),
+  draft,
+});
 
 async function saveClient() {
   const requestBody = {
@@ -115,10 +183,10 @@ async function saveClient() {
   if (!cleanPayload) return;
 
   try {
-    if (isEditing.value) {
-      await updateClient(`${route.params.id}`, cleanPayload);
+    if (savedClientId.value) {
+      await updateClient(savedClientId.value, cleanPayload);
     } else {
-      await createClient(cleanPayload as ClientCreate);
+      savedClientId.value = (await createClient(cleanPayload as ClientCreate)).id;
     }
   } catch (error) {
     if (isAppErrorCode(error, ErrorCode.REVERSE_CHARGE_VAT_ID_REQUIRED)) {
@@ -128,7 +196,8 @@ async function saveClient() {
     }
     return;
   }
-  if (isEditing.value) {
+  markSaved();
+  if (isEditing) {
     notifications.showNotification(t("clients.updated"));
   } else {
     notifications.showNotification(t("clients.created"));
@@ -137,12 +206,13 @@ async function saveClient() {
   }
 }
 
-function onClientList() {
+async function onClientList() {
+  if (!(await confirmClosingForms())) return;
   router.push(getClientListPath());
 }
 
 onMounted(async () => {
-  if (isEditing.value) {
+  if (isEditing) {
     const clientData = await getClient(route.params.id as string);
 
     currentClient.value = {
@@ -152,6 +222,8 @@ onMounted(async () => {
     };
 
     birthdayDate.value = clientData.birthday ? parseISO(clientData.birthday) : undefined;
+    markSaved();
+    isLoaded.value = true;
   }
 });
 </script>
@@ -179,6 +251,7 @@ onMounted(async () => {
       />
     </div>
   </div>
+  <DraftBanner :draft="draft" />
   <div class="grid grid-cols-1 sm:grid-cols-2 sm:gap-2 xl:grid-cols-4 xl:gap-4">
     <Card class="my-2">
       <template #content>

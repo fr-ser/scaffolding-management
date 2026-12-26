@@ -32,6 +32,18 @@ export default {
     accept: "Bestätigen",
     reject: "Abbrechen",
   },
+  unsavedChanges: {
+    header: "Nicht gespeicherte Änderungen",
+    message: "Die Änderungen wurden noch nicht gespeichert und gehen beim Schließen verloren.",
+    keepEditing: "Weiter bearbeiten",
+    closeWithoutSaving: "Ohne Speichern schließen",
+  },
+  drafts: {
+    available: "Entwurf vom {time}:",
+    overwriteHint: "Neue Eingaben überschreiben den Entwurf.",
+    continue: "Fortsetzen",
+    discard: "Verwerfen",
+  },
   navigation: {
     clients: "Kunden",
     orders: "Aufträge",

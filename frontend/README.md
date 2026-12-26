@@ -19,6 +19,20 @@ vue-i18n treats `{`, `}`, `@`, `$` and `|` in a message as syntax, so write them
 
 Numbers and dates keep the German format in every language.
 
+## Forms
+
+What users see of unsaved changes and drafts is described in the main README (see "Unsaved changes and drafts").
+
+- Every form calls `useUnsavedChanges` with the values the user edits, and `markSaved` after a loaded entry is filled in and after each successful save.
+- A button or dialog that closes a form awaits `confirmClosingForms()` first; the router asks by itself for every other navigation.
+- After deleting the edited entry, call `discardOpenForms()`, as there is nothing left to save.
+- A form for new entries with more than a few fields also calls `useDraft`, passes the result as `draft` to `useUnsavedChanges` and shows a `DraftBanner`.
+  A new kind of draft needs an entry in `DraftType` (`src/helpers/draftStorage.ts`).
+- After creating an entry, the form keeps its ID, so that saving again updates the entry instead of creating a second one.
+
+Drafts are in the `localStorage` under `draft:<type>:<login name>`.
+A form must work without them, as the storage can be full or blocked.
+
 ## PrimeVue Version
 
 PrimeVue stays on version 4, together with `@primeuix/themes` 2 and `primeicons` 7.

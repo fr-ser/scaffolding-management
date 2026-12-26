@@ -18,19 +18,32 @@ import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
-import { createOrder, getClient, getClients, getOrder, updateOrder } from "@/backendClient";
+import {
+  createOrder,
+  getClient,
+  getClients,
+  getOrder,
+  isAppErrorCode,
+  updateOrder,
+} from "@/backendClient";
+import DraftBanner from "@/components/common/DraftBanner.vue";
 import CreditNoteEdit from "@/components/orders/CreditNoteEdit.vue";
 import InvoiceEdit from "@/components/orders/InvoiceEdit.vue";
 import OfferEdit from "@/components/orders/OfferEdit.vue";
 import OrderAttachments from "@/components/orders/OrderAttachments.vue";
 import OrderDocuments from "@/components/orders/OrderDocuments.vue";
 import OverdueNoticeEdit from "@/components/orders/OverdueNoticeEdit.vue";
+import useDraft from "@/composables/useDraft";
 import useExclusiveAction from "@/composables/useExclusiveAction";
 import useNotifications from "@/composables/useNotifications";
 import useOrderLogic, { useOrderValidation } from "@/composables/useOrderLogic";
+import useUnsavedChanges, {
+  confirmClosingForms,
+  discardOpenForms,
+} from "@/composables/useUnsavedChanges";
 import { formatIsoDateString } from "@/global/helpers";
 import { DocumentKind, OrderStatus } from "@/global/types/appTypes";
-import { UserPermissions } from "@/global/types/backendTypes";
+import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import type { OrderCreate } from "@/global/types/dataEditTypes";
 import type {
   Client,
@@ -40,8 +53,8 @@ import type {
   Order,
   OverdueNotice,
 } from "@/global/types/entities";
-import { getOrderListPath } from "@/helpers/routes";
-import { debounce } from "@/helpers/utils";
+import { NEW_SUB_ORDER_ID, getOrderEditPath, getOrderListPath } from "@/helpers/routes";
+import { debounce, findText } from "@/helpers/utils";
 import { getEnumOptions } from "@/i18n/enums";
 import { useUserStore } from "@/store";
 
@@ -67,9 +80,11 @@ const discountChoice = computed(() => [
   { value: true, label: t("common.yes") },
   { value: false, label: t("common.no") },
 ]);
-const isEditing = computed(() => {
-  return Boolean(route.params.id);
-});
+// Not computed: the route changes before this page is left, and the form would become that of a new order.
+const orderId = route.params.id as string | undefined;
+const isEditing = Boolean(orderId);
+/** Also set once a new order was created, so that saving again updates it. */
+const savedOrderId = ref(orderId);
 const discountPeriodChoice = [3, 7, 14];
 
 const selectedClient = ref<Client>();
@@ -122,25 +137,66 @@ const directTabThreshold = 4;
 
 const { isRunning: isSaving, run: onSaveOrder } = useExclusiveAction(saveOrder);
 
-async function saveOrder() {
-  // Only the order fields: orderInfo also holds the loaded client and sub-orders.
+/** The fields of the order itself: `orderInfo` also holds the loaded client and sub-orders. */
+function getOrderFields() {
   const order = orderInfo.value;
-  const payload = validation.validateAndCleanPayload<OrderCreate>({
-    client_id: selectedClient.value?.id ?? "",
+  return {
     status: order.status,
     title: order.title,
     description: order.description,
     can_have_cash_discount: order.can_have_cash_discount,
     discount_duration: order.discount_duration,
     discount_percentage: order.discount_percentage,
-  });
+  };
+}
+
+function getFormValues() {
+  return { ...getOrderFields(), client_id: selectedClient.value?.id ?? "" };
+}
+
+/** Undefined for a client that was deleted in the meantime. */
+async function findClient(id: string) {
+  try {
+    return await getClient(id);
+  } catch (error) {
+    if (isAppErrorCode(error, ErrorCode.ENTITY_NOT_FOUND)) return undefined;
+    throw error;
+  }
+}
+
+const draft = useDraft({
+  type: "order",
+  isNew: () => !savedOrderId.value,
+  mayCreate: () => userStore.permissions.includes(UserPermissions.ORDERS_CREATE_DELETE),
+  isReady: () => !isLoading.value,
+  getValues: getFormValues,
+  hasContent: ({ title, description }) => findText(title, description) !== undefined,
+  getLabel: ({ title, description }) => findText(title, description) ?? "",
+  async restore({ client_id, ...order }) {
+    const client = client_id ? await findClient(client_id) : undefined;
+    orderInfo.value = { ...orderInfo.value, ...order };
+    selectedClient.value = client;
+  },
+});
+const { hasUnsavedChanges, hasOtherUnsavedForms, markSaved } = useUnsavedChanges({
+  getValues: getFormValues,
+  isSaving,
+  isTracked: () =>
+    !isLoading.value && userStore.permissions.includes(UserPermissions.ORDERS_UPDATE),
+  draft,
+});
+
+async function saveOrder() {
+  const payload = validation.validateAndCleanPayload<OrderCreate>(getFormValues());
   if (!payload) return;
 
-  if (isEditing.value) {
-    await updateOrder(`${route.params.id}`, payload);
+  if (savedOrderId.value) await updateOrder(savedOrderId.value, payload);
+  else savedOrderId.value = (await createOrder(payload)).id;
+  markSaved();
+
+  if (isEditing) {
     notifications.showNotification(t("orders.saved"));
   } else {
-    await createOrder(payload);
     notifications.showNotification(t("orders.created"));
     // awaited, as the save button could create another order until the page is left
     await router.push(getOrderListPath());
@@ -148,48 +204,57 @@ async function saveOrder() {
 }
 
 async function loadOrderData() {
-  const newOrder = await getOrder(route.params.id as string);
+  const newOrder = await getOrder(orderId!);
+  // saving or deleting a sub-order must not reset the order fields
+  const editedFields = hasUnsavedChanges.value ? getOrderFields() : undefined;
   orderInfo.value = {
     ...newOrder,
+    ...editedFields,
     offers: newOrder.offers || [],
     invoices: newOrder.invoices || [],
     credit_notes: newOrder.credit_notes || [],
     overdue_notices: newOrder.overdue_notices || [],
   };
-  showNewOfferTab.value = false;
-  showNewInvoiceTab.value = false;
-  showNewCreditNoteTab.value = false;
-  showNewOverdueNoticeTab.value = false;
+  if (!editedFields) markSaved();
+}
 
-  if (route.query?.kind === DocumentKind.offer) {
-    const id = parseInt(route.query?.subOrderId as string);
-    setActiveSubOrder(DocumentKind.offer, getSubOrderKey(DocumentKind.offer, id));
-  } else if (route.query?.kind === DocumentKind.invoice) {
-    const id = parseInt(route.query?.subOrderId as string);
-    setActiveSubOrder(DocumentKind.invoice, getSubOrderKey(DocumentKind.invoice, id));
-  } else if (route.query?.kind === DocumentKind.overdueNotice) {
-    const id = parseInt(route.query?.subOrderId as string);
-    setActiveSubOrder(DocumentKind.overdueNotice, getSubOrderKey(DocumentKind.overdueNotice, id));
-  } else if (route.query?.kind === DocumentKind.creditNote) {
-    const id = parseInt(route.query?.subOrderId as string);
-    setActiveSubOrder(DocumentKind.creditNote, getSubOrderKey(DocumentKind.creditNote, id));
+/** Opens the sub-order of the URL, otherwise the first one. */
+function showInitialSubOrder() {
+  const { kind, subOrderId } = route.query ?? {};
+  const requestedKind = Object.values(DocumentKind).find((value) => value === kind);
+  if (requestedKind && subOrderId === NEW_SUB_ORDER_ID) {
+    onClickCreateSubOrder(requestedKind);
+  } else if (requestedKind) {
+    setActiveSubOrder(requestedKind, getSubOrderKey(requestedKind, parseInt(subOrderId as string)));
   } else {
-    activeTabKey.value = tabData.value[0]?.key || "";
-    activeGroupKey.value = groupedTabData.value[0]?.kind || DocumentKind.offer;
+    showFirstSubOrder();
   }
 }
 
+function showFirstSubOrder() {
+  activeTabKey.value = tabData.value[0]?.key || "";
+  activeGroupKey.value = groupedTabData.value[0]?.kind || DocumentKind.offer;
+}
+
 async function onClickDeleteOrder() {
-  const success = await deleteOrderWithConfirmation(route.params.id as string);
+  const success = await deleteOrderWithConfirmation(orderId!);
   if (success) {
+    discardOpenForms();
     router.push(getOrderListPath());
   }
 }
 
+async function onClickReturn() {
+  if (await confirmClosingForms()) router.push(getOrderListPath());
+}
+
 onMounted(async () => {
-  if (isEditing.value) {
+  if (isEditing) {
     await loadOrderData();
+    updateTabLayout();
+    showInitialSubOrder();
     selectedClient.value = await getClient(orderInfo.value.client_id);
+    markSaved();
   } else {
     filteredClients.value = (await getClients()).data;
   }
@@ -201,33 +266,30 @@ const activeTabKey = ref("");
 const activeGroupKey = ref<DocumentKind>(DocumentKind.offer);
 const selectedGroupedTabKeys = ref<Record<string, string>>({});
 
-const showNewOfferTab = ref<boolean>(false);
-function onClickCreateOffer() {
-  showNewOfferTab.value = true;
-  setActiveSubOrder(DocumentKind.offer, getNewSubOrderKey(DocumentKind.offer));
+/**
+ * The tab keys of the sub-orders that are not created yet, at most one of each kind.
+ * The keys are numbered, as the form of a created sub-order must not be reused for the next new one.
+ */
+const newSubOrderKeys = ref(new Map<DocumentKind, string>());
+let newSubOrderCount = 0;
+
+function onClickCreateSubOrder(kind: DocumentKind) {
+  const key = newSubOrderKeys.value.get(kind) ?? `${kind}-new-${newSubOrderCount++}`;
+  newSubOrderKeys.value.set(kind, key);
+  updateTabLayout();
+  setActiveSubOrder(kind, key);
+  setSubOrderInUrl(kind, NEW_SUB_ORDER_ID);
 }
-const showNewInvoiceTab = ref<boolean>(false);
-function onClickCreateInvoice() {
-  showNewInvoiceTab.value = true;
-  setActiveSubOrder(DocumentKind.invoice, getNewSubOrderKey(DocumentKind.invoice));
-}
-const showNewCreditNoteTab = ref<boolean>(false);
-function onClickCreateCreditNote() {
-  showNewCreditNoteTab.value = true;
-  setActiveSubOrder(DocumentKind.creditNote, getNewSubOrderKey(DocumentKind.creditNote));
-}
-const showNewOverdueNoticeTab = ref<boolean>(false);
-function onClickCreateOverdueNotice() {
-  showNewOverdueNoticeTab.value = true;
-  setActiveSubOrder(DocumentKind.overdueNotice, getNewSubOrderKey(DocumentKind.overdueNotice));
+
+/** Keeps the sub-order open when the page is reloaded, e.g. after an expired login. */
+function setSubOrderInUrl(kind?: DocumentKind, subOrderId?: number | typeof NEW_SUB_ORDER_ID) {
+  // the user can leave the page while the order is loading
+  if (!orderId || route.params.id !== orderId) return;
+  router.replace(getOrderEditPath(orderId, kind, subOrderId));
 }
 
 function getSubOrderKey(kind: DocumentKind, id: number) {
   return `${kind}-${id}`;
-}
-
-function getNewSubOrderKey(kind: DocumentKind) {
-  return `${kind}-new`;
 }
 
 function setActiveSubOrder(kind: DocumentKind, key: string) {
@@ -241,17 +303,20 @@ function setActiveSubOrder(kind: DocumentKind, key: string) {
 
 async function onSubOrderSaved(kind: DocumentKind, id: number) {
   // Replace a newly-created placeholder tab with the persisted sub-order tab.
-  if (kind === DocumentKind.offer) showNewOfferTab.value = false;
-  else if (kind === DocumentKind.invoice) showNewInvoiceTab.value = false;
-  else if (kind === DocumentKind.creditNote) showNewCreditNoteTab.value = false;
-  else if (kind === DocumentKind.overdueNotice) showNewOverdueNoticeTab.value = false;
+  const isExisting = tabDataByKind.value[kind].some((tab) => tab.item?.id === id);
+  if (!isExisting) newSubOrderKeys.value.delete(kind);
 
   await loadOrderData();
+  updateTabLayout();
   setActiveSubOrder(kind, getSubOrderKey(kind, id));
+  setSubOrderInUrl(kind, id);
 }
 
 async function onSubOrderDeleted() {
   await loadOrderData();
+  updateTabLayout();
+  showFirstSubOrder();
+  setSubOrderInUrl();
 }
 
 function getSelectedGroupedTab(kind: DocumentKind) {
@@ -277,10 +342,10 @@ const tabDataByKind = computed<Record<DocumentKind, SubOrderTabData[]>>(() => {
     });
   }
 
-  if (showNewOfferTab.value) {
+  if (newSubOrderKeys.value.has(DocumentKind.offer)) {
     tabs[DocumentKind.offer].push({
       label: t("orders.tabs.newOffer"),
-      key: getNewSubOrderKey(DocumentKind.offer),
+      key: newSubOrderKeys.value.get(DocumentKind.offer)!,
       kind: DocumentKind.offer,
       item: null,
     });
@@ -295,10 +360,10 @@ const tabDataByKind = computed<Record<DocumentKind, SubOrderTabData[]>>(() => {
     });
   }
 
-  if (showNewInvoiceTab.value) {
+  if (newSubOrderKeys.value.has(DocumentKind.invoice)) {
     tabs[DocumentKind.invoice].push({
       label: t("orders.tabs.newInvoice"),
-      key: getNewSubOrderKey(DocumentKind.invoice),
+      key: newSubOrderKeys.value.get(DocumentKind.invoice)!,
       kind: DocumentKind.invoice,
       item: null,
     });
@@ -313,10 +378,10 @@ const tabDataByKind = computed<Record<DocumentKind, SubOrderTabData[]>>(() => {
     });
   }
 
-  if (showNewCreditNoteTab.value) {
+  if (newSubOrderKeys.value.has(DocumentKind.creditNote)) {
     tabs[DocumentKind.creditNote].push({
       label: t("orders.tabs.newCreditNote"),
-      key: getNewSubOrderKey(DocumentKind.creditNote),
+      key: newSubOrderKeys.value.get(DocumentKind.creditNote)!,
       kind: DocumentKind.creditNote,
       item: null,
     });
@@ -331,10 +396,10 @@ const tabDataByKind = computed<Record<DocumentKind, SubOrderTabData[]>>(() => {
     });
   }
 
-  if (showNewOverdueNoticeTab.value) {
+  if (newSubOrderKeys.value.has(DocumentKind.overdueNotice)) {
     tabs[DocumentKind.overdueNotice].push({
       label: t("orders.tabs.newOverdueNotice"),
-      key: getNewSubOrderKey(DocumentKind.overdueNotice),
+      key: newSubOrderKeys.value.get(DocumentKind.overdueNotice)!,
       kind: DocumentKind.overdueNotice,
       item: null,
     });
@@ -345,7 +410,17 @@ const tabDataByKind = computed<Record<DocumentKind, SubOrderTabData[]>>(() => {
 
 const tabData = computed(() => Object.values(tabDataByKind.value).flat());
 
-const shouldUseGroupedTabs = computed(() => tabData.value.length > directTabThreshold);
+const shouldUseGroupedTabs = ref(false);
+
+/**
+ * Changing the layout creates the forms of all sub-orders anew,
+ * so it waits for the next occasion while one of them has unsaved changes.
+ */
+function updateTabLayout() {
+  if (!hasOtherUnsavedForms()) {
+    shouldUseGroupedTabs.value = tabData.value.length > directTabThreshold;
+  }
+}
 
 const groupedTabData = computed(() =>
   [
@@ -376,7 +451,7 @@ const groupedTabData = computed(() =>
 <template>
   <div class="flex flex-row justify-between mb-3">
     <Button
-      @click="router.push(getOrderListPath())"
+      @click="onClickReturn"
       icon="pi pi-arrow-left"
       size="small"
       severity="secondary"
@@ -406,6 +481,7 @@ const groupedTabData = computed(() =>
     <ProgressSpinner />
   </div>
   <div v-else>
+    <DraftBanner :draft="draft" />
     <Card>
       <template #content>
         <div class="flex flex-col gap-y-5">
@@ -507,12 +583,21 @@ const groupedTabData = computed(() =>
           <div v-if="isEditing && userStore.permissions.includes(UserPermissions.SUB_ORDERS_EDIT)">
             <p class="font-bold mb-2">{{ t("orders.sections.subOrders") }}</p>
             <div class="flex flex-row flex-wrap gap-2">
-              <Button :label="t('orders.createOffer')" @click="onClickCreateOffer" />
-              <Button :label="t('orders.createInvoice')" @click="onClickCreateInvoice" />
-              <Button :label="t('orders.createCreditNote')" @click="onClickCreateCreditNote" />
+              <Button
+                :label="t('orders.createOffer')"
+                @click="onClickCreateSubOrder(DocumentKind.offer)"
+              />
+              <Button
+                :label="t('orders.createInvoice')"
+                @click="onClickCreateSubOrder(DocumentKind.invoice)"
+              />
+              <Button
+                :label="t('orders.createCreditNote')"
+                @click="onClickCreateSubOrder(DocumentKind.creditNote)"
+              />
               <Button
                 :label="t('orders.createOverdueNotice')"
-                @click="onClickCreateOverdueNotice"
+                @click="onClickCreateSubOrder(DocumentKind.overdueNotice)"
               />
             </div>
             <Tabs
@@ -594,49 +679,54 @@ const groupedTabData = computed(() =>
                       />
                     </div>
                     <div class="min-w-0 grow">
-                      <OfferEdit
-                        v-if="getSelectedGroupedTab(group.kind)?.kind === DocumentKind.offer"
-                        :key="`offer-editor-${getSelectedGroupedTab(group.kind)?.key}`"
-                        @deleted="onSubOrderDeleted"
-                        @saved="(id) => onSubOrderSaved(DocumentKind.offer, id)"
-                        :order="orderInfo as Order"
-                        :is-reverse-vat="selectedClient?.reverse_vat"
-                        :existing-offer="getSelectedGroupedTab(group.kind)?.item as Offer"
-                      />
-                      <InvoiceEdit
-                        v-else-if="getSelectedGroupedTab(group.kind)?.kind === DocumentKind.invoice"
-                        :key="`invoice-editor-${getSelectedGroupedTab(group.kind)?.key}`"
-                        @deleted="onSubOrderDeleted"
-                        @saved="(id) => onSubOrderSaved(DocumentKind.invoice, id)"
-                        :order="orderInfo as Order"
-                        :is-reverse-vat="selectedClient?.reverse_vat"
-                        :existing-invoice="getSelectedGroupedTab(group.kind)?.item as Invoice"
-                      />
-                      <CreditNoteEdit
-                        v-else-if="
-                          getSelectedGroupedTab(group.kind)?.kind === DocumentKind.creditNote
-                        "
-                        :key="`credit-note-editor-${getSelectedGroupedTab(group.kind)?.key}`"
-                        @deleted="onSubOrderDeleted"
-                        @saved="(id) => onSubOrderSaved(DocumentKind.creditNote, id)"
-                        :order="orderInfo as Order"
-                        :is-reverse-vat="selectedClient?.reverse_vat"
-                        :existing-credit-note="
-                          getSelectedGroupedTab(group.kind)?.item as CreditNote
-                        "
-                      />
-                      <OverdueNoticeEdit
-                        v-else-if="
-                          getSelectedGroupedTab(group.kind)?.kind === DocumentKind.overdueNotice
-                        "
-                        :key="`overdue-notice-editor-${getSelectedGroupedTab(group.kind)?.key}`"
-                        @deleted="onSubOrderDeleted"
-                        @saved="(id) => onSubOrderSaved(DocumentKind.overdueNotice, id)"
-                        :order="orderInfo as Order"
-                        :existing-overdue-notice="
-                          getSelectedGroupedTab(group.kind)?.item as OverdueNotice
-                        "
-                      />
+                      <!-- keeps the unsaved changes of a sub-order while another one of the group is shown -->
+                      <KeepAlive>
+                        <OfferEdit
+                          v-if="getSelectedGroupedTab(group.kind)?.kind === DocumentKind.offer"
+                          :key="`offer-editor-${getSelectedGroupedTab(group.kind)?.key}`"
+                          @deleted="onSubOrderDeleted"
+                          @saved="(id) => onSubOrderSaved(DocumentKind.offer, id)"
+                          :order="orderInfo as Order"
+                          :is-reverse-vat="selectedClient?.reverse_vat"
+                          :existing-offer="getSelectedGroupedTab(group.kind)?.item as Offer"
+                        />
+                        <InvoiceEdit
+                          v-else-if="
+                            getSelectedGroupedTab(group.kind)?.kind === DocumentKind.invoice
+                          "
+                          :key="`invoice-editor-${getSelectedGroupedTab(group.kind)?.key}`"
+                          @deleted="onSubOrderDeleted"
+                          @saved="(id) => onSubOrderSaved(DocumentKind.invoice, id)"
+                          :order="orderInfo as Order"
+                          :is-reverse-vat="selectedClient?.reverse_vat"
+                          :existing-invoice="getSelectedGroupedTab(group.kind)?.item as Invoice"
+                        />
+                        <CreditNoteEdit
+                          v-else-if="
+                            getSelectedGroupedTab(group.kind)?.kind === DocumentKind.creditNote
+                          "
+                          :key="`credit-note-editor-${getSelectedGroupedTab(group.kind)?.key}`"
+                          @deleted="onSubOrderDeleted"
+                          @saved="(id) => onSubOrderSaved(DocumentKind.creditNote, id)"
+                          :order="orderInfo as Order"
+                          :is-reverse-vat="selectedClient?.reverse_vat"
+                          :existing-credit-note="
+                            getSelectedGroupedTab(group.kind)?.item as CreditNote
+                          "
+                        />
+                        <OverdueNoticeEdit
+                          v-else-if="
+                            getSelectedGroupedTab(group.kind)?.kind === DocumentKind.overdueNotice
+                          "
+                          :key="`overdue-notice-editor-${getSelectedGroupedTab(group.kind)?.key}`"
+                          @deleted="onSubOrderDeleted"
+                          @saved="(id) => onSubOrderSaved(DocumentKind.overdueNotice, id)"
+                          :order="orderInfo as Order"
+                          :existing-overdue-notice="
+                            getSelectedGroupedTab(group.kind)?.item as OverdueNotice
+                          "
+                        />
+                      </KeepAlive>
                     </div>
                   </div>
                 </TabPanel>

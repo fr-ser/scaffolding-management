@@ -19,11 +19,14 @@ import {
   isAppErrorCode,
   updateOverdueNotice,
 } from "@/backendClient";
+import DraftBanner from "@/components/common/DraftBanner.vue";
 import CreateDocumentButton from "@/components/orders/CreateDocumentButton.vue";
 import useConfirmations from "@/composables/useConfirmations";
+import useDraft from "@/composables/useDraft";
 import useExclusiveAction from "@/composables/useExclusiveAction";
 import useNotifications from "@/composables/useNotifications";
 import { useOverdueNoticeValidation } from "@/composables/useOrderLogic";
+import useUnsavedChanges from "@/composables/useUnsavedChanges";
 import { formatIsoDateString, formatNumber, getVatRate } from "@/global/helpers";
 import {
   getInvoiceNetSum,
@@ -35,10 +38,12 @@ import {
   OverdueNoticeLevel,
   OverdueNoticePaymentStatus,
 } from "@/global/types/appTypes";
-import { ErrorCode } from "@/global/types/backendTypes";
+import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import type { InvoiceDocument, Order, OverdueNotice } from "@/global/types/entities";
+import { getSubOrderDraftLabel, hasSubOrderContent } from "@/helpers/subOrderDraft";
 import { formatDateToIsoString } from "@/helpers/utils";
 import { getEnumOptions } from "@/i18n/enums";
+import { useUserStore } from "@/store";
 
 const props = defineProps<{
   existingOverdueNotice?: OverdueNotice;
@@ -56,6 +61,7 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const confirm = useConfirmations();
 const notifications = useNotifications();
+const userStore = useUserStore();
 
 const noticeLevel = ref(finalExistingSubOrder.value?.notice_level || OverdueNoticeLevel.first);
 const paymentStatus = ref(
@@ -106,14 +112,18 @@ const isAddInvoiceVisible = ref(false);
 const isAddInvoiceLoading = ref(false);
 const unpaidInvoiceDocuments = ref<InvoiceDocument[]>([]);
 
-async function onClickedSearchInvoice() {
-  isAddInvoiceLoading.value = true;
-  isAddInvoiceVisible.value = true;
-  const allInvoices = (await getDocumentsByOrder(props.order.id, {
+async function loadUnpaidInvoiceDocuments() {
+  return (await getDocumentsByOrder(props.order.id, {
     withItems: true,
     unpaid: true,
     kind: DocumentKind.invoice,
   })) as InvoiceDocument[];
+}
+
+async function onClickedSearchInvoice() {
+  isAddInvoiceLoading.value = true;
+  isAddInvoiceVisible.value = true;
+  const allInvoices = await loadUnpaidInvoiceDocuments();
   unpaidInvoiceDocuments.value = allInvoices.filter(
     (invoice) => !itemsArray.value.some((item) => item.id === invoice.id),
   );
@@ -126,6 +136,7 @@ async function onClickedDelete() {
 
   try {
     await deleteSubOrder(finalExistingSubOrder.value!.id, DocumentKind.overdueNotice);
+    markSaved();
     notifications.showNotification(t("overdueNotices.deleted"));
     emit("deleted");
   } catch (error) {
@@ -140,6 +151,51 @@ async function onClickedDelete() {
 const validation = useOverdueNoticeValidation();
 
 const { isRunning: isSaving, run: onClickSave } = useExclusiveAction(saveOverdueNotice);
+
+function getFormValues() {
+  return {
+    notice_level: noticeLevel.value,
+    payment_status: paymentStatus.value,
+    notice_costs: noticeCosts.value,
+    default_interest: defaultInterest.value,
+    description: description.value,
+    notice_date: noticeDate.value,
+    payment_target: paymentTarget.value,
+    payments_until: paymentsUntil.value,
+    invoice_documents: itemsArray.value.map((item) => item.id),
+  };
+}
+
+const mayEdit = () => userStore.permissions.includes(UserPermissions.SUB_ORDERS_EDIT);
+const draft = useDraft({
+  type: "overdueNotice",
+  orderId: props.order.id,
+  isNew: () => !finalExistingSubOrder.value,
+  mayCreate: mayEdit,
+  getValues: getFormValues,
+  hasContent: (values) =>
+    hasSubOrderContent(values) || Boolean(values.notice_costs) || Boolean(values.default_interest),
+  getLabel: (values) => getSubOrderDraftLabel(values, props.order),
+  async restore(values) {
+    const unpaidInvoices = await loadUnpaidInvoiceDocuments();
+    noticeLevel.value = values.notice_level;
+    paymentStatus.value = values.payment_status;
+    noticeCosts.value = values.notice_costs;
+    defaultInterest.value = values.default_interest;
+    description.value = values.description;
+    noticeDate.value = values.notice_date;
+    paymentTarget.value = values.payment_target;
+    paymentsUntil.value = values.payments_until;
+    // an invoice paid or deleted in the meantime is left out
+    itemsArray.value = unpaidInvoices.filter(({ id }) => values.invoice_documents.includes(id));
+  },
+});
+const { markSaved } = useUnsavedChanges({
+  getValues: getFormValues,
+  isSaving,
+  isTracked: mayEdit,
+  draft,
+});
 
 async function saveOverdueNotice() {
   const payload = validation.validateAndCleanPayload({
@@ -171,6 +227,7 @@ async function saveOverdueNotice() {
     );
     return;
   }
+  markSaved();
   if (finalExistingSubOrder.value != null) {
     notifications.showNotification(t("overdueNotices.updated"));
     emit("saved", finalExistingSubOrder.value.id);
@@ -183,6 +240,7 @@ async function saveOverdueNotice() {
 </script>
 
 <template>
+  <DraftBanner :draft="draft" />
   <div class="flex flex-row flex-wrap gap-y-2 gap-x-8 sm:justify-end">
     <CreateDocumentButton
       v-if="finalExistingSubOrder"

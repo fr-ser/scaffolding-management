@@ -24,6 +24,11 @@ describe("Users route", () => {
   const getPermissions = async (userName: string) =>
     (await app.send("api/users", { userName })).body.permissions as UserPermissions[];
 
+  test("returns the name of the user", async () => {
+    const response = await app.send("api/users", { userName: USER_EMPLOYEE_NAME });
+    expect(response.body.name).toBe(USER_EMPLOYEE_NAME);
+  });
+
   test("gives the system administrator every permission", async () => {
     // configured in .env.development
     expect((await getPermissions(SYSADMIN_USER!.name)).sort()).toEqual(

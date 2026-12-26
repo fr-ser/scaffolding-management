@@ -37,7 +37,8 @@ const articleSearch = ref("");
 const filteredArticles = ref<Article[]>([]);
 const isArticlesListVisible = ref(false);
 
-const editableItem = ref<OfferItemCreate | InvoiceItemCreate>(props.item);
+// Not a ref of the first value: the component shows another item after one above it was deleted or a draft was filled in.
+const editableItem = computed(() => props.item);
 
 async function loadArticles() {
   const articlesList = (await getArticles({ search: articleSearch.value })).data;

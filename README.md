@@ -77,9 +77,22 @@ While the offer or invoice is new, the note cannot be edited and its percentage 
 On save, it is stored as a normal heading, so it can be edited later and its percentage no longer changes with the line items.
 Credit notes do not get the note.
 
+### Unsaved changes and drafts
+
+Closing or leaving a form with unsaved changes asks whether to keep editing or to close without saving, and the browser warns before the page is reloaded or closed.
+
+New clients, orders, offers, invoices, credit notes and overdue notices are also kept as a draft while they are filled in, so that the input survives a closed browser or a lost connection.
+The next empty form of the same type offers the draft to be continued or discarded; new input replaces it, but not within the first five seconds.
+
+- There is one draft per type and login, and only in the browser it was typed in: it is never sent to the server, and people who share a login share the draft.
+- The draft of an offer, invoice, credit note or overdue notice is offered only in its own order, but new input in another order replaces it too.
+- Leaving a new entry through the navigation or the back button of the browser asks nothing, as the draft is kept.
+- A draft is deleted when the entry is created, when it is discarded or closed without saving, and after three days, as it can contain personal data.
+- Articles have so few fields that they get only the question, not a draft.
+
 ## Documentation
 
 - [DEVELOPMENT.md](DEVELOPMENT.md): setup, operating systems, running, testing and building
 - [backend/README.md](backend/README.md): scheduled tasks, e-invoices, scripts and database migrations
-- [frontend/README.md](frontend/README.md): frontend notes, including the translations and why PrimeVue stays on version 4
+- [frontend/README.md](frontend/README.md): frontend notes, including the translations, the forms and why PrimeVue stays on version 4
 - [deployment/README.md](deployment/README.md): server, deployment, UAT and operations

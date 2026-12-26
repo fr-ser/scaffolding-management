@@ -14,6 +14,7 @@ import { sendDocumentAsEmail } from "@/backendClient";
 import useConfirmations from "@/composables/useConfirmations";
 import useExclusiveAction from "@/composables/useExclusiveAction";
 import useNotifications from "@/composables/useNotifications";
+import useUnsavedChanges, { confirmClosingForms } from "@/composables/useUnsavedChanges";
 import { getDocumentPdfFilename, isZugferdCreditNote } from "@/global/documentFilename";
 import { neverFunction } from "@/global/helpers";
 import { DocumentKind } from "@/global/types/appTypes";
@@ -40,8 +41,8 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits(["hideDialog"]);
-function hideDialog() {
-  emit("hideDialog");
+async function closeDialog() {
+  if (await confirmClosingForms()) emit("hideDialog");
 }
 
 const { t } = useI18n();
@@ -137,6 +138,17 @@ async function sendClick() {
 // only the sending, so that the button is not shown as loading during the confirmation
 const { isRunning: isSending, run: sendEmail } = useExclusiveAction(sendDocument);
 
+const { markSaved } = useUnsavedChanges({
+  getValues: () => ({
+    recipient: emailRecipient.value,
+    subject: emailSubject.value,
+    message: emailMessage.value,
+    attachmentName: emailAttachmentName.value,
+    files: files.value.map((file) => file.name),
+  }),
+  isSaving: isSending,
+});
+
 async function sendDocument() {
   try {
     await sendDocumentAsEmail(
@@ -158,13 +170,20 @@ async function sendDocument() {
     return;
   }
 
+  markSaved();
   notification.showNotification(t("email.sent"));
   emit("hideDialog");
 }
 </script>
 
 <template>
-  <Dialog visible class="w-4/5" modal :header="t('email.dialogHeader')">
+  <Dialog
+    visible
+    class="w-4/5"
+    modal
+    :header="t('email.dialogHeader')"
+    @update:visible="closeDialog"
+  >
     <div class="flex flex-col gap-2">
       <label for="recipient">{{ t("email.recipient") }}</label>
       <InputText id="recipient" v-model="emailRecipient" />
@@ -201,7 +220,7 @@ async function sendDocument() {
         type="button"
         :label="t('common.cancel')"
         severity="secondary"
-        @click="hideDialog"
+        @click="closeDialog"
       ></Button>
       <Button
         type="button"

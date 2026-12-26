@@ -121,3 +121,32 @@ export async function deleteSubOrder(
   await confirm(page);
   await expect(page.getByText(subOrderDeletedMessages[kind])).toBeVisible();
 }
+
+/** Checks that the dialog or box fits the screen and that no button sticks out of it or has a cut label. */
+export async function expectDialogToFit(page: Page, dialog: Locator) {
+  await expect(dialog).toBeVisible();
+  // the dialog grows to its size in an animation when it opens
+  await expect
+    .poll(() => dialog.evaluate((element) => element.getAnimations({ subtree: true }).length))
+    .toBe(0);
+  const viewportWidth = page.viewportSize()!.width;
+  const dialogBox = (await dialog.boundingBox())!;
+  expect(dialogBox.x).toBeGreaterThanOrEqual(0);
+  expect(dialogBox.x + dialogBox.width).toBeLessThanOrEqual(viewportWidth);
+
+  const buttons = await dialog.getByRole("button").all();
+  expect(buttons.length).toBeGreaterThan(0);
+  for (const button of buttons) {
+    const label = (await button.getAttribute("aria-label")) ?? (await button.innerText());
+    const box = (await button.boundingBox())!;
+    expect(box.x, label).toBeGreaterThanOrEqual(dialogBox.x);
+    expect(box.x + box.width, label).toBeLessThanOrEqual(dialogBox.x + dialogBox.width);
+    const { text, scrollWidth, clientWidth } = await button.evaluate((element) => ({
+      text: element.textContent?.trim(),
+      scrollWidth: element.scrollWidth,
+      clientWidth: element.clientWidth,
+    }));
+    // only a text label can be cut: the icon of PrimeVue's small icon-only buttons is always wider than their content box
+    if (text) expect(scrollWidth, label).toBeLessThanOrEqual(clientWidth);
+  }
+}

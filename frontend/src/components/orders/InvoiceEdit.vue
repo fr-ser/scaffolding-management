@@ -10,20 +10,25 @@ import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { createInvoice, deleteSubOrder, isAppErrorCode, updateInvoice } from "@/backendClient";
+import DraftBanner from "@/components/common/DraftBanner.vue";
 import CreateDocumentButton from "@/components/orders/CreateDocumentButton.vue";
 import SubOrderPositions from "@/components/orders/SubOrderPositions.vue";
 import useConfirmations from "@/composables/useConfirmations";
+import useDraft from "@/composables/useDraft";
 import useExclusiveAction from "@/composables/useExclusiveAction";
 import useNotifications from "@/composables/useNotifications";
 import { getAutomaticRentalNote, useInvoiceValidation } from "@/composables/useOrderLogic";
+import useUnsavedChanges from "@/composables/useUnsavedChanges";
 import { getInvoiceNetSum } from "@/global/invoiceCalculations";
 import { DocumentKind, PaymentStatus } from "@/global/types/appTypes";
-import { ErrorCode } from "@/global/types/backendTypes";
+import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import type { InvoiceItemCreate } from "@/global/types/dataEditTypes";
 import type { Invoice, Order } from "@/global/types/entities";
 import { getEInvoiceValidationMessage } from "@/helpers/eInvoiceValidation";
+import { getSubOrderDraftLabel, hasSubOrderContent } from "@/helpers/subOrderDraft";
 import { formatDateToIsoString } from "@/helpers/utils";
 import { getEnumOptions } from "@/i18n/enums";
+import { useUserStore } from "@/store";
 
 const props = defineProps<{
   existingInvoice?: Invoice;
@@ -42,6 +47,7 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const confirm = useConfirmations();
 const notifications = useNotifications();
+const userStore = useUserStore();
 
 const hasAutomaticRentalNote = ref(!props.existingInvoice);
 
@@ -70,6 +76,7 @@ async function onDeleteInvoice() {
 
   try {
     await deleteSubOrder(finalExistingSubOrder.value!.id, DocumentKind.invoice);
+    markSaved();
     notifications.showNotification(t("invoices.deleted"));
     emit("deleted");
   } catch (error) {
@@ -84,6 +91,45 @@ async function onDeleteInvoice() {
 const validation = useInvoiceValidation();
 
 const { isRunning: isSaving, run: onSaveInvoice } = useExclusiveAction(saveInvoice);
+
+function getFormValues() {
+  return {
+    status: status.value,
+    description: description.value,
+    invoice_date: invoiceDate.value,
+    payment_target: paymentTarget.value,
+    // an empty row is not saved either
+    service_dates: serviceDates.value.flatMap(({ date }) => date ?? []),
+    items: invoiceItemsArray.value,
+    has_automatic_rental_note: hasAutomaticRentalNote.value,
+  };
+}
+
+const mayEdit = () => userStore.permissions.includes(UserPermissions.SUB_ORDERS_EDIT);
+const draft = useDraft({
+  type: "invoice",
+  orderId: props.order.id,
+  isNew: () => !finalExistingSubOrder.value,
+  mayCreate: mayEdit,
+  getValues: getFormValues,
+  hasContent: hasSubOrderContent,
+  getLabel: (values) => getSubOrderDraftLabel(values, props.order),
+  restore(values) {
+    status.value = values.status;
+    description.value = values.description;
+    invoiceDate.value = values.invoice_date;
+    paymentTarget.value = values.payment_target;
+    serviceDates.value = values.service_dates.map((date) => ({ date }));
+    invoiceItemsArray.value = values.items;
+    hasAutomaticRentalNote.value = values.has_automatic_rental_note;
+  },
+});
+const { markSaved } = useUnsavedChanges({
+  getValues: getFormValues,
+  isSaving,
+  isTracked: mayEdit,
+  draft,
+});
 
 async function saveInvoice() {
   const payloadItems: InvoiceItemCreate[] = [...invoiceItemsArray.value];
@@ -117,6 +163,7 @@ async function saveInvoice() {
     );
     return;
   }
+  markSaved();
   if (finalExistingSubOrder.value != null) {
     notifications.showNotification(t("invoices.updated"));
     emit("saved", finalExistingSubOrder.value.id);
@@ -133,6 +180,7 @@ function onUpdatePositions(positions: InvoiceItemCreate[]) {
 </script>
 
 <template>
+  <DraftBanner :draft="draft" />
   <div class="flex flex-row flex-wrap gap-y-2 gap-x-8 sm:justify-end">
     <CreateDocumentButton
       v-if="finalExistingSubOrder"
