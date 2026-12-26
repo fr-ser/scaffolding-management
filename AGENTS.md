@@ -189,9 +189,9 @@ Both paths use the same root Makefile targets, which run the targets in `deploym
 The PNGs in `frontend/public/` are placeholders: production builds leave them out and the backend refuses to start without them.
 When updating Node.js, change every place listed in "Updating Node.js" in `deployment/README.md` and tell the user about the server steps there: the server must be updated before the next deployment.
 
-**IMPORTANT: Never run deployment commands.**
-Do not run the `deploy-*` or `uat-*` Makefile targets, the targets in `deployment/Makefile`, `scp` transfers, or SSH commands targeting the server.
-Deployment must always be done manually by the user.
+**IMPORTANT: Deploy only when the user directly asks for it.**
+Without such a request, do not start the `deploy` workflow and do not run the `deploy-*` or `uat-*` Makefile targets, the targets in `deployment/Makefile`, `scp` transfers, or SSH commands targeting the server.
+A request covers only the deployment it asks for, not later ones.
 
 ## AI Agent Instructions
 
