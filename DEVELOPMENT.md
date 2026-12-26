@@ -94,6 +94,7 @@ The backend reads its configuration from the `.env` file in its working director
 - The logins `USER_SYSADMIN_NAME` / `USER_SYSADMIN_PASSWORD` and `READONLY_USERNAME` / `READONLY_PASSWORD` are optional (see [Roles](README.md#roles)).
   Set both variables of a login or neither, with a name that no other login uses, otherwise the app does not start.
   Without the system administrator nobody can open the debug page.
+- The `DROPBOX_*` variables belong to a Dropbox app (see [Dropbox](backend/README.md#dropbox)).
 - On the server, edit `~/apps/data/scaffolding/.env` and restart the app with `pm2 restart scaffolding`.
   Variables that are already set take precedence over the file, which PM2 uses for the paths of the [data folder](deployment/README.md#data-folder).
 

@@ -93,6 +93,6 @@ The next empty form of the same type offers the draft to be continued or discard
 ## Documentation
 
 - [DEVELOPMENT.md](DEVELOPMENT.md): setup, operating systems, running, testing and building
-- [backend/README.md](backend/README.md): scheduled tasks, e-invoices, scripts and database migrations
+- [backend/README.md](backend/README.md): scheduled tasks, Dropbox, e-invoices, scripts and database migrations
 - [frontend/README.md](frontend/README.md): frontend notes, including the translations, the forms and why PrimeVue stays on version 4
 - [deployment/README.md](deployment/README.md): server, deployment, UAT and operations

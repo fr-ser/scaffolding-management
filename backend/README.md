@@ -11,6 +11,13 @@ Run them locally with the `make task-*` targets.
 
 To use different configuration values while working on a task (e.g. to send a real email), override them with environment variables, for example via [direnv](https://direnv.net/).
 
+## Dropbox
+
+The backups and the attachments of orders are stored in Dropbox.
+This needs a Dropbox app and its `DROPBOX_CLIENT_ID`, `DROPBOX_CLIENT_SECRET` and `DROPBOX_REFRESH_TOKEN` in the [configuration](../DEVELOPMENT.md#configuration).
+[Get a Dropbox refresh token](https://gist.github.com/fr-ser/bf34fdc2ca83a05618d12080d059d0cb) describes how to set up the Dropbox app and get these values.
+The app needs all permissions listed there.
+
 ## E-invoices
 
 Individual invoices and newly issued credit notes are generated as ZUGFeRD PDFs.
