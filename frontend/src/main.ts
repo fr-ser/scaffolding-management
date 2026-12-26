@@ -9,6 +9,7 @@ import { createApp } from "vue";
 import App from "@/App.vue";
 import "@/assets/main.css";
 import { showGlobalErrorToast } from "@/composables/useNotifications";
+import { removeOutdatedDrafts } from "@/helpers/draftStorage";
 import { getPrimeVueLocale, i18n } from "@/i18n";
 import router from "@/router";
 
@@ -47,5 +48,7 @@ app.config.errorHandler = errorHandler;
 window.addEventListener("unhandledrejection", (event) => {
   errorHandler(event.reason);
 });
+
+removeOutdatedDrafts();
 
 app.mount("#app");

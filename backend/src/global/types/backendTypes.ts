@@ -177,6 +177,7 @@ export type Fail2banStatus =
   | { state: "running"; jails: Fail2banJail[] };
 
 export interface UserData {
+  name: string;
   permissions: UserPermissions[];
 }
 

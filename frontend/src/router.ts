@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from "vue-router";
 
+import { confirmLeavingPage } from "@/composables/useUnsavedChanges";
 import { DocumentKind } from "@/global/types/appTypes";
 import * as routes from "@/helpers/routes";
 import ArticleView from "@/views/ArticleView.vue";
@@ -65,5 +66,8 @@ const router = createRouter({
     },
   ],
 });
+
+// Query changes stay on the same page with its forms.
+router.beforeEach((to, from) => to.path === from.path || confirmLeavingPage());
 
 export default router;

@@ -40,6 +40,13 @@ export function trimStringsAndReplaceEmptyWithNull<T extends object>(data: T): T
   return result as T;
 }
 
+/** Returns the first string that is not blank. */
+export function findText(...values: unknown[]): string | undefined {
+  return values.find(
+    (value): value is string => typeof value === "string" && value.trim().length > 0,
+  );
+}
+
 /**
  * This function finds the nearest scrollable parent of an element.
  */

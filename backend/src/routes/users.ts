@@ -13,9 +13,8 @@ import { ClientDevicePayload, clientDevicePayload } from "@/schemas/users";
 export const usersRouter = express.Router();
 
 usersRouter.get("", async (req: express.Request, res: express.Response) => {
-  res.json({
-    permissions: getPermissionsForUser((req as basicAuth.IBasicAuthedRequest).auth.user),
-  });
+  const { user } = (req as basicAuth.IBasicAuthedRequest).auth;
+  res.json({ name: user, permissions: getPermissionsForUser(user) });
 });
 
 /** Starts the logout, which `logoutChallenge` completes on the next page load. */

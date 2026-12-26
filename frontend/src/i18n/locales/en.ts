@@ -32,6 +32,18 @@ const en: MessageSchema = {
     accept: "Confirm",
     reject: "Cancel",
   },
+  unsavedChanges: {
+    header: "Unsaved changes",
+    message: "The changes have not been saved yet and will be lost when you close the form.",
+    keepEditing: "Keep editing",
+    closeWithoutSaving: "Close without saving",
+  },
+  drafts: {
+    available: "Draft from {time}:",
+    overwriteHint: "New input overwrites the draft.",
+    continue: "Continue",
+    discard: "Discard",
+  },
   navigation: {
     clients: "Clients",
     orders: "Orders",

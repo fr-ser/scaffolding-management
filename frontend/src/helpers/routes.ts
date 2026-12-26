@@ -36,7 +36,14 @@ export function getOrderCreatePath() {
   return "/orders-create";
 }
 
-export function getOrderEditPath(orderId: string, kind?: DocumentKind, subOrderId?: number) {
+/** The `subOrderId` of a sub-order that is not created yet, so that a reload opens its form again. */
+export const NEW_SUB_ORDER_ID = "new";
+
+export function getOrderEditPath(
+  orderId: string,
+  kind?: DocumentKind,
+  subOrderId?: number | typeof NEW_SUB_ORDER_ID,
+) {
   let path = `/orders/${orderId}/edit`;
   if (kind) {
     path += `?kind=${kind}`;

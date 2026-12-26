@@ -16,6 +16,8 @@ const { t } = useI18n();
 
 interface EditableArticle extends Article {
   isNew?: boolean;
+  /** Tells new articles apart, which have no ID yet. */
+  newKey?: number;
 }
 const articlesList = ref<EditableArticle[]>([]);
 
@@ -24,9 +26,26 @@ const paginationStep = 20;
 const take = ref(paginationStep);
 const hasMore = ref(false);
 
+let newArticleCount = 0;
+const unsavedKeys = new Set<string>();
+
+function getKey(article: EditableArticle) {
+  return article.isNew ? `new-${article.newKey}` : article.id;
+}
+
+function onUnsavedChanges(article: EditableArticle, hasUnsavedChanges: boolean) {
+  if (hasUnsavedChanges) unsavedKeys.add(getKey(article));
+  else unsavedKeys.delete(getKey(article));
+}
+
 async function loadData() {
   const response = await getArticles({ search: search.value, take: take.value });
-  articlesList.value = response.data;
+  // A search must not remove the forms with unsaved changes.
+  const editedArticles = articlesList.value.filter((article) => unsavedKeys.has(getKey(article)));
+  articlesList.value = [
+    ...editedArticles,
+    ...response.data.filter((article) => !unsavedKeys.has(getKey(article))),
+  ];
   hasMore.value = response.data.length !== response.totalCount;
 }
 
@@ -38,6 +57,7 @@ async function loadMore() {
 function createNewArticle() {
   articlesList.value.unshift({
     isNew: true,
+    newKey: newArticleCount++,
     id: "", // will be replaced by the backend
     kind: ArticleKind.heading,
     title: "",
@@ -80,8 +100,9 @@ onMounted(async () => {
         v-for="article in articlesList"
         :article="article"
         :is-new="article.isNew"
-        :key="article.id"
+        :key="getKey(article)"
         @reload-article-view="loadData"
+        @unsaved-changes="(value) => onUnsavedChanges(article, value)"
         data-testid="article-card"
       />
     </div>

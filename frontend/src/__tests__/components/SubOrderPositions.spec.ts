@@ -1,4 +1,5 @@
-import { shallowMount } from "@vue/test-utils";
+import { flushPromises, mount, shallowMount } from "@vue/test-utils";
+import PrimeVue from "primevue/config";
 import { expect, test } from "vitest";
 
 import SubOrderItem from "@/components/orders/SubOrderItem.vue";
@@ -18,4 +19,27 @@ test("uses the selected calendar date for VAT totals and line items", () => {
 
   expect(wrapper.text()).toContain("116,00");
   expect(wrapper.findComponent(SubOrderItem).props("vatDate")).toBe("2020-12-31");
+});
+
+test("shows the remaining position after another one was deleted", async () => {
+  const wrapper = mount(SubOrderPositions, {
+    props: {
+      subOrderPositions: ["first", "second"].map((title) => ({
+        kind: ArticleKind.heading,
+        title,
+        description: "",
+      })),
+      vatDate: new Date(),
+      hasAutomaticRentalNote: false,
+      onUpdatePositions: (subOrderPositions) => wrapper.setProps({ subOrderPositions }),
+    },
+    // jsdom has no ResizeObserver, which the Textarea needs
+    global: { plugins: [PrimeVue], stubs: { Textarea: true } },
+  });
+
+  await wrapper.get("button:has(.pi-times)").trigger("click");
+  await flushPromises();
+
+  const titles = wrapper.findAll<HTMLInputElement>("#titel").map((input) => input.element.value);
+  expect(titles).toEqual(["second"]);
 });

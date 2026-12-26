@@ -34,7 +34,7 @@ When updating dependencies, keep PrimeVue on version 4, `@primeuix/themes` on 2 
 - `README.md`: short overview for people new to the repository (what the app does, quick start, roles, links) and the business rules, e.g. how positions are calculated; keep it short and do not spread business rules over the package READMEs
 - `DEVELOPMENT.md`: developer setup, operating systems, running, configuration, logging, testing and building
 - `backend/README.md`: scheduled tasks, e-invoices, scripts and database migrations
-- `frontend/README.md`: frontend notes, e.g. the translations and the PrimeVue version
+- `frontend/README.md`: frontend notes, e.g. the translations, the forms and the PrimeVue version
 - `deployment/README.md`: server, deployment, UAT and operations, including the debug endpoints, the debug page and fail2ban
 
 ## Commands
@@ -139,6 +139,7 @@ In tests, UI selector strings (e.g. `getByRole("button", { name: "Speichern" })`
 ### Saving Forms
 
 - Wrap every action that creates a record or sends something in `useExclusiveAction` and pass its `isRunning` as `loading` to the button, so that a double click does not run it twice.
+- Track the values of every form with `useUnsavedChanges`, and keep new entries with more than a few fields as a draft with `useDraft` (see "Forms" in `frontend/README.md`).
 
 ### Data Validation
 

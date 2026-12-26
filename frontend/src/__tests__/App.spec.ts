@@ -1,6 +1,7 @@
 import { createTestingPinia } from "@pinia/testing";
 import { shallowMount } from "@vue/test-utils";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useRoute } from "vue-router";
 
 import App from "@/App.vue";
 import { reportDevice } from "@/backendClient";
@@ -10,6 +11,10 @@ vi.mock("vue-router");
 vi.mock("@/backendClient", () => ({ reportDevice: vi.fn().mockResolvedValue(undefined) }));
 
 describe("App", () => {
+  beforeEach(() => {
+    vi.mocked(useRoute).mockReturnValue({ path: "/" } as ReturnType<typeof useRoute>);
+  });
+
   it("renders properly", () => {
     const wrapper = shallowMount(App, {
       global: {
