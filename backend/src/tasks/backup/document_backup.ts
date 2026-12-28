@@ -14,6 +14,7 @@ import {
 import { neverFunction } from "@/global/helpers";
 import { DocumentKind } from "@/global/types/appTypes";
 import { AnyDocument } from "@/global/types/backendTypes";
+import { getBusinessDate } from "@/helpers/dates";
 import { logInfo, logWarn } from "@/helpers/logging";
 import { renderSinglePDF } from "@/pdf/documentPDF";
 import { getFilesInFolder, renameFile, uploadFile } from "@/services/dropbox";
@@ -99,6 +100,7 @@ export async function backupDocuments(dataSource: DataSource) {
 
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
+  const newCheckpoint = getBusinessDate(yesterday);
 
   const temporaryFolder = await fs.mkdtemp(join(tmpdir(), "backup-"));
   try {
@@ -122,13 +124,13 @@ export async function backupDocuments(dataSource: DataSource) {
       const tempFilePath = temporaryFolder + "/empty";
       await fs.writeFile(tempFilePath, "");
       await uploadFile(
-        `${DROPBOX_PATH_PREFIX}/backup/documents/meta/${yesterday.toISOString().split("T")[0]}`,
+        `${DROPBOX_PATH_PREFIX}/backup/documents/meta/${newCheckpoint}`,
         tempFilePath,
       );
-    } else if (documentBackupLastTime !== yesterday.toISOString().split("T")[0]) {
+    } else if (documentBackupLastTime !== newCheckpoint) {
       await renameFile(
         `${DROPBOX_PATH_PREFIX}/backup/documents/meta/${documentBackupLastTime}`,
-        `${DROPBOX_PATH_PREFIX}/backup/documents/meta/${yesterday.toISOString().split("T")[0]}`,
+        `${DROPBOX_PATH_PREFIX}/backup/documents/meta/${newCheckpoint}`,
       );
     }
 

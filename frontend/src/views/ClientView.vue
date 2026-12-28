@@ -28,13 +28,13 @@ import useConfirmations from "@/composables/useConfirmations";
 import useDraft from "@/composables/useDraft";
 import useExclusiveAction from "@/composables/useExclusiveAction";
 import useNotifications from "@/composables/useNotifications";
+import usePaginatedList from "@/composables/usePaginatedList";
 import useUnsavedChanges, {
   confirmClosingForms,
   discardOpenForms,
 } from "@/composables/useUnsavedChanges";
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import type { ClientCreate, ClientUpdate } from "@/global/types/dataEditTypes";
-import type { Order } from "@/global/types/entities";
 import { getClientListPath, getOrderEditPath } from "@/helpers/routes";
 import { findText, formatDateToIsoString } from "@/helpers/utils";
 import { getEnumOptions } from "@/i18n/enums";
@@ -52,27 +52,18 @@ const notifications = useNotifications();
 
 const isOrderDialogVisible = ref(false);
 const isOrderDialogLoading = ref(false);
-const clientOrders = ref<Order[]>([]);
-const paginationStep = 20;
-const takeOrders = ref(paginationStep);
-const hasMoreOrders = ref(false);
+const {
+  items: clientOrders,
+  hasMore: hasMoreOrders,
+  load: loadOrders,
+  loadMore: loadMoreOrders,
+} = usePaginatedList(({ take }) => getOrders({ clientId: route.params.id as string, take }));
 
 async function getClientOrders() {
   isOrderDialogVisible.value = true;
   isOrderDialogLoading.value = true;
-
-  const response = await getOrders({ clientId: route.params.id as string, take: takeOrders.value });
-  clientOrders.value = response.data;
-
-  hasMoreOrders.value = response.data.length !== response.totalCount;
+  await loadOrders();
   isOrderDialogLoading.value = false;
-}
-
-async function loadMoreOrders() {
-  takeOrders.value += paginationStep;
-  const response = await getOrders({ clientId: route.params.id as string, take: takeOrders.value });
-  clientOrders.value = response.data;
-  hasMoreOrders.value = response.data.length !== response.totalCount;
 }
 
 async function onClickDelete() {

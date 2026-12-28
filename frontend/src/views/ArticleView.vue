@@ -3,14 +3,14 @@ import Button from "primevue/button";
 import IconField from "primevue/iconfield";
 import InputIcon from "primevue/inputicon";
 import InputText from "primevue/inputtext";
-import { onMounted, ref, watch } from "vue";
+import { onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { getArticles } from "@/backendClient";
 import ArticlesItem from "@/components/articles/ArticleItem.vue";
+import usePaginatedList from "@/composables/usePaginatedList";
 import { ArticleKind } from "@/global/types/appTypes";
 import type { Article } from "@/global/types/entities";
-import { debounce } from "@/helpers/utils";
 
 const { t } = useI18n();
 
@@ -19,13 +19,6 @@ interface EditableArticle extends Article {
   /** Tells new articles apart, which have no ID yet. */
   newKey?: number;
 }
-const articlesList = ref<EditableArticle[]>([]);
-
-const search = ref("");
-const paginationStep = 20;
-const take = ref(paginationStep);
-const hasMore = ref(false);
-
 let newArticleCount = 0;
 const unsavedKeys = new Set<string>();
 
@@ -38,21 +31,17 @@ function onUnsavedChanges(article: EditableArticle, hasUnsavedChanges: boolean) 
   else unsavedKeys.delete(getKey(article));
 }
 
-async function loadData() {
-  const response = await getArticles({ search: search.value, take: take.value });
+const {
+  items: articlesList,
+  search,
+  hasMore,
+  load,
+  loadMore,
+} = usePaginatedList<EditableArticle>(getArticles, (loaded, shown) => [
   // A search must not remove the forms with unsaved changes.
-  const editedArticles = articlesList.value.filter((article) => unsavedKeys.has(getKey(article)));
-  articlesList.value = [
-    ...editedArticles,
-    ...response.data.filter((article) => !unsavedKeys.has(getKey(article))),
-  ];
-  hasMore.value = response.data.length !== response.totalCount;
-}
-
-async function loadMore() {
-  take.value += paginationStep;
-  await loadData();
-}
+  ...shown.filter((article) => unsavedKeys.has(getKey(article))),
+  ...loaded.filter((article) => !unsavedKeys.has(getKey(article))),
+]);
 
 function createNewArticle() {
   articlesList.value.unshift({
@@ -68,11 +57,7 @@ function createNewArticle() {
   });
 }
 
-watch(search, debounce(loadData, 250));
-
-onMounted(async () => {
-  loadData();
-});
+onMounted(load);
 </script>
 
 <template>
@@ -101,7 +86,7 @@ onMounted(async () => {
         :article="article"
         :is-new="article.isNew"
         :key="getKey(article)"
-        @reload-article-view="loadData"
+        @reload-article-view="load"
         @unsaved-changes="(value) => onUnsavedChanges(article, value)"
         data-testid="article-card"
       />

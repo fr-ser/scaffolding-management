@@ -4,15 +4,15 @@ import Card from "primevue/card";
 import IconField from "primevue/iconfield";
 import InputIcon from "primevue/inputicon";
 import InputText from "primevue/inputtext";
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { getOrders } from "@/backendClient";
 import useOrderLogic from "@/composables/useOrderLogic";
+import usePaginatedList from "@/composables/usePaginatedList";
 import { UserPermissions } from "@/global/types/backendTypes";
 import type { Order } from "@/global/types/entities";
 import { getOrderCreatePath, getOrderEditPath } from "@/helpers/routes";
-import { debounce } from "@/helpers/utils";
 import { useUserStore } from "@/store";
 
 const { t } = useI18n();
@@ -25,36 +25,16 @@ const editButtonText = computed(() => {
     : t("common.view");
 });
 
-const ordersList = ref<Order[]>([]);
-
-const search = ref("");
-const paginationStep = 20;
-const take = ref(paginationStep);
-const hasMore = ref(false);
-
-async function loadData() {
-  const response = await getOrders({ search: search.value, take: take.value });
-  ordersList.value = response.data;
-  hasMore.value = response.data.length !== response.totalCount;
-}
-
-async function loadMore() {
-  take.value += paginationStep;
-  await loadData();
-}
+const { items: ordersList, search, hasMore, load, loadMore } = usePaginatedList(getOrders);
 
 async function onClickDeleteOrder(order: Order) {
   const success = await deleteOrderWithConfirmation(order.id);
   if (success) {
-    loadData();
+    load();
   }
 }
 
-watch(search, debounce(loadData, 250));
-
-onMounted(async () => {
-  loadData();
-});
+onMounted(load);
 </script>
 
 <template>
