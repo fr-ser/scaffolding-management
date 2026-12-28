@@ -5,7 +5,7 @@ import globals from "globals";
 import prettierRecommended from "eslint-plugin-prettier/recommended";
 
 export default tseslint.config(
-  { ignores: ["*.d.ts", "**/dist", "src/presets/**"] },
+  { ignores: ["*.d.ts", "**/dist"] },
   {
     files: ["**/*.{ts,vue}"],
     extends: [

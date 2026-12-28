@@ -66,6 +66,12 @@ the documents and their PDFs and e-invoices, the preview of a document, the defa
 The emails of the scheduled tasks stay German as well.
 Stored values such as the order status or the units are German too: the web interface only shows them translated, and the units not at all, as they are printed on the documents.
 
+### Document numbers
+
+A new offer, invoice, credit note or overdue notice gets the first free number of its month, e.g. `2026-12-03`.
+So the number of a deleted document is used again by the next one.
+This is intended and agreed with the company: the numbers of a month then have no gaps.
+
 ### Automatic rental note
 
 New offers and invoices get a "Hinweis Standmiete" heading as their last position.

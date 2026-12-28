@@ -13,9 +13,7 @@
   "include": [
     "src/**/*.ts",
     "src/**/*.vue",
-    "../shared/**/*.ts",
-    "../backend/src/global/**/*.ts",
-    "src/presets/**/*.js"
+    "../backend/src/global/**/*.ts"
   ],
   "exclude": ["src/**/__tests__/*"]
 }
