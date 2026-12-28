@@ -1,12 +1,11 @@
 import { ExecFileException, execFile } from "node:child_process";
+import { readFile, readdir } from "node:fs/promises";
+import path from "node:path";
 
-import {
-  Fail2banBan,
-  Fail2banJail,
-  Fail2banJailConfig,
-  Fail2banStatus,
-} from "@/global/types/backendTypes";
+import { Fail2banStatus } from "@/global/types/backendTypes";
 import { logWarn } from "@/helpers/logging";
+
+const CONFIGURATION_FOLDER = "/etc/fail2ban";
 
 /** fail2ban answers within milliseconds; a hanging client must not keep the request open. */
 const CLIENT_TIMEOUT_MS = 5000;
@@ -17,7 +16,7 @@ const CLIENT_TIMEOUT_MS = 5000;
  */
 export const JAIL_ORDER = ["scaffolding", "sshd", "scaffolding-scanner"];
 
-/** A jail with more bans, which are mostly scanners, lists only their IP addresses. */
+/** A jail with more bans, which are mostly scanners, shows only their IP addresses, not when they start and end. */
 export const MAX_DETAILED_BANS = 5;
 
 /** Jails missing from `JAIL_ORDER` come last, in the order of fail2ban (`sort` is stable). */
@@ -57,168 +56,63 @@ function getClientErrorDetail(error: ExecFileException): string {
 }
 
 /** The jail names in the output of `fail2ban-client status`, e.g. `` `- Jail list:\tscaffolding, sshd``. */
-export function parseJailNames(output: string): string[] {
+function parseJailNames(output: string): string[] {
   const jailList = /Jail list:\s*(.*)$/m.exec(output);
   if (!jailList) throw new Error(`Unexpected output of fail2ban-client status: ${output}`);
   return jailList[1].split(/,\s*/).filter((name) => name !== "");
 }
 
-function parseCounter(output: string, label: string): number {
-  const counter = new RegExp(`${label}:\\s*(\\d+)`).exec(output);
-  if (!counter) throw new Error(`No "${label}" in the output of fail2ban-client: ${output}`);
-  return Number(counter[1]);
-}
-
-/** The IP addresses in the output of `fail2ban-client status <jail>`, e.g. `` `- Banned IP list:\t203.0.113.5 2001:db8::9``. */
-export function parseBannedIps(output: string): string[] {
-  const ipList = /Banned IP list:(.*)$/m.exec(output);
-  if (!ipList) throw new Error(`No "Banned IP list" in the output of fail2ban-client: ${output}`);
-  return ipList[1].split(/\s+/).filter((ip) => ip !== "");
+/** The output of `fail2ban-client status <jail>`, followed by when each ban starts and ends unless there are too many. */
+async function getJailStatus(name: string, client: Fail2banClient): Promise<string> {
+  const status = (await client(["status", name])).trimEnd();
+  const bans = Number(/Currently banned:\s*(\d+)/.exec(status)?.[1] ?? 0);
+  if (bans === 0 || bans > MAX_DETAILED_BANS) return status;
+  const banTimes = await client(["get", name, "banip", "--with-time"]);
+  return `${status}\n\n${banTimes.trimEnd()}`;
 }
 
 /**
- * A time that fail2ban printed: the local time of the server, on which the backend runs too.
- * @returns Unix seconds
+ * The local configuration files of fail2ban in the order in which it reads them, so later settings win.
+ * Those in `jail.d` only exist on the server; the files of the fail2ban package are left out.
+ * They differ from the running fail2ban only if they were changed without a reload.
  */
-function parseLocalTime(text: string): number {
-  const [year, month, day, hours, minutes, seconds] = text.split(/[- :]/).map(Number);
-  return new Date(year, month - 1, day, hours, minutes, seconds).getTime() / 1000;
+async function readConfiguration(folder: string): Promise<string> {
+  const localFiles = (await readdir(path.join(folder, "jail.d")))
+    .filter((name) => name.endsWith(".local"))
+    .sort()
+    .map((name) => path.join("jail.d", name));
+  const contents = await Promise.all(
+    ["jail.local", ...localFiles].map((name) => readFile(path.join(folder, name), "utf8")),
+  );
+  return contents.join("\n");
 }
 
-/**
- * The bans in the output of `fail2ban-client get <jail> banip --with-time`, one per line:
- * `<ip> \t<start> + <ban seconds> = <end>`, where -1 ban seconds is a permanent ban.
- */
-export function parseBans(output: string): Fail2banBan[] {
-  return output
-    .split("\n")
-    .filter((line) => line.trim() !== "")
-    .map((line) => {
-      const ban = /^(\S+)\s+(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) \+ (-?\d+) = /.exec(line);
-      if (!ban) throw new Error(`Unexpected ban in the output of fail2ban-client: ${line}`);
-      const bannedSince = parseLocalTime(ban[2]);
-      const banSeconds = Number(ban[3]);
-      return {
-        ip: ban[1],
-        banned_since: bannedSince,
-        banned_until: banSeconds < 0 ? null : bannedSince + banSeconds,
-      };
-    });
+/** The settings of a section (e.g. `[sshd]`) under its name, without comments, or an empty string if there are none. */
+function getSection(configuration: string, name: string): string {
+  let currentSection: string | undefined;
+  const settings = configuration.split("\n").filter((line) => {
+    const header = /^\[(.+)\]\s*$/.exec(line);
+    if (header) {
+      currentSection = header[1];
+      return false;
+    }
+    return currentSection === name && /^\s*[^\s#;]/.test(line);
+  });
+  return settings.length === 0 ? "" : [`[${name}]`, ...settings].join("\n");
 }
 
-/** The time units of fail2ban and their seconds; a number without a unit is in seconds. */
-const DURATION_UNITS: [RegExp, number][] = [
-  [/^(s|sec|seconds?)?$/i, 1],
-  [/^(m|min|minutes?)$/i, 60],
-  [/^(h|hours?)$/i, 60 * 60],
-  [/^(d|days?)$/i, 24 * 60 * 60],
-  [/^(w|weeks?)$/i, 7 * 24 * 60 * 60],
-  [/^(mon?|months?)$/i, (365.25 * 24 * 60 * 60) / 12],
-  [/^(y|years?)$/i, 365.25 * 24 * 60 * 60],
-];
-
-/**
- * A duration as written in the configuration of fail2ban, e.g. `1h`, `1d 12h` or `600`.
- * @returns seconds, or null for a negative duration, which means forever
- */
-export function parseDuration(text: string): number | null {
-  if (/^-\d+$/.test(text)) return null;
-  const parts = [...text.matchAll(/(\d+)\s*([a-z]*)\s*/gi)];
-  if (parts.length === 0 || parts.map((part) => part[0]).join("") !== text)
-    throw new Error(`Unexpected duration in the configuration of fail2ban: ${text}`);
-  return parts.reduce((seconds, [, amount, unitName]) => {
-    const unit = DURATION_UNITS.find(([pattern]) => pattern.test(unitName));
-    if (!unit) throw new Error(`Unexpected duration in the configuration of fail2ban: ${text}`);
-    return seconds + Number(amount) * unit[1];
-  }, 0);
+/** The settings of all jails, then those of the jail, which override them. */
+function getJailSettings(configuration: string, jail: string): string {
+  return ["DEFAULT", jail]
+    .map((section) => getSection(configuration, section))
+    .filter((section) => section !== "")
+    .join("\n\n");
 }
 
-/**
- * The configuration of each jail in the output of `fail2ban-client -d`, which prints one Python list per line, e.g.
- * `['set', 'sshd', 'maxretry', 5]`, `['set', 'sshd', 'bantime', '1h']` or `['set', 'sshd', 'addignoreip', '::1']`.
- */
-export function parseJailConfigs(output: string): Map<string, Fail2banJailConfig> {
-  const optionsByJail = new Map<string, Record<string, string[] | undefined>>();
-  for (const [, jail, option, values] of output.matchAll(
-    /^\['set', '([^']+)', '(maxretry|findtime|bantime|bantime\.increment|bantime\.maxtime|addignoreip)'(.*)\]$/gm,
-  )) {
-    const options = optionsByJail.get(jail) ?? {};
-    // strings are quoted, numbers and booleans are not
-    options[option] = [...values.matchAll(/, (?:'([^']*)'|([^',]+))/g)].map(
-      ([, text, literal]) => text ?? literal,
-    );
-    optionsByJail.set(jail, options);
-  }
-
-  const configs = new Map<string, Fail2banJailConfig>();
-  for (const [jail, options] of optionsByJail) {
-    const getValue = (option: string): string => {
-      const value = options[option]?.[0];
-      if (value === undefined)
-        throw new Error(`No "${option}" of the jail ${jail} in the output of fail2ban-client -d`);
-      return value;
-    };
-    const findTime = parseDuration(getValue("findtime"));
-    if (findTime === null) throw new Error(`Negative "findtime" of the jail ${jail}`);
-    // empty or missing if it is not configured
-    const maxBanTime = options["bantime.maxtime"]?.[0];
-    configs.set(jail, {
-      max_retry: Number(getValue("maxretry")),
-      find_time: findTime,
-      ban_time: parseDuration(getValue("bantime")),
-      ban_time_increment: options["bantime.increment"]?.[0] === "True",
-      max_ban_time: maxBanTime ? parseDuration(maxBanTime) : null,
-      ignored_ips: options.addignoreip ?? [],
-    });
-  }
-  return configs;
-}
-
-/**
- * Reads the configuration files of fail2ban, which include the settings that only exist on the server.
- * The running fail2ban would need a call of the client for each setting of each jail, and differs from the files only
- * if they were changed without a reload.
- * The status is useful without the configuration too, so it does not fail if the configuration cannot be read.
- */
-async function getJailConfigs(client: Fail2banClient): Promise<Map<string, Fail2banJailConfig>> {
-  try {
-    return parseJailConfigs(await client(["-d"]));
-  } catch (error) {
-    logWarn("The configuration of fail2ban could not be read", error);
-    return new Map();
-  }
-}
-
-/** The bans with their times, which need another call of the client, so it runs only if they are shown. */
-async function getDetailedBans(
-  name: string,
-  bannedIps: string[],
-  client: Fail2banClient,
-): Promise<Fail2banBan[] | null> {
-  if (bannedIps.length === 0) return [];
-  if (bannedIps.length > MAX_DETAILED_BANS) return null;
-  return parseBans(await client(["get", name, "banip", "--with-time"]));
-}
-
-async function getJail(
-  name: string,
-  client: Fail2banClient,
-): Promise<Omit<Fail2banJail, "config">> {
-  const status = await client(["status", name]);
-  const bannedIps = parseBannedIps(status);
-  return {
-    name,
-    currently_failed: parseCounter(status, "Currently failed"),
-    total_failed: parseCounter(status, "Total failed"),
-    total_banned: parseCounter(status, "Total banned"),
-    banned_ips: bannedIps,
-    bans: await getDetailedBans(name, bannedIps, client),
-  };
-}
-
-/** The jails of fail2ban in the order of `JAIL_ORDER`, their bans and configuration, or why there are none. */
+/** The jails of fail2ban in the order of `JAIL_ORDER`, with their bans and settings, or why there are none. */
 export async function getFail2banStatus(
   client: Fail2banClient = runFail2banClient,
+  configurationFolder = CONFIGURATION_FOLDER,
 ): Promise<Fail2banStatus> {
   let overview: string;
   try {
@@ -227,13 +121,22 @@ export async function getFail2banStatus(
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return { state: "not_installed" };
     return { state: "not_running", detail: getClientErrorDetail(error as ExecFileException) };
   }
+
+  // the status is useful without the settings too
+  let configuration: string | null = null;
+  try {
+    configuration = await readConfiguration(configurationFolder);
+  } catch (error) {
+    logWarn("The configuration of fail2ban could not be read", error);
+  }
+
   const names = parseJailNames(overview).sort((a, b) => getJailRank(a) - getJailRank(b));
-  const [configs, jails] = await Promise.all([
-    getJailConfigs(client),
-    Promise.all(names.map((name) => getJail(name, client))),
-  ]);
-  return {
-    state: "running",
-    jails: jails.map((jail) => ({ ...jail, config: configs.get(jail.name) ?? null })),
-  };
+  const jails = await Promise.all(
+    names.map(async (name) => ({
+      name,
+      status: await getJailStatus(name, client),
+      settings: configuration && getJailSettings(configuration, name),
+    })),
+  );
+  return { state: "running", jails };
 }

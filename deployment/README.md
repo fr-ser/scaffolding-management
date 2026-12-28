@@ -383,9 +383,10 @@ tail -n 50 /var/log/fail2ban.log              # bans, and logins of localhost it
 `unbanip` also deletes the earlier bans of the address, so its next ban starts at an hour again.
 If a user is banned without enough failed logins in the log, see [Log Files](#log-files).
 
-The "fail2ban" tab of the [debug page](#debug-page) and `GET /api/fail2ban/status` show the same without SSH.
+The "fail2ban" tab of the [debug page](#debug-page) and `GET /api/fail2ban/status` show the same without SSH: for each jail the output of `fail2ban-client` (with times in the time zone of the server) and the settings.
 A jail with more than 5 banned addresses lists only the addresses; `fail2ban-client get <jail> banip --with-time` prints when their bans end.
-The configuration shown is read from the files in `/etc/fail2ban`, so a change shows up there before `make fail2ban-reload` applies it.
+The settings are the lines of `jail.local` and `jail.d/*.local` in `/etc/fail2ban`: `[DEFAULT]` applies to all jails, the section of the jail overrides it, and the last of several lines for the same setting counts.
+A change of these files shows up there before `make fail2ban-reload` applies it.
 
 ## Updating Node.js
 
