@@ -18,9 +18,7 @@ const invoiceTotals = computed(() => {
 
   for (const invoice of props.document.invoice_documents) {
     const net = getInvoiceNetSum(invoice.items);
-    const vatRate = invoice.client_reverse_vat
-      ? 0
-      : getVatRate({ isoDate: invoice.service_dates[0] });
+    const vatRate = invoice.client_reverse_vat ? 0 : getVatRate(invoice.service_dates[0]);
 
     result[invoice.id] = getInvoiceTotals(net, vatRate);
   }

@@ -16,36 +16,11 @@ export function getCountryName(countryCode: string): string {
   return countryNames.get(countryCode) ?? countryCode;
 }
 
-interface GetVatRateOptions {
-  isoDate?: string;
-}
-/**
- * getVatRate returns the correct full German VAT rate (e.g. 0.19) depending on the date
- * Arguments can be the isoDate as string, a document or a subitem (invoice/order)
- */
-export function getVatRate(options: GetVatRateOptions): number {
-  const { isoDate } = options;
-  if (isoDate == null || isoDate === "") {
-    return 0.19;
-  }
-
-  let dateToConvert: string;
-  if (isoDate !== undefined) {
-    dateToConvert = isoDate;
-  } else {
-    throw `Wrong argument received ${JSON.stringify(options)}`;
-  }
-
-  const realDate = new Date(dateToConvert);
-  // The German government decided to lower the VAT rate for three months (because why not)
-  const start16VAT = new Date("2020-07-01");
-  const end16VAT = new Date("2020-12-31");
-
-  if (realDate >= start16VAT && realDate <= end16VAT) {
-    return 0.16;
-  } else {
-    return 0.19;
-  }
+/** The German VAT rate of the given date ("YYYY-MM-DD"), by default the current one. */
+export function getVatRate(isoDate?: string): number {
+  if (!isoDate) return 0.19;
+  // the rate was lowered for the second half of 2020
+  return isoDate >= "2020-07-01" && isoDate <= "2020-12-31" ? 0.16 : 0.19;
 }
 
 /**

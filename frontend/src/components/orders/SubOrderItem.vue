@@ -37,8 +37,9 @@ const articleSearch = ref("");
 const filteredArticles = ref<Article[]>([]);
 const isArticlesListVisible = ref(false);
 
-// Not a ref of the first value: the component shows another item after one above it was deleted or a draft was filled in.
-const editableItem = computed(() => props.item);
+function update(changes: Partial<OfferItemCreate>) {
+  emit("updated", { ...props.item, ...changes });
+}
 
 async function loadArticles() {
   const articlesList = (await getArticles({ search: articleSearch.value })).data;
@@ -59,37 +60,24 @@ async function openArticlesList() {
 }
 
 const vatRate = computed(() => {
-  return getVatRate({ isoDate: props.vatDate });
+  return getVatRate(props.vatDate);
 });
 
 const lineTotals = computed(() => {
-  if (editableItem.value.price == null || editableItem.value.amount == null) return undefined;
-  return getInvoiceTotals(
-    getInvoiceLineNet(editableItem.value.price, editableItem.value.amount),
-    vatRate.value,
-  );
+  const { price, amount } = props.item;
+  if (price == null || amount == null) return undefined;
+  return getInvoiceTotals(getInvoiceLineNet(price, amount), vatRate.value);
 });
 
 function chooseArticle(article: Article) {
-  editableItem.value.title = article.title;
-  editableItem.value.description = article.description;
-  if (article.kind === ArticleKind.item) {
-    editableItem.value.unit = article.unit;
-    editableItem.value.price = article.price;
-  }
+  const { title, description, unit, price } = article;
+  update({
+    title,
+    description,
+    ...(article.kind === ArticleKind.item && { unit, price }),
+  });
   isArticlesListVisible.value = false;
 }
-function onDeleteOfferItem() {
-  emit("deleted");
-}
-
-watch(
-  editableItem,
-  () => {
-    emit("updated", editableItem.value);
-  },
-  { deep: true },
-);
 </script>
 
 <template>
@@ -118,7 +106,7 @@ watch(
           raised
           :disabled="isAppManagedPosition"
         />
-        <Button @click="onDeleteOfferItem" icon="pi pi-times" severity="danger" text raised />
+        <Button @click="emit('deleted')" icon="pi pi-times" severity="danger" text raised />
       </div>
     </div>
     <div class="flex gap-6 flex-col sm:flex-row">
@@ -126,7 +114,8 @@ watch(
         <FloatLabel>
           <InputText
             id="titel"
-            v-model="editableItem.title"
+            :modelValue="item.title"
+            @update:modelValue="update({ title: $event })"
             class="w-full"
             :disabled="isAppManagedPosition"
           />
@@ -135,7 +124,8 @@ watch(
         <FloatLabel>
           <Textarea
             id="text"
-            v-model="editableItem.description"
+            :modelValue="item.description"
+            @update:modelValue="update({ description: $event })"
             class="w-full"
             autoResize
             rows="4"
@@ -153,7 +143,8 @@ watch(
         <FloatLabel>
           <InputNumber
             id="number"
-            v-model="editableItem.amount"
+            :modelValue="item.amount"
+            @update:modelValue="update({ amount: $event })"
             locale="de-DE"
             :minFractionDigits="0"
             :maxFractionDigits="10"
@@ -165,13 +156,19 @@ watch(
           <label for="number">{{ t("common.amount") }}</label>
         </FloatLabel>
         <FloatLabel>
-          <UnitSelect inputId="unit" v-model="editableItem.unit" :disabled="isAppManagedPosition" />
+          <UnitSelect
+            inputId="unit"
+            :modelValue="item.unit"
+            @update:modelValue="update({ unit: $event })"
+            :disabled="isAppManagedPosition"
+          />
           <label for="unit">{{ t("common.unit") }}</label>
         </FloatLabel>
         <FloatLabel>
           <InputNumber
             inputId="price"
-            v-model="editableItem.price"
+            :modelValue="item.price"
+            @update:modelValue="update({ price: $event })"
             locale="de-DE"
             :minFractionDigits="0"
             :maxFractionDigits="10"

@@ -1,14 +1,12 @@
-import express from "express";
 import { EntityManager } from "typeorm";
 
-import { checkPermissionMiddleware } from "@/authorization";
 import { getAppDataSource } from "@/db";
 import { InvoiceDocument } from "@/db/entities/documents";
 import { OverdueNotice } from "@/db/entities/overdue_notice";
-import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
+import { DocumentKind } from "@/global/types/appTypes";
+import { ErrorCode } from "@/global/types/backendTypes";
 import { ApiError, isSQLiteConstraintError } from "@/helpers/apiErrors";
-
-export const invoiceDocumentsRouter = express.Router();
+import { createDocumentRouter } from "@/routes/documents/documentRouter";
 
 /**
  * Credit note documents reference invoice documents via a JSON column,
@@ -30,52 +28,27 @@ async function isReferencedByCreditNoteDocument(
   return creditNoteDocumentReferences.length > 0;
 }
 
-invoiceDocumentsRouter.get(
-  "/:id",
-  [checkPermissionMiddleware(UserPermissions.DOCUMENTS_VIEW)],
-  async (req: express.Request, res: express.Response) => {
-    const { id } = req.params as Record<string, string>;
-    const dataSource = getAppDataSource();
-    const document = await dataSource.manager.findOne(InvoiceDocument, {
-      relations: { items: true },
-      where: { id },
-    });
+async function deleteInvoiceDocument(id: string) {
+  const { manager } = getAppDataSource();
 
-    if (!document) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
-    res.json(document);
-  },
-);
+  const document = await manager.findOneBy(InvoiceDocument, { id });
+  if (!document) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+  if (await isReferencedByCreditNoteDocument(manager, document)) {
+    throw new ApiError(ErrorCode.FK_CONSTRAINT_CREDIT_NOTE_DOCUMENT);
+  }
 
-invoiceDocumentsRouter.delete(
-  "/:id",
-  [checkPermissionMiddleware(UserPermissions.DOCUMENTS_EDIT)],
-  async (req: express.Request, res: express.Response) => {
-    const { id } = req.params as Record<string, string>;
-    const dataSource = getAppDataSource();
+  try {
+    return await manager.delete(InvoiceDocument, { id });
+  } catch (error) {
+    if (!isSQLiteConstraintError(error)) throw error;
 
-    const document = await dataSource.manager.findOne(InvoiceDocument, {
-      relations: { items: true },
-      where: { id },
-    });
+    const overdueNoticeCount = await manager.countBy(OverdueNotice, { invoice_documents: { id } });
+    if (overdueNoticeCount > 0) throw new ApiError(ErrorCode.FK_CONSTRAINT_OVERDUE_NOTICE);
+    throw error;
+  }
+}
 
-    if (!document) {
-      throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
-    }
-
-    if (await isReferencedByCreditNoteDocument(dataSource.manager, document)) {
-      throw new ApiError(ErrorCode.FK_CONSTRAINT_CREDIT_NOTE_DOCUMENT);
-    }
-
-    try {
-      res.json(await dataSource.manager.delete(InvoiceDocument, { id }));
-    } catch (error) {
-      if (!isSQLiteConstraintError(error)) throw error;
-
-      const overdueNoticeCount = await dataSource.manager.countBy(OverdueNotice, {
-        invoice_documents: { id },
-      });
-      if (overdueNoticeCount > 0) throw new ApiError(ErrorCode.FK_CONSTRAINT_OVERDUE_NOTICE);
-      throw error;
-    }
-  },
+export const invoiceDocumentsRouter = createDocumentRouter(
+  DocumentKind.invoice,
+  deleteInvoiceDocument,
 );

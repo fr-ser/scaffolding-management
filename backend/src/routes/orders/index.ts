@@ -63,10 +63,6 @@ ordersRouter.get(
         throw new ApiError(ErrorCode.WRONG_ROLE, 403);
       }
       databaseQuery = databaseQuery.leftJoinAndSelect("order.client", "client");
-    }
-
-    if (detailed) {
-      // here we join all sub orders as they are not filtered
       databaseQuery = databaseQuery.leftJoinAndSelect("order.offers", "offers");
       databaseQuery = databaseQuery.leftJoinAndSelect("order.overdue_notices", "overdue_notices");
       databaseQuery = databaseQuery.leftJoinAndSelect("order.invoices", "invoices");

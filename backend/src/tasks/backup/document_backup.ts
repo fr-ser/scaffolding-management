@@ -5,16 +5,11 @@ import { join } from "node:path";
 import { DataSource, MoreThanOrEqual } from "typeorm";
 
 import { DROPBOX_PATH_PREFIX } from "@/config";
-import {
-  CreditNoteDocument,
-  InvoiceDocument,
-  OfferDocument,
-  OverdueNoticeDocument,
-} from "@/db/entities/documents";
 import { neverFunction } from "@/global/helpers";
 import { DocumentKind } from "@/global/types/appTypes";
 import { AnyDocument } from "@/global/types/backendTypes";
 import { getBusinessDate } from "@/helpers/dates";
+import { documentKinds, findDocuments } from "@/helpers/documents";
 import { logInfo, logWarn } from "@/helpers/logging";
 import { renderSinglePDF } from "@/pdf/documentPDF";
 import { getFilesInFolder, renameFile, uploadFile } from "@/services/dropbox";
@@ -51,50 +46,12 @@ export async function backupDocuments(dataSource: DataSource) {
 
   const sinceTimestamp = new Date(documentBackupLastTime).getTime() / 1000;
 
-  const allDocuments = (
-    (await Promise.all([
-      dataSource.manager
-        .find(InvoiceDocument, {
-          where: { created_at: MoreThanOrEqual(sinceTimestamp) },
-          relations: { items: true },
-        })
-        .then((result) =>
-          result.map((item) => {
-            return { kind: DocumentKind.invoice, document: item };
-          }),
-        ),
-      dataSource.manager
-        .find(OfferDocument, {
-          where: { created_at: MoreThanOrEqual(sinceTimestamp) },
-          relations: { items: true },
-        })
-        .then((result) =>
-          result.map((item) => {
-            return { kind: DocumentKind.offer, document: item };
-          }),
-        ),
-      dataSource.manager
-        .find(OverdueNoticeDocument, {
-          where: { created_at: MoreThanOrEqual(sinceTimestamp) },
-          relations: { invoice_documents: { items: true } },
-        })
-        .then((result) =>
-          result.map((item) => {
-            return { kind: DocumentKind.overdueNotice, document: item };
-          }),
-        ),
-      dataSource.manager
-        .find(CreditNoteDocument, {
-          where: { created_at: MoreThanOrEqual(sinceTimestamp) },
-          relations: { items: true },
-        })
-        .then((result) =>
-          result.map((item) => {
-            return { kind: DocumentKind.creditNote, document: item };
-          }),
-        ),
-    ])) as AnyDocument[][]
-  ).flatMap((item) => item);
+  const results = await Promise.all(
+    documentKinds.map((kind) =>
+      findDocuments(dataSource, kind, { created_at: MoreThanOrEqual(sinceTimestamp) }),
+    ),
+  );
+  const allDocuments = results.flat();
 
   logInfo(`Found ${allDocuments.length} to back up since ${documentBackupLastTime}`);
 

@@ -86,7 +86,7 @@ const itemsArray = ref<InvoiceDocument[]>(finalExistingSubOrder.value?.invoice_d
 const enrichedItems = computed(() => {
   return itemsArray.value.map((item) => ({
     invoiceDocument: item,
-    vatRate: item.client_reverse_vat ? 0 : getVatRate({ isoDate: item.service_dates[0] }),
+    vatRate: item.client_reverse_vat ? 0 : getVatRate(item.service_dates[0]),
     netSum: getInvoiceNetSum(item.items),
   }));
 });
