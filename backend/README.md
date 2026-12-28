@@ -39,6 +39,12 @@ One-off TypeScript scripts go into `scripts/` with a date-prefixed file name, an
 cd backend && npm run build && CONFIG_PATH=../.env.development npx ts-node --require tsconfig-paths/register scripts/YYYY-MM-DD-purpose.ts
 ```
 
+The import of the JSON backup of the old application, which shows how its data corresponds to the current one, is only in the git history:
+
+```bash
+git show 4fb35ae:backend/scripts/archive/2025-03-14-json-to-sqlite.ts
+```
+
 ## Migrations
 
 Migrations are written by hand.
