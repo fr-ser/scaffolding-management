@@ -131,6 +131,24 @@ test("overdue notice PDF generation", async () => {
   compareToSnapshot(buffer, "overdue_notice_snapshot.pdf");
 });
 
+test("shows the invoice date instead of the document creation date in reminder PDFs", async () => {
+  const text = vi.spyOn(PDFDocument.prototype, "text");
+
+  try {
+    const invoice = await getInvoiceDocument({
+      invoice_date: "2026-11-01",
+      creation_date: "2026-12-28",
+    });
+    const document = await getOverdueNoticeDocument({ invoice_documents: [invoice] });
+    await renderMultiplePDF([{ kind: DocumentKind.overdueNotice, document }]);
+    const strings = text.mock.calls.map((call) => call[0]);
+    expect(strings).toContain("01.11.2026");
+    expect(strings).not.toContain("28.12.2026");
+  } finally {
+    text.mockRestore();
+  }
+});
+
 test("credit note PDF generation", async () => {
   const buffer = await renderMultiplePDF([
     {

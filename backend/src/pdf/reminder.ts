@@ -134,7 +134,7 @@ export function createRmdTable(
         width: rmdTParams.c2x - rmdTParams.c1x,
         align: "center",
       })
-      .text(formatIsoDateString(invoice.creation_date), rmdTParams.c2x, pdfFileData.currY, {
+      .text(formatIsoDateString(invoice.invoice_date), rmdTParams.c2x, pdfFileData.currY, {
         width: rmdTParams.c3x - rmdTParams.c2x,
         align: "center",
       })
