@@ -67,17 +67,7 @@ Every upgrade backs up the database on the server first and runs pending migrati
 
 Restrict the `production` environment's deployment branches to `main`, so its secrets are only available to runs from `main`.
 
-It needs these secrets in the `production` GitHub environment:
-
-| Secret            | Content                                                   |
-| ----------------- | --------------------------------------------------------- |
-| `SSH_PRIVATE_KEY` | Private key of a dedicated deploy key (see below)         |
-| `SSH_KNOWN_HOSTS` | `known_hosts` entry of the production machine (see below) |
-| `SSH_ADDRESS`     | Address of the production machine                         |
-| `SSH_PORT`        | SSH port of the production machine                        |
-| `SSH_USER`        | SSH user on the production machine                        |
-| `ENV_PRODUCTION`  | Full content of the root `.env.production`                |
-
+The secrets it needs in the `production` GitHub environment are listed at the top of the workflow file.
 Each secret is only passed to the single step that needs it, so dependency install scripts and the build never see the SSH details.
 The connection details are written to `~/.ssh/config` as the host alias `production`, and the Makefile connects via `SSH_HOST=production`, so they never appear in env vars or command logs.
 The `VITE_*` values still end up in the frontend bundle, which every browser that opens the app downloads.
@@ -198,23 +188,19 @@ If the file gets smaller, its first line changes or another file takes its place
 It counts the old failed logins in it as if they had just happened, whatever their timestamps, and so bans legitimate users.
 In its own log (`/var/log/fail2ban.log`) this shows as "Detected a log entry ... before the current time in operation mode. This looks like a timezone problem", although the timezone is correct.
 
-This is how fail2ban 1.0.2 reacts:
+Emptying the log in place, as `logrotate` does with `copytruncate`, and restarting fail2ban are safe.
 
-| Change of the log                                                  | Old failed logins |
-| ------------------------------------------------------------------ | ----------------- |
-| shortened with `tail` into the same file                           | counted again     |
-| copied (also with `cp -p`) into a folder that replaces the old one | counted again     |
-| emptied in place (logrotate with `copytruncate`)                   | not counted       |
-| reload or restart of fail2ban with an unchanged log                | not counted       |
-| the same lines in a log at a new path                              | counted again     |
-
-So when the path of a log changes, start with an empty log and make the old one its `<log>.1`, which fail2ban does not read.
+When the path of a log changes, start with an empty log and make the old one its `<log>.1`, which fail2ban does not read.
 If a log is missing when fail2ban loads its configuration, it does not watch it until the next reload, and if all logs of a jail are missing it does not start at all, not even its `sshd` jail.
 So the uploads, which bring the configuration, and `make start-production` create the production log.
 
 ## Logs and Data Without SSH
 
 The production logs and data can be read through the app itself, e.g. from a phone or a Claude Code cloud session.
+Only the system administrator and the read-only user may do so (see [Roles](../README.md#roles)); both can read every table, including all client data.
+
+The app uses HTTP Basic Auth, so `curl` sends the login with every request.
+`-u` without a password asks for it instead of leaving it in the shell history.
 
 ### Log Endpoint
 
@@ -223,13 +209,10 @@ Each starts with its previous parts if it has been rotated: the old errors, e.g.
 Their lines are ordered by time, and those of the cron log are tagged with `[cron]` after the timestamp and level, e.g. `2026-01-01T04:00:00.000Z ERROR [cron] Error in backup task`.
 Lines without a timestamp stay after the line before them.
 With `source=app` or `source=cron` it returns only that log, without tags.
-Only the system administrator and the read-only user may read them (`LOGS_VIEW` permission, see [Roles](../README.md#roles)).
-In production `pm2.config.js` sets `LOG_FILE_PATH` to the file that PM2 writes, which takes precedence over the `.env`; without it, as on UAT, the application log is `app.log` in the app folder.
-The cron log is always read as `cron.log` from the folder of the application log, where the crontab writes it.
+The application log is the file in `LOG_FILE_PATH`, or `app.log` in the app folder without it, and the cron log is `cron.log` in the same folder.
 A missing log file gives an empty response.
 
-Every line starts with the UTC timestamp and a level, `INFO`, `WARN` or `ERROR` (see [Logging](../DEVELOPMENT.md#logging)), e.g. `2026-01-01T10:00:02.000Z ERROR Unexpected error in GET /api/orders/1/attachments`.
-Lines written by other programs and lines from before the levels were added have none.
+The format of the lines is described in [Logging](../DEVELOPMENT.md#logging); lines written by other programs have no timestamp and level.
 
 The optional query parameters are applied in this order:
 
@@ -250,8 +233,7 @@ The context lines around a match can have any level, e.g. `level=error&context=5
 Regular expressions must be URL-encoded, e.g. `|` as `%7C`: `/api/logs?grep=GET%7CPOST&ignoreCase=true&tail=200`.
 An invalid regular expression returns a 400 that names the parameter, and so does one that takes longer than a second to match (e.g. `(a+)+$`), so that it cannot block the server.
 
-The app uses HTTP Basic Auth, so `curl` sends the login with every request (no session cookie needed).
-`--data-urlencode` takes care of the encoding, and `-u` without a password asks for it instead of leaving it in the shell history:
+`--data-urlencode` takes care of the encoding:
 
 ```bash
 curl -G -u "$READONLY_USERNAME" "https://<address>:<https port>/api/logs" \
@@ -261,7 +243,6 @@ curl -G -u "$READONLY_USERNAME" "https://<address>:<https port>/api/logs" \
 ### Querying the Database Without SSH
 
 `POST /api/sql` with the JSON body `{ "sql": "<statement>" }` runs one SQL statement on the production database and returns `{ "columns": [...], "rows": [[...]], "truncated": false }`.
-Only the system administrator and the read-only user may use it (`DATABASE_QUERY` permission).
 
 - The query runs on a separate connection that SQLite opens in read-only mode, so any statement that would write fails, including `DELETE ... RETURNING`.
 - Only statements that return rows are allowed (e.g. `SELECT`, `WITH`, `PRAGMA table_info(client)`), and only one per request.
@@ -274,24 +255,23 @@ curl -u "$READONLY_USERNAME" "https://<address>:<https port>/api/sql" \
   -H 'Content-Type: application/json' -d '{"sql": "SELECT id, title FROM \"order\" LIMIT 10"}'
 ```
 
-`GET /api/database/overview` needs the same permission and returns for each major entity (clients, articles, orders, offers, invoices, credit notes, overdue notices and their documents) the table, the number of rows and when the newest row was created (`created_at` in Unix seconds, `null` for an empty table), e.g. `[{ "table": "client", "count": 120, "last_created_at": 1765880000.5 }, ...]`.
+There is no query timeout: SQLite runs the query on the server's only thread, so a slow query (e.g. a large cross join) blocks the whole app until it finishes.
 
-`GET /api/database/last-page-loads` needs the same permission and returns the latest page load of each user, the most recent first (see [Device of the user](../DEVELOPMENT.md#device-of-the-user)): the user name, when the user first (`created_at`) and last (`updated_at`) loaded the app in Unix seconds, and the device of the latest page load.
+Two endpoints answer common questions without SQL:
 
-Be aware of two things:
+- `GET /api/database/overview` returns the number of rows of each major entity and when its newest row was created
+- `GET /api/database/last-page-loads` returns the latest page load of each user with the device (see [Device of the user](../DEVELOPMENT.md#device-of-the-user))
 
-- Both logins that may use it can read every table, including all client data.
-- There is no query timeout: SQLite runs the query on the server's only thread, so a slow query (e.g. a large cross join) blocks the whole app until it finishes.
+All times are Unix seconds.
 
 ### Debug Page
 
-The app has a page at `/debug` with four tabs.
-"Aktivität" opens first and shows the two overviews above as tables: the latest page load of each user, with its device and the full user agent as tooltip, and for each major entity when its newest row was created, the most recently created first, both with the time in German local time and how long ago it was.
-"Logs" shows the application and the cron log combined, with a quick filter for the level ("Alle", "Warnungen und Fehler", "Nur Fehler") that searches right away, a form for the other filters (e.g. `\[cron\]` to include or exclude the cron lines), a scrollable result, and a button that downloads the logs of the last search.
-"fail2ban" shows the status of [fail2ban](#fail2ban): for each jail the failed logins, its configuration (e.g. how many failed logins lead to a ban and how long it lasts) and the banned addresses, or that fail2ban is not installed or not running.
-"SQL" runs read-only queries as described above (Ctrl/Cmd + Enter runs them) and shows the result as a table.
-Only the system administrator sees the page, through the "Debug" item in the menu bar; the read-only user uses the endpoints above instead.
-Both logins are optional and enabled in the `.env` (see [Configuration](../DEVELOPMENT.md#configuration)).
+The page at `/debug` shows the same in the browser, but only to the system administrator, through the "Debug" item in the menu bar:
+
+- "Aktivität": the latest page load of each user and the newest row of each major entity
+- "Logs": the application and the cron log with the filters above, and a button to download the result
+- "fail2ban": the failed logins, configuration and banned addresses of each [fail2ban](#fail2ban) jail
+- "SQL": read-only queries (Ctrl/Cmd + Enter runs them)
 
 ## CRON
 
@@ -403,12 +383,9 @@ tail -n 50 /var/log/fail2ban.log              # bans, and logins of localhost it
 `unbanip` also deletes the earlier bans of the address, so its next ban starts at an hour again.
 If a user is banned without enough failed logins in the log, see [Log Files](#log-files).
 
-The "fail2ban" tab of the [debug page](#debug-page) and `GET /api/fail2ban/status` show the same without SSH: for each jail the failed logins, its configuration and the banned addresses, with when each ban started and ends (Unix seconds, `null` for a permanent ban).
-A jail with more than 5 banned addresses lists only the addresses (`bans` is `null`, `banned_ips` has them all); `fail2ban-client get <jail> banip --with-time` prints their times.
-The configuration (`config`, durations in seconds) is what `fail2ban-client -d` reads from the files in `/etc/fail2ban`, including those that only exist on the server, so a change shows up there before `make fail2ban-reload` applies it.
-If it cannot be read, `config` is `null` and the log says why.
-They run `fail2ban-client`, which needs root, as the app runs in production.
-Only the system administrator and the read-only user may use them (`LOGS_VIEW` permission).
+The "fail2ban" tab of the [debug page](#debug-page) and `GET /api/fail2ban/status` show the same without SSH.
+A jail with more than 5 banned addresses lists only the addresses; `fail2ban-client get <jail> banip --with-time` prints when their bans end.
+The configuration shown is read from the files in `/etc/fail2ban`, so a change shows up there before `make fail2ban-reload` applies it.
 
 ## Updating Node.js
 

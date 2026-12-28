@@ -51,7 +51,8 @@ Chrome on Android closes the login prompt when the user switches to another app,
   Its variables are still named `READONLY_*`, after what it may do.
   It may only send GET and HEAD requests, plus the few other requests that only read data (the PDF download and SQL queries), so it cannot change data, send emails or upload files.
   It can log in to the UI too, which then shows only what it may read.
-- The two optional logins are off unless both of their variables are set, and their names must differ from all other logins.
+- The two optional logins are off unless both of their variables are set.
+  The app does not start with only one of them, or if two logins share a name.
 
 See [Configuration](DEVELOPMENT.md#configuration) for the login variables and [deployment/README.md](deployment/README.md#logs-and-data-without-ssh) for the debug tools.
 
