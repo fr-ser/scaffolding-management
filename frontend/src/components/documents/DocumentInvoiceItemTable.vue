@@ -52,7 +52,7 @@ const totals = computed(() =>
     <tbody>
       <tr v-for="item in document.invoice_documents" :key="item.id">
         <td>{{ item.id }}</td>
-        <td>{{ formatIsoDateString(item.creation_date) }}</td>
+        <td>{{ formatIsoDateString(item.invoice_date) }}</td>
         <td>{{ formatIsoDateString(item.payment_target) }}</td>
         <td>{{ formatNumber(invoiceTotals[item.id].net, { currency: true }) }}</td>
         <td>
