@@ -45,15 +45,7 @@ A clone made before that rule existed, with Git for Windows and its default `cor
 └── Makefile      # Top-level commands (orchestrates backend & frontend)
 ```
 
-## Makefile help
-
-You can always see available commands by running:
-
-```bash
-make help
-```
-
-`make help` in `backend/` lists the backend commands.
+`make help` lists the available commands, also in `backend/`.
 
 ## Installation
 
@@ -82,7 +74,6 @@ Now open the URL shown by the frontend command.
 
 The login credentials are the `USER_*` values in `.env.development`, one per role (see [Roles](README.md#roles)).
 Locally all logins share the password `local`, so switching roles only needs the user name (e.g. `admin`, `mitarbeiter` or `sysadmin`).
-`USER_SYSADMIN_*` is the only login that sees the debug page; `READONLY_*` is the API user for AI assistants that may only read data.
 `make start-be` also writes the backend output to `backend/dev.log`, which the debug page and `/api/logs` show (see [`deployment/README.md`](deployment/README.md#logs-and-data-without-ssh)).
 
 ## Configuration
@@ -91,9 +82,7 @@ The backend reads its configuration from the `.env` file in its working director
 `backend/src/config.ts` reads every variable and fails at startup if a required one is missing; `.env.development` has all of them with local values.
 
 - The `VITE_*` variables are also built into the frontend, so changing them needs a new build (see [Environment](deployment/README.md#environment)).
-- The logins `USER_SYSADMIN_NAME` / `USER_SYSADMIN_PASSWORD` and `READONLY_USERNAME` / `READONLY_PASSWORD` are optional (see [Roles](README.md#roles)).
-  Set both variables of a login or neither, with a name that no other login uses, otherwise the app does not start.
-  Without the system administrator nobody can open the debug page.
+- The logins of the system administrator and the AI assistant are optional (see [Roles](README.md#roles)).
 - The `DROPBOX_*` variables belong to a Dropbox app (see [Dropbox](backend/README.md#dropbox)).
 - On the server, edit `~/apps/data/scaffolding/.env` and restart the app with `pm2 restart scaffolding`.
   Variables that are already set take precedence over the file, which PM2 uses for the paths of the [data folder](deployment/README.md#data-folder).
