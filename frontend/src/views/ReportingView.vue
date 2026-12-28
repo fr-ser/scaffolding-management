@@ -7,9 +7,9 @@ import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 
 import { getOrderReport } from "@/backendClient";
+import usePaginatedList from "@/composables/usePaginatedList";
 import { formatIsoDateString } from "@/global/helpers";
 import { DocumentKind } from "@/global/types/appTypes";
-import type { DetailedOrder } from "@/global/types/entities";
 import { getOrderEditPath } from "@/helpers/routes";
 import { getEnumLabel } from "@/i18n/enums";
 import { ReportType } from "@/types";
@@ -25,30 +25,15 @@ if (Object.values(ReportType).includes(route.query.report as ReportType)) {
 
 const reportType = ref(defaultReportType);
 
-const ordersList = ref<DetailedOrder[]>([]);
+const {
+  items: ordersList,
+  hasMore,
+  load,
+  loadMore,
+} = usePaginatedList(({ take }) => getOrderReport(reportType.value, { take }));
 
-const paginationStep = 20;
-const take = ref(paginationStep);
-const hasMore = ref(true);
-
-watch(reportType, async () => {
-  await loadData();
-});
-
-async function loadData() {
-  const response = await getOrderReport(reportType.value, { take: take.value });
-  ordersList.value = response.data as DetailedOrder[];
-  hasMore.value = response.data.length !== response.totalCount;
-}
-
-async function loadMore() {
-  take.value += paginationStep;
-  await loadData();
-}
-
-onMounted(async () => {
-  loadData();
-});
+watch(reportType, load);
+onMounted(load);
 </script>
 
 <template>

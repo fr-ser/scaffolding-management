@@ -12,6 +12,7 @@ import { useI18n } from "vue-i18n";
 import { deleteDocument, getDocumentPdf, getDocuments, isAppErrorCode } from "@/backendClient";
 import useConfirmations from "@/composables/useConfirmations";
 import useNotifications from "@/composables/useNotifications";
+import usePaginatedList from "@/composables/usePaginatedList";
 import { getDocumentPdfFilename, isZugferdCreditNote } from "@/global/documentFilename";
 import { neverFunction } from "@/global/helpers";
 import { DocumentKind } from "@/global/types/appTypes";
@@ -24,34 +25,15 @@ import type {
 } from "@/global/types/entities";
 import { getEInvoiceValidationMessage } from "@/helpers/eInvoiceValidation";
 import { getDocumentViewPath } from "@/helpers/routes";
-import { debounce } from "@/helpers/utils";
 import { getEnumLabel } from "@/i18n/enums";
 
 const { t } = useI18n();
 const confirm = useConfirmations();
 const notifications = useNotifications();
 
-const documentsList = ref<
-  (InvoiceDocument | OfferDocument | OverdueNoticeDocument | CreditNoteDocument)[]
->([]);
+const { items: documentsList, search, hasMore, load, loadMore } = usePaginatedList(getDocuments);
 const documentSelection = ref<string[]>([]);
 const areAllDocumentsSelected = ref(false);
-
-const search = ref("");
-const paginationStep = 20;
-const take = ref(paginationStep);
-const hasMore = ref(false);
-
-async function loadData() {
-  const response = await getDocuments({ search: search.value, take: take.value });
-  documentsList.value = response.data;
-  hasMore.value = response.data.length !== response.totalCount;
-}
-
-async function loadMore() {
-  take.value += paginationStep;
-  await loadData();
-}
 
 function getDocumentType(
   doc: OfferDocument | OverdueNoticeDocument | InvoiceDocument | CreditNoteDocument,
@@ -83,7 +65,7 @@ async function removeDocument(
   try {
     const kind = getDocumentType(doc);
     await deleteDocument(doc.id, kind);
-    loadData();
+    load();
     notifications.showNotification(t("documents.deleted"));
   } catch (error) {
     if (isAppErrorCode(error, ErrorCode.FK_CONSTRAINT_OVERDUE_NOTICE)) {
@@ -136,11 +118,7 @@ async function onClickCreatePdf() {
   }
 }
 
-watch(search, debounce(loadData, 250));
-
-onMounted(async () => {
-  loadData();
-});
+onMounted(load);
 </script>
 
 <template>
