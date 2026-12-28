@@ -25,6 +25,6 @@
       "@/*": ["./src/*"]
     }
   },
-  "exclude": ["node_modules", "./scripts/archive/**"],
+  "exclude": ["node_modules"],
   "include": ["./src/**/*.ts", "./scripts/**/*.ts"]
 }

@@ -33,22 +33,11 @@ Run `make generate-pdf-snapshots` to regenerate the PDF snapshots used by backen
 
 ## One-off Scripts
 
-One-off TypeScript scripts in the backend context live in `scripts/one-off/` and use date-prefixed file names.
-
-To run one of them:
+One-off TypeScript scripts go into `scripts/` with a date-prefixed file name, and are deleted once they are no longer needed.
 
 ```bash
-cd backend && npm run build && CONFIG_PATH=../.env.development npx ts-node --require tsconfig-paths/register scripts/one-off/YYYY-MM-DD-purpose.ts
+cd backend && npm run build && CONFIG_PATH=../.env.development npx ts-node --require tsconfig-paths/register scripts/YYYY-MM-DD-purpose.ts
 ```
-
-## Archived Scripts
-
-Scripts in `scripts/archive/` are kept for reference only.
-They are excluded from the TypeScript build, so they may no longer match the current entities and do not run without changes.
-
-- `2025-03-14-json-to-sqlite.ts` imported the JSON backup of the old scaffolding application (clients, articles, orders, offers, invoices, overdue notices and their documents) into the database.
-  It shows how the business data of the old application corresponds to the current one.
-  It relied on the `sub_id` columns of invoices and overdue notices, which were removed once the old application was shut down.
 
 ## Migrations
 
@@ -74,6 +63,8 @@ A table rebuild loses the trigger, so create it again.
 The test `src/tests/migrations/entities-match-migrations.test.ts` compares the schema the migrations create with the one the entities describe, ignoring the names of constraints and indexes.
 It fails when an entity changes without a migration, or a migration without the entity.
 It also checks that the migrations create `STRICT` tables and keep the `updated_at` triggers.
+
+A migration that changes data gets a test in the same folder, which is deleted once production has run the migration.
 
 To run pending migrations against the development database:
 

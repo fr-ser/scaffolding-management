@@ -2,7 +2,7 @@ const os = require("node:os");
 const path = require("node:path");
 
 // Outside the app folders, which every deployment swaps (see "Data Folder" in deployment/README.md).
-// Keep the paths in step with prepare-data.sh, logrotate.conf, fail2ban/jail.local and both Makefiles.
+// Keep the paths in step with logrotate.conf, fail2ban/jail.local and both Makefiles.
 const DATA_FOLDER = path.join(os.homedir(), "apps/data/scaffolding");
 const LOG_FILE_PATH = path.join(DATA_FOLDER, "logs/app.log");
 

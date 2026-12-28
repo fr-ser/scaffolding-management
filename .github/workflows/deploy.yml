@@ -49,12 +49,12 @@ jobs:
 
   unit-tests:
     needs: check-branch
-    if: startsWith(inputs.action, 'deploy') || inputs.action == 'upload'
+    if: inputs.action == 'deploy' || inputs.action == 'upload'
     uses: ./.github/workflows/unit_tests.yml
 
   e2e-tests:
     needs: check-branch
-    if: startsWith(inputs.action, 'deploy') || inputs.action == 'upload'
+    if: inputs.action == 'deploy' || inputs.action == 'upload'
     uses: ./.github/workflows/e2e_tests.yml
 
   deploy:
@@ -66,7 +66,7 @@ jobs:
     environment: production
     env:
       ACTION: ${{ inputs.action }}
-      BUILD: ${{ startsWith(inputs.action, 'deploy') || inputs.action == 'upload' }}
+      BUILD: ${{ inputs.action == 'deploy' || inputs.action == 'upload' }}
       UPGRADE: ${{ inputs.action == 'deploy' || inputs.action == 'upgrade' }}
       # Alias defined in ~/.ssh/config by the "Set up SSH" step; the Makefile connects through it.
       # Secrets are only passed to the single step that needs them, never to install or build steps.

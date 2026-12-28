@@ -224,7 +224,7 @@ describe("ZUGFeRD invoices", () => {
   test("embeds the XML in a PDF 1.7 invoice", async () => {
     const document = await invoiceFixture();
     document.items.push({ ...document.items[1], unit: "m²/Wo" });
-    const base = await renderMultiplePDF([{ kind: DocumentKind.invoice, document }], false);
+    const base = await renderMultiplePDF([{ kind: DocumentKind.invoice, document }]);
     const result = await embedZugferd(base, buildZugferdInvoiceData(document), document.id);
     expect(result.subarray(0, 8).toString("ascii")).toBe("%PDF-1.7");
     expect(result.toString("latin1")).toContain("factur-x.xml");
@@ -245,7 +245,7 @@ describe("ZUGFeRD invoices", () => {
     document.client_country = "AT";
     document.client_reverse_vat = true;
     document.client_vat_id = " ATU 12345678 ";
-    const base = await renderMultiplePDF([{ kind: DocumentKind.invoice, document }], false);
+    const base = await renderMultiplePDF([{ kind: DocumentKind.invoice, document }]);
     const result = await embedZugferd(base, buildZugferdInvoiceData(document), document.id);
     const xml = await embeddedXml(result);
 
@@ -271,7 +271,7 @@ describe("ZUGFeRD invoices", () => {
 
   test("maps the service period into CII", async () => {
     const document = await invoiceFixture();
-    const base = await renderMultiplePDF([{ kind: DocumentKind.invoice, document }], false);
+    const base = await renderMultiplePDF([{ kind: DocumentKind.invoice, document }]);
     let cii = "";
     const logger = { log: () => {}, warn: () => {}, error: () => {} };
     await new InvoiceService(logger).generate(buildZugferdInvoiceData(document), {

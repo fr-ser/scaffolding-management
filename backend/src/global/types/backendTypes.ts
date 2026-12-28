@@ -55,7 +55,6 @@ export enum ErrorCode {
   ROUTE_NOT_FOUND = "ROUTE_NOT_FOUND",
   INTERNAL = "INTERNAL",
   WRONG_ROLE = "WRONG_ROLE",
-  FILE_UPLOAD_INVALID_COUNT = "FILE_UPLOAD_INVALID_COUNT",
 }
 
 export type SaveDocumentsAsPdfPayload = { kind: DocumentKind; id: string }[];

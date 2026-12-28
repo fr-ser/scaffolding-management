@@ -63,13 +63,10 @@ describe("paths on the server", () => {
     expect(rotatedFiles?.sort()).toEqual([...appLogs, `${DATA_FOLDER}/logs/cron.log`].sort());
   });
 
-  test("the Makefiles and scripts use the data folder", () => {
+  test("the Makefiles use the data folder", () => {
     expect(readRepositoryFile("Makefile")).toMatch(/^DATA_DIR := ~\/apps\/data\/scaffolding$/m);
     expect(readRepositoryFile("deployment/Makefile")).toMatch(
       /^DATA_DIR := \$\(HOME\)\/apps\/data\/scaffolding$/m,
-    );
-    expect(readRepositoryFile("deployment/prepare-data.sh")).toMatch(
-      /^DATA_DIR="\$HOME\/apps\/data\/scaffolding"$/m,
     );
   });
 
@@ -105,7 +102,6 @@ describe("paths on the server", () => {
 // They are only made for Linux: other systems have different versions of the tools they use.
 describe.runIf(process.platform === "linux")("scripts on the server", { timeout: 30_000 }, () => {
   const BACKEND_MODULES = path.join(REPOSITORY, "backend/node_modules");
-  const OLD_ENV = "DB_PATH=./live.db\n";
   const INIT = `CREATE TABLE "thing" ("name" TEXT NOT NULL) STRICT`;
   const ADD_COLUMN = `ALTER TABLE "thing" ADD COLUMN "size" INTEGER`;
   const BROKEN = `ALTER TABLE "missing" DROP COLUMN "x"`;
@@ -167,8 +163,8 @@ describe.runIf(process.platform === "linux")("scripts on the server", { timeout:
       database.close();
     }
   };
-  const addThing = (name: string, file = inData("production.db")) =>
-    query(file, (database) =>
+  const addThing = (name: string) =>
+    query(inData("production.db"), (database) =>
       database.prepare(`INSERT INTO "thing" ("name") VALUES (?)`).run(name),
     );
   const things = (file = inData("production.db")) =>
@@ -177,20 +173,13 @@ describe.runIf(process.platform === "linux")("scripts on the server", { timeout:
     query(file, (database) =>
       (database.pragma(`table_info("thing")`) as { name: string }[]).map(({ name }) => name),
     );
-  const migrateInstall = (folder: string) =>
-    execFileSync(
-      "./node_modules/.bin/typeorm",
-      ["migration:run", "--dataSource", "./dist/src/db/dataSource.js"],
-      { cwd: inApps(folder), env: getEnv() },
-    );
 
-  /** What the stubs of pm2 and fail2ban were called with, and what was on the disk at that time. */
+  /** What the stubs of pm2 and systemctl were called with. */
   const calls = () => {
     const file = path.join(home, "calls.log");
     return fs.existsSync(file) ? read(file).trim().split("\n") : [];
   };
 
-  // a server from before the data folder: the data is in the app folder and the logs are in ~/apps/logs
   beforeEach(() => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), "deployment-"));
     fs.cpSync(DEPLOYMENT_FOLDER, inApps("deployment"), { recursive: true });
@@ -199,8 +188,8 @@ describe.runIf(process.platform === "linux")("scripts on the server", { timeout:
     fs.mkdirSync(path.join(home, "bin"));
     fs.symlinkSync(process.execPath, path.join(home, "bin/node"));
     const stubs = {
-      pm2: `echo "pm2 $* (data $(test -e "$HOME/apps/data/scaffolding/.env" && echo moved || echo not moved))"`,
-      systemctl: `echo "systemctl $* (log of $(stat -c %s "$HOME/apps/data/scaffolding/logs/app.log") bytes)"`,
+      pm2: `echo "pm2 $*"`,
+      systemctl: `echo "systemctl $*"`,
       "fail2ban-client": "true",
       npm: "true",
     };
@@ -217,104 +206,30 @@ describe.runIf(process.platform === "linux")("scripts on the server", { timeout:
     for (const name of ["better-sqlite3", "dotenv", "typeorm", ".bin/typeorm"]) {
       fs.symlinkSync(path.join(BACKEND_MODULES, name), inApps("scaffolding/node_modules", name));
     }
-    fs.writeFileSync(inApps("scaffolding/.env"), OLD_ENV);
-    migrateInstall("scaffolding");
-    addThing("old", inApps("scaffolding/live.db"));
+    fs.mkdirSync(inData("logs"), { recursive: true });
+    fs.writeFileSync(inData(".env"), "");
+    execFileSync(
+      "./node_modules/.bin/typeorm",
+      ["migration:run", "--dataSource", "./dist/src/db/dataSource.js"],
+      { cwd: inApps("scaffolding"), env: { ...getEnv(), DB_PATH: inData("production.db") } },
+    );
+    addThing("old");
   });
 
   afterEach(() => {
     fs.rmSync(home, { recursive: true, force: true });
   });
 
-  describe("first upgrade", () => {
-    test("moves the .env and the database while the app is stopped", () => {
-      fs.writeFileSync(inApps("scaffolding/production.copy.db"), "copy");
+  describe("upgrade and revert", () => {
+    test("without migrations keep the database, its new data, the .env and the log", () => {
       upload("second", [INIT]);
-
       make("update");
-
-      expect(liveCommit()).toBe("commit=second");
-      expect(things()).toEqual(["old"]);
-      expect(read(inData(".env"))).toBe(OLD_ENV);
-      expect(read(inData("production.copy.db"))).toBe("copy");
-      // no second copy that someone could mistake for the live one
-      for (const folder of ["scaffolding", "backup-scaffolding"]) {
-        expect(databasesIn(inApps(folder))).toEqual([]);
-        expect(fs.existsSync(inApps(folder, ".env"))).toBe(false);
-      }
       const [backup, ...otherBackups] = fs.readdirSync(inApps("database-backups"));
       expect(otherBackups).toEqual([]);
       expect(things(inApps("database-backups", backup))).toEqual(["old"]);
-      expect(calls()[0]).toBe("pm2 delete scaffolding (data not moved)");
-      expect(calls()).toContain("pm2 start pm2.config.js (data moved)");
-    });
-
-    test("does not overwrite files that are already in the data folder", () => {
-      upload("second", [INIT]);
-      fs.writeFileSync(inData(".env"), "DB_PATH=unused.db\n");
-      fs.copyFileSync(inApps("scaffolding/live.db"), inData("production.db"));
-      addThing("in the data folder");
-
-      make("update");
-
-      expect(read(inData(".env"))).toBe("DB_PATH=unused.db\n");
-      expect(things()).toEqual(["old", "in the data folder"]);
-      // nothing can use the outdated one by accident
-      expect(read(inApps("backup-scaffolding/.env.outdated"))).toBe(OLD_ENV);
-    });
-
-    test("moves the journal of an interrupted write with its database", () => {
-      fs.writeFileSync(inApps("scaffolding/live.db-journal"), "journal");
-      upload("second", [INIT]);
-
-      make("prepare-data");
-
-      expect(read(inData("production.db-journal"))).toBe("journal");
-      expect(databasesIn(inApps("scaffolding"))).toEqual([]);
-    });
-
-    test.each([".env", "live.db"])("does not stop the app if %s is missing", (file) => {
-      fs.rmSync(inApps("scaffolding", file));
-      upload("second", [INIT]);
-
-      expect(() => make("update")).toThrow(`${file} is missing`);
-
-      expect(liveCommit()).toBe("commit=first");
-      expect(calls()).toEqual([]);
-    });
-
-    // fail2ban counts old failed logins again if it finds them in a log at a new path
-    test("takes over the old logs as rotated logs, so that fail2ban starts with an empty log", () => {
-      fs.mkdirSync(inApps("logs"));
-      fs.writeFileSync(inApps("logs/app.log.1"), "oldest line\n");
-      fs.writeFileSync(inApps("logs/app.log"), "old line\n");
-      fs.writeFileSync(inApps("logs/cron.log"), "old cron line\n");
-      upload("second", [INIT]);
-      const { ino } = fs.statSync(inData("logs/app.log"));
-
-      make("update");
-
-      expect(fs.statSync(inData("logs/app.log"))).toMatchObject({ ino, size: 0 });
-      expect(read(inData("logs/app.log.1"))).toBe("oldest line\nold line\n");
-      expect(read(inData("logs/cron.log.1"))).toBe("old cron line\n");
-      expect(calls()).toContain("systemctl reload-or-restart fail2ban (log of 0 bytes)");
-
-      fs.writeFileSync(inData("logs/app.log"), "new line\n");
-      fs.writeFileSync(inData("logs/app.log.1"), "rotated line\n");
-      upload("third", [INIT]);
-      make("update");
-
-      expect(fs.statSync(inData("logs/app.log")).ino).toBe(ino);
-      expect(read(inData("logs/app.log"))).toBe("new line\n");
-      expect(read(inData("logs/app.log.1"))).toBe("rotated line\n");
-    });
-  });
-
-  describe("upgrade and revert", () => {
-    test("without migrations keep the database, its new data and the .env", () => {
-      upload("second", [INIT]);
-      make("update");
       const { ino } = fs.statSync(inData("production.db"));
+      fs.writeFileSync(inData("logs/app.log"), "a line\n");
+      const log = fs.statSync(inData("logs/app.log"));
       upload("third", [INIT]);
 
       make("update");
@@ -327,6 +242,8 @@ describe.runIf(process.platform === "linux")("scripts on the server", { timeout:
       expect(fs.statSync(inData("production.db")).ino).toBe(ino);
       expect(things()).toEqual(["old", "new"]);
       expect(read(inData(".env"))).toBe("CHANGED=true\n");
+      // fail2ban counts the old failed logins in a replaced log again
+      expect(fs.statSync(inData("logs/app.log"))).toMatchObject({ ino: log.ino, size: log.size });
       expect(databasesIn(inData())).toEqual(["production.db"]);
     });
 
@@ -376,7 +293,7 @@ describe.runIf(process.platform === "linux")("scripts on the server", { timeout:
       expect(liveCommit()).toBe("commit=first");
       expect(columns()).toEqual(["name"]);
       expect(things()).toEqual(["old"]);
-      expect(calls()).toContain("pm2 start pm2.config.js (data moved)");
+      expect(calls()).toContain("pm2 start pm2.config.js");
 
       // the failed copy is not used by the next upgrade
       upload("third", [INIT]);
@@ -386,75 +303,20 @@ describe.runIf(process.platform === "linux")("scripts on the server", { timeout:
       expect(databasesIn(inData())).toEqual(["production.db"]);
     });
 
-    test("does not stop the app if the live database is missing", () => {
+    test.each([".env", "production.db"])("does not stop the app if %s is missing", (file) => {
       upload("second", [INIT]);
-      make("update");
-      upload("third", [INIT]);
-      fs.rmSync(inData("production.db"));
-      const callsBefore = calls();
+      fs.renameSync(inData(file), path.join(home, file));
 
-      expect(() => make("update")).toThrow("data/scaffolding/production.db is missing");
+      expect(() => make("update")).toThrow(`data/scaffolding/${file} is missing`);
 
-      expect(calls()).toEqual(callsBefore);
+      expect(liveCommit()).toBe("commit=first");
+      expect(calls()).toEqual([]);
     });
 
     test("a revert without a previous version does not touch the app", () => {
       expect(() => make("revert")).toThrow("There is no previous version to revert to");
 
       expect(liveCommit()).toBe("commit=first");
-      expect(calls()).toEqual([]);
-    });
-  });
-
-  // the new scripts are on the server, but the data is still in the app folder
-  describe("after the upload and before the first upgrade", () => {
-    /** The previous version as an upgrade from before the data folder left it, with copies of the data. */
-    const createPreviousVersion = () => {
-      fs.cpSync(inApps("scaffolding"), inApps("backup-scaffolding"), {
-        recursive: true,
-        verbatimSymlinks: true,
-      });
-      fs.writeFileSync(inApps("backup-scaffolding/dist/build-info.txt"), "commit=previous\n");
-      fs.writeFileSync(inApps("scaffolding/.env"), `${OLD_ENV}CHANGED=true\n`);
-      upload("second", [INIT]);
-    };
-
-    test("a revert keeps the current data if the last upgrade ran no migrations", () => {
-      createPreviousVersion();
-      addThing("new", inApps("scaffolding/live.db"));
-
-      make("revert");
-
-      expect(liveCommit()).toBe("commit=previous");
-      expect(things()).toEqual(["old", "new"]);
-      expect(read(inData(".env"))).toBe(`${OLD_ENV}CHANGED=true\n`);
-      expect(fs.existsSync(inApps("scaffolding/.env"))).toBe(false);
-    });
-
-    test("a revert brings back the previous database if the last upgrade ran migrations", () => {
-      createPreviousVersion();
-      createInstall("scaffolding", "first", [INIT, ADD_COLUMN]);
-      migrateInstall("scaffolding");
-      addThing("new", inApps("scaffolding/live.db"));
-
-      make("revert");
-
-      expect(liveCommit()).toBe("commit=previous");
-      expect(columns()).toEqual(["name"]);
-      expect(things()).toEqual(["old"]);
-      expect(things(inData("reverted-production.db"))).toEqual(["old", "new"]);
-      expect(read(inData(".env"))).toBe(`${OLD_ENV}CHANGED=true\n`);
-    });
-
-    test("the database can be backed up and checked in its old place", () => {
-      upload("second", [INIT]);
-
-      make("backup-database");
-
-      const [backup] = fs.readdirSync(inApps("database-backups"));
-      expect(things(inApps("database-backups", backup))).toEqual(["old"]);
-      expect(make("check-database")).toContain("Database check passed");
-      expect(databasesIn(inApps("scaffolding"))).toEqual(["live.db"]);
       expect(calls()).toEqual([]);
     });
   });

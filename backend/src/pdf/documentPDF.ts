@@ -6,13 +6,13 @@ import { buildZugferdCreditNoteData, buildZugferdInvoiceData, embedZugferd } fro
 export async function renderSinglePDF(document: AnyDocument): Promise<Buffer> {
   if (document.kind === DocumentKind.invoice) {
     const invoice = buildZugferdInvoiceData(document.document);
-    const pdf = await renderMultiplePDF([document], false);
+    const pdf = await renderMultiplePDF([document]);
     return embedZugferd(pdf, invoice, document.document.id);
   }
   if (document.kind === DocumentKind.creditNote && document.document.invoice_references != null) {
     const creditNoteData = buildZugferdCreditNoteData(document.document);
-    const pdf = await renderMultiplePDF([document], false);
+    const pdf = await renderMultiplePDF([document]);
     return embedZugferd(pdf, creditNoteData, document.document.id);
   }
-  return renderMultiplePDF([document], false);
+  return renderMultiplePDF([document]);
 }

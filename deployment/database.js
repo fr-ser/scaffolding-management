@@ -1,29 +1,15 @@
 // Database helpers for the deployment Makefile.
-// Run it from inside an app install, as it uses that install's dotenv and better-sqlite3 packages.
+// Run it from inside an app install, as it uses that install's better-sqlite3 package.
 //
 // Usage:
 //   node ~/apps/deployment/database.js backup <database> <target>  write a consistent copy of the database to <target>
 //   node ~/apps/deployment/database.js check <database>            fail if the integrity or foreign key check finds problems
 //   node ~/apps/deployment/database.js migration-count <database>  print the number of migrations applied to the database
-//   node ~/apps/deployment/database.js install-path                print the absolute database path of an install from
-//                                                                  before the data folder, from the .env in it
 const fs = require("node:fs");
-const path = require("node:path");
-
-function requireFromInstall(name) {
-  return require(require.resolve(name, { paths: [process.cwd()] }));
-}
-
-function getInstallDatabasePath() {
-  const dotenv = requireFromInstall("dotenv");
-  const { DB_PATH } = dotenv.parse(fs.readFileSync(".env"));
-  if (!DB_PATH) throw new Error(`DB_PATH is not set in ${path.resolve(".env")}`);
-  return path.resolve(DB_PATH);
-}
 
 function openDatabase(file) {
   if (!file) throw new Error("The path of the database is missing");
-  const Database = requireFromInstall("better-sqlite3");
+  const Database = require(require.resolve("better-sqlite3", { paths: [process.cwd()] }));
   return new Database(file, { fileMustExist: true, readonly: true });
 }
 
@@ -87,12 +73,9 @@ async function main() {
     case "migration-count":
       migrationCount(file);
       break;
-    case "install-path":
-      process.stdout.write(getInstallDatabasePath());
-      break;
     default:
       throw new Error(
-        "Usage: database.js backup <database> <target> | check <database> | migration-count <database> | install-path",
+        "Usage: database.js backup <database> <target> | check <database> | migration-count <database>",
       );
   }
 }

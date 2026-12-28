@@ -551,15 +551,7 @@ const createDocument = async function createDocument(
   pdfFile.flushPages();
 };
 
-/**
- * @param asBase64 return the PDF as a base64 string. Useful for emails
- */
-export function renderMultiplePDF(documents: AnyDocument[], asBase64?: false): Promise<Buffer>;
-export function renderMultiplePDF(documents: AnyDocument[], asBase64?: true): Promise<string>;
-export function renderMultiplePDF(
-  documents: AnyDocument[],
-  asBase64: boolean = false,
-): Promise<Buffer | string> {
+export function renderMultiplePDF(documents: AnyDocument[]): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     // We use an async IIFE here to avoid the 'no-async-promise-executor' linting error
     // while still allowing the use of 'await' for PDF generation logic.
@@ -578,11 +570,7 @@ export function renderMultiplePDF(
           bufferArr.push(chunk);
         });
 
-        pdfFile.on("end", () => {
-          const tempBuffer = Buffer.concat(bufferArr);
-          if (asBase64) resolve(tempBuffer.toString("base64"));
-          else resolve(tempBuffer);
-        });
+        pdfFile.on("end", () => resolve(Buffer.concat(bufferArr)));
 
         for (const [index, item] of documents.entries()) {
           if (index > 0) pdfFile.addPage(pageOptions);

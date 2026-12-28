@@ -1,7 +1,7 @@
 {
   "name": "scaffolding-management",
   "version": "1.0.0",
-  "description": "This app should provide basic functionalities to manage a very specific scaffolding business. The functionality basically includes:",
+  "description": "Business management app for a scaffolding rental company",
   "main": "index.js",
   "scripts": {
     "format": "npm run lint -- --fix && prettier --write tests/",

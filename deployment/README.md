@@ -42,11 +42,6 @@ These are not in the data folder:
 Never move, replace or delete a database without the files that SQLite may keep next to it (`production.db-journal`, or `-wal` and `-shm`): they belong to an interrupted write, and SQLite would apply them to another database at the same path.
 `sh ~/apps/deployment/move-database.sh <database> <new path>` takes care of them.
 
-Up to December 2026 the `.env` and the database were in the app folder, copied by every upgrade, and the logs were in `~/apps/logs`.
-The first upgrade with the data folder moves the `.env` and the database and copies the logs (`prepare-data.sh`), without overwriting files that are already there.
-A revert to a version from before the data folder works, because it keeps the current `~/apps/deployment` folder and those versions understand the three variables too.
-Do not upload such an old version again, as that brings its own `deployment` folder, which looks for the data in the app folder.
-
 ## Images (Logo and Favicon)
 
 The PNGs in `frontend/public/` (`logo_pdf.png` for the PDF header, `favicon.png`) are placeholders, so the real branding stays out of git and CI.
