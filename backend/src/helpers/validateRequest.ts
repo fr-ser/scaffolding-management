@@ -19,17 +19,17 @@ function getErrorCode(issue: z.core.$ZodIssue): ErrorCode {
   return ErrorCode.INVALID_PAYLOAD;
 }
 
-/**
- * Parses the route parameters, query and body with the given schemas.
- * On success the parsed values replace the raw ones, so handlers see converted types
- * (e.g. numbers in the query) and no unknown fields; otherwise the request fails with a 400.
- */
 function toApiError(error: z.ZodError, part: string): ApiError {
   const issue = error.issues[0];
   const path = [part, ...issue.path.map(String)].join(".");
   return new ApiError(getErrorCode(issue), 400, `${path}: ${issue.message}`);
 }
 
+/**
+ * Parses the route parameters, query and body with the given schemas.
+ * On success the parsed values replace the raw ones, so handlers see converted types
+ * (e.g. numbers in the query) and no unknown fields; otherwise the request fails with a 400.
+ */
 export function validateRequest(schemas: RequestSchemas): express.RequestHandler {
   return function validateRequestMiddleware(req, _, next) {
     for (const part of ["params", "query", "body"] as const) {

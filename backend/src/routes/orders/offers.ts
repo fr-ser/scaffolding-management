@@ -6,12 +6,12 @@ import { OfferDocumentItem } from "@/db/entities/document_items";
 import { OfferDocument } from "@/db/entities/documents";
 import { Offer } from "@/db/entities/offer";
 import { OfferItem } from "@/db/entities/order_items";
+import { DocumentKind } from "@/global/types/appTypes";
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
-import { getBusinessDate } from "@/helpers/dates";
-import { findFirstUnusedNumber } from "@/helpers/findFirstUnusedNumber";
-import { validateParam, validateRequest } from "@/helpers/validateRequest";
-import { numericId } from "@/schemas/common";
+import { copyItems, copyOrderData, getNextDocumentId } from "@/helpers/documents";
+import { validateRequest } from "@/helpers/validateRequest";
+import { createSubOrderRouter } from "@/routes/orders/subOrderRouter";
 import {
   OfferCreatePayload,
   OfferUpdatePayload,
@@ -19,23 +19,11 @@ import {
   offerUpdatePayload,
 } from "@/schemas/orders";
 
-export const offersRouter = express.Router();
-offersRouter.param("id", validateParam(numericId));
-
-offersRouter.get(
-  "/:id",
-  [checkPermissionMiddleware(UserPermissions.SUB_ORDERS_VIEW)],
-  async (req: express.Request, res: express.Response) => {
-    const { id } = req.params as Record<string, string>;
-    const dataSource = getAppDataSource();
-    const offer = await dataSource.manager.findOne(Offer, {
-      where: { id: parseInt(id) },
-    });
-
-    if (!offer) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
-    res.json(offer);
-  },
-);
+export const offersRouter = createSubOrderRouter({
+  entity: Offer,
+  documentEntity: OfferDocument,
+  documentForeignKey: "offer_id",
+});
 
 offersRouter.post(
   "",
@@ -52,24 +40,10 @@ offersRouter.post(
     await dataSource.transaction(async (transactionalEntityManager) => {
       await transactionalEntityManager.insert(Offer, offer);
 
-      await transactionalEntityManager
-        .createQueryBuilder()
-        .insert()
-        .into(OfferItem)
-        .values(
-          payload.items.map((item) => {
-            return {
-              kind: item.kind,
-              title: item.title,
-              description: item.description,
-              unit: item.unit,
-              price: item.price,
-              amount: item.amount,
-              offer_id: offer.id,
-            };
-          }),
-        )
-        .execute();
+      await transactionalEntityManager.insert(
+        OfferItem,
+        payload.items.map((item) => ({ ...item, offer_id: offer.id })),
+      );
     });
 
     res.json(offer);
@@ -103,24 +77,10 @@ offersRouter.patch(
         offer_id: payloadWithoutItems.id,
       });
 
-      await transactionalEntityManager
-        .createQueryBuilder()
-        .insert()
-        .into(OfferItem)
-        .values(
-          payload.items.map((item) => {
-            return {
-              kind: item.kind,
-              title: item.title,
-              description: item.description,
-              unit: item.unit,
-              price: item.price,
-              amount: item.amount,
-              offer_id: offerId,
-            };
-          }),
-        )
-        .execute();
+      await transactionalEntityManager.insert(
+        OfferItem,
+        payload.items.map((item) => ({ ...item, offer_id: offerId })),
+      );
     });
 
     const offer = await dataSource.manager.findOne(Offer, {
@@ -129,40 +89,6 @@ offersRouter.patch(
 
     if (offer == null) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
     res.json(offer);
-  },
-);
-
-offersRouter.delete(
-  "/:id",
-  [checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT)],
-  async (req: express.Request, res: express.Response) => {
-    const { id } = req.params as Record<string, string>;
-    const dataSource = getAppDataSource();
-
-    const documentCount = await dataSource.manager.countBy(OfferDocument, {
-      offer_id: parseInt(id),
-    });
-    if (documentCount > 0) {
-      throw new ApiError(ErrorCode.FK_CONSTRAINT_DOCUMENT);
-    }
-
-    const result = await dataSource.manager.delete(Offer, { id });
-    if (!result.affected) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
-    res.json(result);
-  },
-);
-
-offersRouter.get(
-  "/:id/documents",
-  [checkPermissionMiddleware(UserPermissions.DOCUMENTS_VIEW)],
-  async (req: express.Request, res: express.Response) => {
-    const { id } = req.params as Record<string, string>;
-    const dataSource = getAppDataSource();
-    res.json(
-      await dataSource.manager.find(OfferDocument, {
-        where: { offer_id: parseInt(id) },
-      }),
-    );
   },
 );
 
@@ -180,29 +106,9 @@ offersRouter.post(
       throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
     }
 
-    const documentsOfTheMonth = await dataSource.manager.query(`
-      SELECT id from offer_document where id LIKE 'A${offer.offer_date.substring(0, 7)}-%'
-    `);
-    const firstUnusedNumber = findFirstUnusedNumber(
-      documentsOfTheMonth.map((doc: { id: string }) => doc.id),
-    );
-
     const document = dataSource.manager.create(OfferDocument, {
-      id: `A${offer.offer_date.substring(0, 7)}-${String(firstUnusedNumber).padStart(2, "0")}`,
-      order_id: offer.order_id,
-      creation_date: getBusinessDate(),
-      client_id: offer.order.client_id,
-      client_email: offer.order.client.email,
-      client_company_name: offer.order.client.company_name,
-      client_first_name: offer.order.client.first_name,
-      client_last_name: offer.order.client.last_name,
-      client_street_and_number: offer.order.client.street_and_number,
-      client_postal_code: offer.order.client.postal_code,
-      client_city: offer.order.client.city,
-      client_country: offer.order.client.country || "DE",
-      client_vat_id: offer.order.client.vat_id,
-      client_reverse_vat: offer.order.client.reverse_vat ?? false,
-      order_title: offer.order.title,
+      ...copyOrderData(offer.order),
+      id: await getNextDocumentId(dataSource.manager, DocumentKind.offer, offer.offer_date),
       offer_id: offer.id,
       offer_date: offer.offer_date,
       offer_valid_until: offer.offer_valid_until,
@@ -211,24 +117,10 @@ offersRouter.post(
     await dataSource.transaction(async (transactionalEntityManager) => {
       await transactionalEntityManager.insert(OfferDocument, document);
 
-      await transactionalEntityManager
-        .createQueryBuilder()
-        .insert()
-        .into(OfferDocumentItem)
-        .values(
-          offer.items.map((item) => {
-            return {
-              offer_document_id: document.id,
-              kind: item.kind,
-              title: item.title,
-              description: item.description,
-              unit: item.unit,
-              price: item.price,
-              amount: item.amount,
-            };
-          }),
-        )
-        .execute();
+      await transactionalEntityManager.insert(
+        OfferDocumentItem,
+        copyItems(offer.items, { offer_document_id: document.id }),
+      );
     });
 
     res.json(document);

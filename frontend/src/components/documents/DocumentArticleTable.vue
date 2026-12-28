@@ -29,7 +29,7 @@ const vatDate = computed(() => {
   return vatDate;
 });
 
-const vatRate = computed(() => getVatRate({ isoDate: vatDate.value }));
+const vatRate = computed(() => getVatRate(vatDate.value));
 
 const allItemsNetSum = computed(() => getInvoiceNetSum(props.document.items));
 

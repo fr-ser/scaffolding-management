@@ -264,6 +264,7 @@ export default {
     deleteHasDocuments:
       "Es existieren noch Dokumente für dieses Angebot. Diese müssen zuerst gelöscht werden.",
     deleteFailed: "Das Angebot konnte nicht gelöscht werden.",
+    saveFailed: "Das Angebot konnte nicht gespeichert werden.",
     updated: "Die Angebotsänderung wurde gespeichert.",
     created: "Ein neues Angebot wurde erstellt.",
     fields: {

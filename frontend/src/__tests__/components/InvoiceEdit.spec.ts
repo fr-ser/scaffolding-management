@@ -23,7 +23,7 @@ vi.mock("@/composables/useOrderLogic", () => ({
 async function saveInvoice(order: Order, existingInvoice?: Invoice) {
   const wrapper = shallowMount(InvoiceEdit, {
     props: { order, existingInvoice },
-    global: { stubs: { Button: buttonStub } },
+    global: { stubs: { Button: buttonStub, SubOrderToolbar: false } },
   });
   await clickButton(wrapper, "Rechnung speichern");
   return wrapper;

@@ -45,7 +45,7 @@ test("add line items from inventory, manually, and as a heading", async ({ page 
   await page.getByRole("searchbox").fill("stk");
   await expect(page.getByRole("option")).toHaveCount(2);
   await page.getByRole("option", { name: "Stk", exact: true }).click();
-  await item2AmountSection.locator("#price").pressSequentially("25");
+  await item2AmountSection.getByLabel("Preis").pressSequentially("25");
 
   // Add line item 3: heading/note (no amount fields)
   await page.getByRole("button", { name: "Hinweis" }).click();

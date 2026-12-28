@@ -46,7 +46,7 @@ async function saveWithError(editing: boolean, error: Error) {
         ? getOverdueNoticeMock(order, { payment_target: "2026-01-08" })
         : undefined,
     },
-    global: { stubs: { Button: buttonStub } },
+    global: { stubs: { Button: buttonStub, SubOrderToolbar: false } },
   });
   await clickButton(wrapper, "Mahnung speichern");
   return wrapper;
@@ -82,12 +82,12 @@ test("offers the payment states of overdue notices", () => {
   const order = getOrderMock();
   const wrapper = shallowMount(OverdueNoticeEdit, {
     props: { order },
-    global: { stubs: { Button: buttonStub } },
+    global: { stubs: { Button: buttonStub, SubOrderToolbar: false } },
   });
 
   const paymentStatusSelect = wrapper
     .findAllComponents({ name: "Select" })
-    .find((select) => select.attributes("id") === "payment-status");
+    .find((select) => select.attributes("id")?.endsWith("-payment-status"));
   const options = paymentStatusSelect?.props("options") as { value: string }[];
   expect(options.map((option) => option.value)).toEqual(Object.values(OverdueNoticePaymentStatus));
 });

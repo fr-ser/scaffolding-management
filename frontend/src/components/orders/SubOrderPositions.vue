@@ -31,7 +31,7 @@ const emit = defineEmits<{
 }>();
 
 const vatDateString = computed(() => formatDateToIsoString(props.vatDate));
-const vatRate = computed(() => getVatRate({ isoDate: vatDateString.value }));
+const vatRate = computed(() => getVatRate(vatDateString.value));
 
 const { t } = useI18n();
 const notifications = useNotifications();
@@ -57,13 +57,9 @@ function onItemDelete(index: number) {
 function onItemUpdate(index: number, item: InvoiceItemCreate) {
   emit(
     "updatePositions",
-    props.subOrderPositions.map((element, elementIndex) => {
-      if (elementIndex === index) {
-        return item;
-      } else {
-        return element;
-      }
-    }),
+    props.subOrderPositions.map((element, elementIndex) =>
+      elementIndex === index ? item : element,
+    ),
   );
 }
 
@@ -133,7 +129,7 @@ async function onItemCreate(kind: ArticleKind) {
     :negate="negate"
     :is-reverse-vat="isReverseVat"
     @deleted="onItemDelete(idx)"
-    @updated="onItemUpdate(idx, item)"
+    @updated="onItemUpdate(idx, $event)"
   />
   <div ref="scrollAnchor" style="height: 1px"></div>
   <SubOrderItem
@@ -141,7 +137,6 @@ async function onItemCreate(kind: ArticleKind) {
     :is-app-managed-position="true"
     :index="subOrderPositions.length + 1"
     :item="automaticRentalNoteItem"
-    :key="automaticRentalNoteItem.description"
     :vat-date="vatDateString"
     :is-reverse-vat="isReverseVat"
     @deleted="emit('removeAutomaticRentalNote')"

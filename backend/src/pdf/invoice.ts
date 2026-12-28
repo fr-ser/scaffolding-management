@@ -70,7 +70,7 @@ export const setInvoiceSubSumTableText = async function setInvoiceSubSumTableTex
 
   // EPC-QR Code
   const netSum = getInvoiceNetSum(document.items);
-  const vatRate = getVatRate({ isoDate: document.service_dates[0] });
+  const vatRate = getVatRate(document.service_dates[0]);
   const grossSum = getInvoiceTotals(netSum, document.client_reverse_vat ? 0 : vatRate).gross;
   await drawEpcQrCode(
     pdfFile,

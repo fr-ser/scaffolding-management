@@ -5,12 +5,12 @@ import { checkPermissionMiddleware } from "@/authorization";
 import { getAppDataSource } from "@/db";
 import { InvoiceDocument, OverdueNoticeDocument } from "@/db/entities/documents";
 import { OverdueNotice } from "@/db/entities/overdue_notice";
+import { DocumentKind } from "@/global/types/appTypes";
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { ApiError, isSQLiteConstraintErrorOnColumn } from "@/helpers/apiErrors";
-import { getBusinessDate } from "@/helpers/dates";
-import { findFirstUnusedNumber } from "@/helpers/findFirstUnusedNumber";
-import { validateParam, validateRequest } from "@/helpers/validateRequest";
-import { numericId } from "@/schemas/common";
+import { copyOrderData, getNextDocumentId } from "@/helpers/documents";
+import { validateRequest } from "@/helpers/validateRequest";
+import { createSubOrderRouter } from "@/routes/orders/subOrderRouter";
 import {
   OverdueNoticeCreatePayload,
   OverdueNoticeUpdatePayload,
@@ -18,8 +18,11 @@ import {
   overdueNoticeUpdatePayload,
 } from "@/schemas/orders";
 
-export const overdueNoticesRouter = express.Router();
-overdueNoticesRouter.param("id", validateParam(numericId));
+export const overdueNoticesRouter = createSubOrderRouter({
+  entity: OverdueNotice,
+  documentEntity: OverdueNoticeDocument,
+  documentForeignKey: "overdue_notice_id",
+});
 
 /** Referenced invoice documents must exist on the order of the overdue notice. */
 async function checkInvoiceDocuments(
@@ -40,21 +43,6 @@ async function checkInvoiceDocuments(
     );
   }
 }
-
-overdueNoticesRouter.get(
-  "/:id",
-  [checkPermissionMiddleware(UserPermissions.SUB_ORDERS_VIEW)],
-  async (req: express.Request, res: express.Response) => {
-    const { id } = req.params as Record<string, string>;
-    const dataSource = getAppDataSource();
-    const overdue_notice = await dataSource.manager.findOne(OverdueNotice, {
-      where: { id: parseInt(id) },
-    });
-
-    if (!overdue_notice) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
-    res.json(overdue_notice);
-  },
-);
 
 overdueNoticesRouter.post(
   "",
@@ -145,40 +133,6 @@ overdueNoticesRouter.patch(
   },
 );
 
-overdueNoticesRouter.delete(
-  "/:id",
-  [checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT)],
-  async (req: express.Request, res: express.Response) => {
-    const { id } = req.params as Record<string, string>;
-    const dataSource = getAppDataSource();
-
-    const documentCount = await dataSource.manager.countBy(OverdueNoticeDocument, {
-      overdue_notice_id: parseInt(id),
-    });
-    if (documentCount > 0) {
-      throw new ApiError(ErrorCode.FK_CONSTRAINT_DOCUMENT);
-    }
-
-    const result = await dataSource.manager.delete(OverdueNotice, { id });
-    if (!result.affected) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
-    res.json(result);
-  },
-);
-
-overdueNoticesRouter.get(
-  "/:id/documents",
-  [checkPermissionMiddleware(UserPermissions.DOCUMENTS_VIEW)],
-  async (req: express.Request, res: express.Response) => {
-    const { id } = req.params as Record<string, string>;
-    const dataSource = getAppDataSource();
-    res.json(
-      await dataSource.manager.find(OverdueNoticeDocument, {
-        where: { overdue_notice_id: parseInt(id) },
-      }),
-    );
-  },
-);
-
 overdueNoticesRouter.post(
   "/:id/documents",
   [checkPermissionMiddleware(UserPermissions.DOCUMENTS_EDIT)],
@@ -193,29 +147,14 @@ overdueNoticesRouter.post(
     if (!overdueNotice) {
       throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
     }
-    const documentsOfTheMonth = await dataSource.manager.query(`
-      SELECT id from overdue_notice_document where id LIKE 'M${overdueNotice.notice_date.substring(0, 7)}-%'
-    `);
-    const firstUnusedNumber = findFirstUnusedNumber(
-      documentsOfTheMonth.map((doc: { id: string }) => doc.id),
-    );
 
     const document = dataSource.manager.create(OverdueNoticeDocument, {
-      id: `M${overdueNotice.notice_date.substring(0, 7)}-${String(firstUnusedNumber).padStart(2, "0")}`,
-      order_id: overdueNotice.order_id,
-      creation_date: getBusinessDate(),
-      client_id: overdueNotice.order.client_id,
-      client_email: overdueNotice.order.client.email,
-      client_company_name: overdueNotice.order.client.company_name,
-      client_first_name: overdueNotice.order.client.first_name,
-      client_last_name: overdueNotice.order.client.last_name,
-      client_street_and_number: overdueNotice.order.client.street_and_number,
-      client_postal_code: overdueNotice.order.client.postal_code,
-      client_city: overdueNotice.order.client.city,
-      client_country: overdueNotice.order.client.country || "DE",
-      client_vat_id: overdueNotice.order.client.vat_id,
-      client_reverse_vat: overdueNotice.order.client.reverse_vat ?? false,
-      order_title: overdueNotice.order.title,
+      ...copyOrderData(overdueNotice.order),
+      id: await getNextDocumentId(
+        dataSource.manager,
+        DocumentKind.overdueNotice,
+        overdueNotice.notice_date,
+      ),
       overdue_notice_id: overdueNotice.id,
       notice_level: overdueNotice.notice_level,
       notice_date: overdueNotice.notice_date,

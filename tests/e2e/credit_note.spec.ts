@@ -23,7 +23,7 @@ test("create, issue document for, and delete a credit note", async ({ page }) =>
 
   await page.getByRole("button", { name: "Gutschrift erstellen" }).click();
   await page.getByRole("tab", { name: "Neue Gutschrift" }).click();
-  await page.locator("#referenced-invoices").click();
+  await page.locator("[id$='referenced-invoices']").click();
   await page.getByRole("option").first().click();
   await page.keyboard.press("Escape");
   await addLineItem(page, page.getByRole("tabpanel", { name: "Neue Gutschrift" }));

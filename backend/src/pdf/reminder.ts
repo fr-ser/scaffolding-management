@@ -122,9 +122,7 @@ export function createRmdTable(
     }
 
     const netSum = getInvoiceNetSum(invoice.items);
-    const vatRate = invoice.client_reverse_vat
-      ? 0
-      : getVatRate({ isoDate: invoice.service_dates[0] });
+    const vatRate = invoice.client_reverse_vat ? 0 : getVatRate(invoice.service_dates[0]);
     const totals = getInvoiceTotals(netSum, vatRate);
 
     pdfFile
@@ -279,9 +277,7 @@ export async function setReminderSubSumTableText(
 function calculateReminderTotals(document: OverdueNoticeDocument) {
   const invoices = document.invoice_documents.map((invoice) => {
     const net = getInvoiceNetSum(invoice.items);
-    const vatRate = invoice.client_reverse_vat
-      ? 0
-      : getVatRate({ isoDate: invoice.service_dates[0] });
+    const vatRate = invoice.client_reverse_vat ? 0 : getVatRate(invoice.service_dates[0]);
     return getInvoiceTotals(net, vatRate);
   });
   return getReminderTotals(invoices, document.notice_costs, document.default_interest);

@@ -68,9 +68,8 @@ test("keeps the input when the login has expired while saving", async ({ page })
   await createOrder(page, title);
   await openOrder(page, title);
   await page.getByRole("button", { name: "Angebot erstellen" }).click();
-  // by ID, as the label also points to the description of the order
   const offerPanel = page.getByRole("tabpanel", { name: "Neues Angebot" });
-  await offerPanel.locator("#description").fill("Offer of an expired login");
+  await offerPanel.getByLabel("Beschreibung").fill("Offer of an expired login");
 
   // the answer after the user cancelled the login prompt, which headless Chromium cannot show
   await page.route("**/api/orders/offers/", (route) => route.fulfill({ status: 401, body: "" }));
@@ -79,7 +78,7 @@ test("keeps the input when the login has expired while saving", async ({ page })
     if (request.url().endsWith("/api/orders/offers/")) requestCount++;
   });
   await page.getByRole("button", { name: "Angebot speichern" }).click();
-  await expect(page.getByText("Ein Fehler ist aufgetreten")).toBeVisible();
+  await expect(page.getByText("Das Angebot konnte nicht gespeichert werden.")).toBeVisible();
   await expect(page.getByText("Ein neues Angebot wurde erstellt.")).toHaveCount(0);
   expect(requestCount).toBe(1);
   await page.unroute("**/api/orders/offers/");
@@ -88,7 +87,7 @@ test("keeps the input when the login has expired while saving", async ({ page })
   await page.reload();
   await expect(getBanner(page)).toContainText("Offer of an expired login");
   await getBanner(page).getByRole("button", { name: "Fortsetzen" }).click();
-  await expect(offerPanel.locator("#description")).toHaveValue("Offer of an expired login");
+  await expect(offerPanel.getByLabel("Beschreibung")).toHaveValue("Offer of an expired login");
   await page.getByRole("button", { name: "Angebot speichern" }).click();
   await expect(page.getByText("Ein neues Angebot wurde erstellt.")).toBeVisible();
   await page.reload();
@@ -110,7 +109,7 @@ test("every entity has its own draft", async ({ page }) => {
   const kinds = Object.values(DocumentKind);
   for (const kind of kinds) {
     await page.goto(getOrderEditPath("A2", kind, "new"));
-    const description = page.locator("textarea#description").filter({ visible: true }).last();
+    const description = page.getByLabel("Beschreibung").filter({ visible: true }).last();
     // the order has a description too
     await expect(page.getByRole("button", { name: `${kind} speichern` })).toBeVisible();
     await expect(getBanner(page)).toHaveCount(0);

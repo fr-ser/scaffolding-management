@@ -27,12 +27,9 @@ import {
   updateOrder,
 } from "@/backendClient";
 import DraftBanner from "@/components/common/DraftBanner.vue";
-import CreditNoteEdit from "@/components/orders/CreditNoteEdit.vue";
-import InvoiceEdit from "@/components/orders/InvoiceEdit.vue";
-import OfferEdit from "@/components/orders/OfferEdit.vue";
 import OrderAttachments from "@/components/orders/OrderAttachments.vue";
 import OrderDocuments from "@/components/orders/OrderDocuments.vue";
-import OverdueNoticeEdit from "@/components/orders/OverdueNoticeEdit.vue";
+import SubOrderEditor from "@/components/orders/SubOrderEditor.vue";
 import useDraft from "@/composables/useDraft";
 import useExclusiveAction from "@/composables/useExclusiveAction";
 import useNotifications from "@/composables/useNotifications";
@@ -124,13 +121,13 @@ const notifications = useNotifications();
 const { deleteOrderWithConfirmation } = useOrderLogic();
 
 const validation = useOrderValidation();
-type SubOrder = Offer | Invoice | CreditNote | OverdueNotice | null;
-type SubOrderTabData = {
+interface SubOrderTabData {
   label: string;
   key: string;
   kind: DocumentKind;
-  item: SubOrder;
-};
+  /** Undefined for a new sub-order */
+  item?: Offer | Invoice | CreditNote | OverdueNotice;
+}
 
 // Above this count, group by document type so the tab row stays readable.
 const directTabThreshold = 4;
@@ -324,88 +321,51 @@ function getSelectedGroupedTab(kind: DocumentKind) {
   return tabs.find((tab) => tab.key === selectedGroupedTabKeys.value[kind]) || tabs[0];
 }
 
+/** The tabs of the saved sub-orders of one kind, followed by the one of a new sub-order. */
+function getTabs<SubOrder extends Offer | Invoice | CreditNote | OverdueNotice>(
+  kind: DocumentKind,
+  subOrders: SubOrder[] | undefined,
+  getLabel: (subOrder: SubOrder) => string,
+  newLabel: string,
+): SubOrderTabData[] {
+  const tabs: SubOrderTabData[] = (subOrders ?? []).map((subOrder) => ({
+    label: getLabel(subOrder),
+    key: getSubOrderKey(kind, subOrder.id),
+    kind,
+    item: subOrder,
+  }));
+  const newKey = newSubOrderKeys.value.get(kind);
+  return newKey ? [...tabs, { label: newLabel, key: newKey, kind }] : tabs;
+}
+
 const tabDataByKind = computed<Record<DocumentKind, SubOrderTabData[]>>(() => {
-  const tabs = {
-    [DocumentKind.offer]: [] as SubOrderTabData[],
-    [DocumentKind.invoice]: [] as SubOrderTabData[],
-    [DocumentKind.creditNote]: [] as SubOrderTabData[],
-    [DocumentKind.overdueNotice]: [] as SubOrderTabData[],
+  const order = orderInfo.value as Order;
+  return {
+    [DocumentKind.offer]: getTabs(
+      DocumentKind.offer,
+      order.offers,
+      (offer) => t("orders.tabs.offer", { date: formatIsoDateString(offer.offer_date) }),
+      t("orders.tabs.newOffer"),
+    ),
+    [DocumentKind.invoice]: getTabs(
+      DocumentKind.invoice,
+      order.invoices,
+      (invoice) => t("orders.tabs.invoice", { date: formatIsoDateString(invoice.invoice_date) }),
+      t("orders.tabs.newInvoice"),
+    ),
+    [DocumentKind.creditNote]: getTabs(
+      DocumentKind.creditNote,
+      order.credit_notes,
+      (note) => t("orders.tabs.creditNote", { date: formatIsoDateString(note.credit_date) }),
+      t("orders.tabs.newCreditNote"),
+    ),
+    [DocumentKind.overdueNotice]: getTabs(
+      DocumentKind.overdueNotice,
+      order.overdue_notices,
+      (notice) => t("orders.tabs.overdueNotice", { date: formatIsoDateString(notice.notice_date) }),
+      t("orders.tabs.newOverdueNotice"),
+    ),
   };
-  const typedOrder = orderInfo.value as Order;
-
-  for (const element of typedOrder.offers || []) {
-    tabs[DocumentKind.offer].push({
-      label: t("orders.tabs.offer", { date: formatIsoDateString(element.offer_date) }),
-      key: getSubOrderKey(DocumentKind.offer, element.id),
-      kind: DocumentKind.offer,
-      item: element,
-    });
-  }
-
-  if (newSubOrderKeys.value.has(DocumentKind.offer)) {
-    tabs[DocumentKind.offer].push({
-      label: t("orders.tabs.newOffer"),
-      key: newSubOrderKeys.value.get(DocumentKind.offer)!,
-      kind: DocumentKind.offer,
-      item: null,
-    });
-  }
-
-  for (const element of typedOrder.invoices || []) {
-    tabs[DocumentKind.invoice].push({
-      label: t("orders.tabs.invoice", { date: formatIsoDateString(element.invoice_date) }),
-      key: getSubOrderKey(DocumentKind.invoice, element.id),
-      kind: DocumentKind.invoice,
-      item: element,
-    });
-  }
-
-  if (newSubOrderKeys.value.has(DocumentKind.invoice)) {
-    tabs[DocumentKind.invoice].push({
-      label: t("orders.tabs.newInvoice"),
-      key: newSubOrderKeys.value.get(DocumentKind.invoice)!,
-      kind: DocumentKind.invoice,
-      item: null,
-    });
-  }
-
-  for (const element of typedOrder.credit_notes || []) {
-    tabs[DocumentKind.creditNote].push({
-      label: t("orders.tabs.creditNote", { date: formatIsoDateString(element.credit_date) }),
-      key: getSubOrderKey(DocumentKind.creditNote, element.id),
-      kind: DocumentKind.creditNote,
-      item: element,
-    });
-  }
-
-  if (newSubOrderKeys.value.has(DocumentKind.creditNote)) {
-    tabs[DocumentKind.creditNote].push({
-      label: t("orders.tabs.newCreditNote"),
-      key: newSubOrderKeys.value.get(DocumentKind.creditNote)!,
-      kind: DocumentKind.creditNote,
-      item: null,
-    });
-  }
-
-  for (const element of typedOrder.overdue_notices || []) {
-    tabs[DocumentKind.overdueNotice].push({
-      label: t("orders.tabs.overdueNotice", { date: formatIsoDateString(element.notice_date) }),
-      key: getSubOrderKey(DocumentKind.overdueNotice, element.id),
-      kind: DocumentKind.overdueNotice,
-      item: element,
-    });
-  }
-
-  if (newSubOrderKeys.value.has(DocumentKind.overdueNotice)) {
-    tabs[DocumentKind.overdueNotice].push({
-      label: t("orders.tabs.newOverdueNotice"),
-      key: newSubOrderKeys.value.get(DocumentKind.overdueNotice)!,
-      kind: DocumentKind.overdueNotice,
-      item: null,
-    });
-  }
-
-  return tabs;
 });
 
 const tabData = computed(() => Object.values(tabDataByKind.value).flat());
@@ -613,36 +573,13 @@ const groupedTabData = computed(() =>
               </TabList>
               <TabPanels>
                 <TabPanel v-for="tab in tabData" :key="tab.key" :value="tab.key">
-                  <OfferEdit
-                    v-if="tab.kind === DocumentKind.offer"
-                    @deleted="onSubOrderDeleted"
-                    @saved="(id) => onSubOrderSaved(DocumentKind.offer, id)"
+                  <SubOrderEditor
+                    :kind="tab.kind"
+                    :sub-order="tab.item"
                     :order="orderInfo as Order"
                     :is-reverse-vat="selectedClient?.reverse_vat"
-                    :existing-offer="tab.item as Offer"
-                  />
-                  <InvoiceEdit
-                    v-else-if="tab.kind === DocumentKind.invoice"
                     @deleted="onSubOrderDeleted"
-                    @saved="(id) => onSubOrderSaved(DocumentKind.invoice, id)"
-                    :order="orderInfo as Order"
-                    :is-reverse-vat="selectedClient?.reverse_vat"
-                    :existing-invoice="tab.item as Invoice"
-                  />
-                  <CreditNoteEdit
-                    v-else-if="tab.kind === DocumentKind.creditNote"
-                    @deleted="onSubOrderDeleted"
-                    @saved="(id) => onSubOrderSaved(DocumentKind.creditNote, id)"
-                    :order="orderInfo as Order"
-                    :is-reverse-vat="selectedClient?.reverse_vat"
-                    :existing-credit-note="tab.item as CreditNote"
-                  />
-                  <OverdueNoticeEdit
-                    v-else-if="tab.kind === DocumentKind.overdueNotice"
-                    @deleted="onSubOrderDeleted"
-                    @saved="(id) => onSubOrderSaved(DocumentKind.overdueNotice, id)"
-                    :order="orderInfo as Order"
-                    :existing-overdue-notice="tab.item as OverdueNotice"
+                    @saved="(id) => onSubOrderSaved(tab.kind, id)"
                   />
                 </TabPanel>
               </TabPanels>
@@ -681,50 +618,14 @@ const groupedTabData = computed(() =>
                     <div class="min-w-0 grow">
                       <!-- keeps the unsaved changes of a sub-order while another one of the group is shown -->
                       <KeepAlive>
-                        <OfferEdit
-                          v-if="getSelectedGroupedTab(group.kind)?.kind === DocumentKind.offer"
-                          :key="`offer-editor-${getSelectedGroupedTab(group.kind)?.key}`"
-                          @deleted="onSubOrderDeleted"
-                          @saved="(id) => onSubOrderSaved(DocumentKind.offer, id)"
+                        <SubOrderEditor
+                          :key="getSelectedGroupedTab(group.kind).key"
+                          :kind="group.kind"
+                          :sub-order="getSelectedGroupedTab(group.kind).item"
                           :order="orderInfo as Order"
                           :is-reverse-vat="selectedClient?.reverse_vat"
-                          :existing-offer="getSelectedGroupedTab(group.kind)?.item as Offer"
-                        />
-                        <InvoiceEdit
-                          v-else-if="
-                            getSelectedGroupedTab(group.kind)?.kind === DocumentKind.invoice
-                          "
-                          :key="`invoice-editor-${getSelectedGroupedTab(group.kind)?.key}`"
                           @deleted="onSubOrderDeleted"
-                          @saved="(id) => onSubOrderSaved(DocumentKind.invoice, id)"
-                          :order="orderInfo as Order"
-                          :is-reverse-vat="selectedClient?.reverse_vat"
-                          :existing-invoice="getSelectedGroupedTab(group.kind)?.item as Invoice"
-                        />
-                        <CreditNoteEdit
-                          v-else-if="
-                            getSelectedGroupedTab(group.kind)?.kind === DocumentKind.creditNote
-                          "
-                          :key="`credit-note-editor-${getSelectedGroupedTab(group.kind)?.key}`"
-                          @deleted="onSubOrderDeleted"
-                          @saved="(id) => onSubOrderSaved(DocumentKind.creditNote, id)"
-                          :order="orderInfo as Order"
-                          :is-reverse-vat="selectedClient?.reverse_vat"
-                          :existing-credit-note="
-                            getSelectedGroupedTab(group.kind)?.item as CreditNote
-                          "
-                        />
-                        <OverdueNoticeEdit
-                          v-else-if="
-                            getSelectedGroupedTab(group.kind)?.kind === DocumentKind.overdueNotice
-                          "
-                          :key="`overdue-notice-editor-${getSelectedGroupedTab(group.kind)?.key}`"
-                          @deleted="onSubOrderDeleted"
-                          @saved="(id) => onSubOrderSaved(DocumentKind.overdueNotice, id)"
-                          :order="orderInfo as Order"
-                          :existing-overdue-notice="
-                            getSelectedGroupedTab(group.kind)?.item as OverdueNotice
-                          "
+                          @saved="(id) => onSubOrderSaved(group.kind, id)"
                         />
                       </KeepAlive>
                     </div>

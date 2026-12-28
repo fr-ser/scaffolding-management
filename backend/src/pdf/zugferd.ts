@@ -70,11 +70,8 @@ export function buildZugferdInvoiceData(
   const dueDate = document.payment_target;
   const serviceDates = document.service_dates;
   const sortedDates = [...serviceDates].sort();
-  const vatRate = document.client_reverse_vat ? 0 : getVatRate({ isoDate: serviceDates[0] });
-  if (
-    !document.client_reverse_vat &&
-    serviceDates.some((date) => getVatRate({ isoDate: date }) !== vatRate)
-  ) {
+  const vatRate = document.client_reverse_vat ? 0 : getVatRate(serviceDates[0]);
+  if (!document.client_reverse_vat && serviceDates.some((date) => getVatRate(date) !== vatRate)) {
     throw new InvoiceValidationError("Service dates with different VAT rates are not supported.");
   }
 

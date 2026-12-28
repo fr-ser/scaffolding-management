@@ -259,6 +259,7 @@ const en: MessageSchema = {
     deleted: "The offer has been deleted.",
     deleteHasDocuments: "This offer still has documents. They must be deleted first.",
     deleteFailed: "The offer could not be deleted.",
+    saveFailed: "The offer could not be saved.",
     updated: "The changes to the offer have been saved.",
     created: "A new offer has been created.",
     fields: {

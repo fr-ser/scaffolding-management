@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { subOrderMessages } from "@/composables/useSubOrderForm";
 import { ArticleKind, ClientSalutation, OrderStatus } from "@/global/types/appTypes";
 import { i18n } from "@/i18n";
 import { getEnumLabel, getEnumOptions } from "@/i18n/enums";
@@ -38,6 +39,14 @@ describe("i18n", () => {
         .map((key) => `${path.relative(SOURCE_DIR, file)}: ${key}`);
     });
     expect(missingKeys).toEqual([]);
+  });
+
+  it("has all messages of the sub-order forms, which share their code", () => {
+    const names = ["save", "delete", "deleteConfirmation", "deleted", "deleteHasDocuments"];
+    names.push("deleteFailed", "saveFailed", "created", "updated");
+    for (const part of Object.values(subOrderMessages)) {
+      for (const name of names) expect(getMessage(`${part}.${name}`), name).toBeTypeOf("string");
+    }
   });
 
   it("finds the static keys of the source", () => {
