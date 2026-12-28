@@ -1,6 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { clickButton } from "@/__tests__/helpers/mocks";
 import { sendDocumentAsEmail } from "@/backendClient";
@@ -38,9 +38,19 @@ const document: InvoiceDocument = {
   discount_percentage: 0,
 };
 
-function mountEmail() {
+const notice = `🎄 Wichtiger Hinweis zum Gerüstabbau zum Jahresende 🎄
+
+Bitte beachten Sie: Gerüste, die nach dem 07.12.2026 abgemeldet werden, können in diesem Jahr leider nicht mehr abgebaut werden. Der Abbau erfolgt in diesem Fall erst im neuen Jahr.
+
+Wir bitten um entsprechende Berücksichtigung und wünschen Ihnen eine schöne und besinnliche Adventszeit sowie frohe Weihnachten! ✨🎅
+
+❄️ Vielen Dank für Ihr Verständnis! ❄️`;
+
+function mountEmail(kind: DocumentKind, time: string) {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(time));
   return mount(DocumentEmail, {
-    props: { kind: DocumentKind.invoice, document },
+    props: { kind, document },
     global: {
       plugins: [PrimeVue],
       stubs: {
@@ -56,9 +66,41 @@ function mountEmail() {
   });
 }
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("DocumentEmail", () => {
-  it("sends the edited message", async () => {
-    const wrapper = mountEmail();
+  it.each([
+    ["2026-11-16T22:59:59.999Z", false],
+    ["2026-11-16T23:00:00.000Z", true],
+    ["2026-12-19T22:59:59.999Z", true],
+    ["2026-12-19T23:00:00.000Z", false],
+    ["2027-12-01T12:00:00.000Z", false],
+  ])("includes the notice at %s: %s", (time, included) => {
+    const wrapper = mountEmail(DocumentKind.invoice, time);
+    const message = wrapper.get("textarea").element.value;
+
+    expect(message.includes(notice)).toBe(included);
+    if (included) {
+      expect(message).toContain(
+        `Mit freundlichen Grüßen\n\n${notice}\n\n${import.meta.env.VITE_COMPANY_NAME}`,
+      );
+    } else {
+      expect(message).toContain(`Mit freundlichen Grüßen\n\n${import.meta.env.VITE_COMPANY_NAME}`);
+    }
+  });
+
+  it.each([DocumentKind.offer, DocumentKind.overdueNotice, DocumentKind.creditNote])(
+    "does not add the notice to %s emails",
+    (kind) => {
+      const wrapper = mountEmail(kind, "2026-12-01T12:00:00.000Z");
+      expect(wrapper.get("textarea").element.value).not.toContain(notice);
+    },
+  );
+
+  it("sends the edited message rather than forcing the notice", async () => {
+    const wrapper = mountEmail(DocumentKind.invoice, "2026-12-01T12:00:00.000Z");
     await wrapper.get("textarea").setValue("Edited message");
     await clickButton(wrapper, "Senden");
 
@@ -73,7 +115,7 @@ describe("DocumentEmail", () => {
   });
 
   it("names an empty field instead of sending the e-mail", async () => {
-    const wrapper = mountEmail();
+    const wrapper = mountEmail(DocumentKind.invoice, "2026-12-01T12:00:00.000Z");
     await wrapper.get("textarea").setValue("   ");
     await clickButton(wrapper, "Senden");
 
@@ -83,7 +125,7 @@ describe("DocumentEmail", () => {
 
   it("sends the e-mail only once while it is being sent", async () => {
     vi.mocked(sendDocumentAsEmail).mockReturnValueOnce(new Promise(() => {}));
-    const wrapper = mountEmail();
+    const wrapper = mountEmail(DocumentKind.invoice, "2026-12-01T12:00:00.000Z");
     const sendButton = wrapper.findAll("button").find((button) => button.text() === "Senden");
 
     void sendButton?.trigger("click");
