@@ -9,7 +9,7 @@
     "build": "CONFIG_PATH=../.env.development tsc && tsc-alias",
     "lint": "eslint .",
     "format": "npm run lint -- --fix && prettier --write src/",
-    "test:code": "npm run build && CONFIG_PATH=../.env.development vitest run --silent",
+    "test:code": "tsc --noEmit && CONFIG_PATH=../.env.development vitest run --silent",
     "test": "npm run lint && npm run test:code"
   },
   "nodemonConfig": {
