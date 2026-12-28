@@ -41,6 +41,7 @@ async function mountView(params: { id?: string }, query: Record<string, string> 
       ],
       stubs: {
         Button: buttonStub,
+        SubOrderEditor: false,
         Card: { template: "<div><slot name='content' /></div>" },
         FloatLabel: slotStub,
         DraftBanner: false,

@@ -14,19 +14,13 @@ import { useI18n } from "vue-i18n";
 
 import {
   createOverdueNotice,
-  deleteSubOrder,
   getDocumentsByOrder,
   isAppErrorCode,
   updateOverdueNotice,
 } from "@/backendClient";
-import DraftBanner from "@/components/common/DraftBanner.vue";
-import CreateDocumentButton from "@/components/orders/CreateDocumentButton.vue";
-import useConfirmations from "@/composables/useConfirmations";
-import useDraft from "@/composables/useDraft";
-import useExclusiveAction from "@/composables/useExclusiveAction";
-import useNotifications from "@/composables/useNotifications";
+import SubOrderToolbar from "@/components/orders/SubOrderToolbar.vue";
 import { useOverdueNoticeValidation } from "@/composables/useOrderLogic";
-import useUnsavedChanges from "@/composables/useUnsavedChanges";
+import useSubOrderForm from "@/composables/useSubOrderForm";
 import { formatIsoDateString, formatNumber, getVatRate } from "@/global/helpers";
 import {
   getInvoiceNetSum,
@@ -38,20 +32,16 @@ import {
   OverdueNoticeLevel,
   OverdueNoticePaymentStatus,
 } from "@/global/types/appTypes";
-import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
+import { ErrorCode } from "@/global/types/backendTypes";
 import type { InvoiceDocument, Order, OverdueNotice } from "@/global/types/entities";
-import { getSubOrderDraftLabel, hasSubOrderContent } from "@/helpers/subOrderDraft";
+import { hasSubOrderContent } from "@/helpers/subOrderDraft";
 import { formatDateToIsoString } from "@/helpers/utils";
 import { getEnumOptions } from "@/i18n/enums";
-import { useUserStore } from "@/store";
 
 const props = defineProps<{
   existingOverdueNotice?: OverdueNotice;
   order: Order;
 }>();
-
-// we create this intermediate variable to allow setting the offer after saving
-const finalExistingSubOrder = ref(props.existingOverdueNotice);
 
 const emit = defineEmits<{
   deleted: [];
@@ -59,29 +49,26 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
-const confirm = useConfirmations();
-const notifications = useNotifications();
-const userStore = useUserStore();
 
-const noticeLevel = ref(finalExistingSubOrder.value?.notice_level || OverdueNoticeLevel.first);
+const noticeLevel = ref(props.existingOverdueNotice?.notice_level || OverdueNoticeLevel.first);
 const paymentStatus = ref(
-  finalExistingSubOrder.value?.payment_status || OverdueNoticePaymentStatus.initial,
+  props.existingOverdueNotice?.payment_status || OverdueNoticePaymentStatus.initial,
 );
-const noticeCosts = ref(finalExistingSubOrder.value?.notice_costs || 0);
-const defaultInterest = ref(finalExistingSubOrder.value?.default_interest || 0);
-const description = ref(finalExistingSubOrder.value?.description || "");
+const noticeCosts = ref(props.existingOverdueNotice?.notice_costs || 0);
+const defaultInterest = ref(props.existingOverdueNotice?.default_interest || 0);
+const description = ref(props.existingOverdueNotice?.description || "");
 const noticeDate = ref<Date>(
-  finalExistingSubOrder.value ? parseISO(finalExistingSubOrder.value.notice_date) : new Date(),
+  props.existingOverdueNotice ? parseISO(props.existingOverdueNotice.notice_date) : new Date(),
 );
 const paymentTarget = ref<Date | undefined>(
-  finalExistingSubOrder.value
-    ? parseISO(finalExistingSubOrder.value.payment_target)
+  props.existingOverdueNotice
+    ? parseISO(props.existingOverdueNotice.payment_target)
     : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
 );
 const paymentsUntil = ref<Date>(
-  finalExistingSubOrder.value ? parseISO(finalExistingSubOrder.value.payments_until) : new Date(),
+  props.existingOverdueNotice ? parseISO(props.existingOverdueNotice.payments_until) : new Date(),
 );
-const itemsArray = ref<InvoiceDocument[]>(finalExistingSubOrder.value?.invoice_documents || []);
+const itemsArray = ref<InvoiceDocument[]>(props.existingOverdueNotice?.invoice_documents || []);
 
 const enrichedItems = computed(() => {
   return itemsArray.value.map((item) => ({
@@ -130,27 +117,7 @@ async function onClickedSearchInvoice() {
   isAddInvoiceLoading.value = false;
 }
 
-async function onClickedDelete() {
-  const confirmationResult = await confirm.showConfirmation(t("overdueNotices.deleteConfirmation"));
-  if (!confirmationResult) return;
-
-  try {
-    await deleteSubOrder(finalExistingSubOrder.value!.id, DocumentKind.overdueNotice);
-    markSaved();
-    notifications.showNotification(t("overdueNotices.deleted"));
-    emit("deleted");
-  } catch (error) {
-    if (isAppErrorCode(error, ErrorCode.FK_CONSTRAINT_DOCUMENT)) {
-      notifications.showNotification(t("overdueNotices.deleteHasDocuments"), "error");
-    } else {
-      notifications.showNotification(t("overdueNotices.deleteFailed"), "error");
-    }
-  }
-}
-
 const validation = useOverdueNoticeValidation();
-
-const { isRunning: isSaving, run: onClickSave } = useExclusiveAction(saveOverdueNotice);
 
 function getFormValues() {
   return {
@@ -166,16 +133,26 @@ function getFormValues() {
   };
 }
 
-const mayEdit = () => userStore.permissions.includes(UserPermissions.SUB_ORDERS_EDIT);
-const draft = useDraft({
-  type: "overdueNotice",
-  orderId: props.order.id,
-  isNew: () => !finalExistingSubOrder.value,
-  mayCreate: mayEdit,
+function getPayload() {
+  return validation.validateAndCleanPayload({
+    order_id: props.order.id,
+    payments_until: paymentsUntil.value ? formatDateToIsoString(paymentsUntil.value) : "",
+    notice_date: noticeDate.value ? formatDateToIsoString(noticeDate.value) : "",
+    notice_level: noticeLevel.value,
+    payment_target: paymentTarget.value ? formatDateToIsoString(paymentTarget.value) : "",
+    payment_status: paymentStatus.value,
+    notice_costs: noticeCosts.value,
+    default_interest: defaultInterest.value,
+    description: description.value,
+    invoice_documents: itemsArray.value.map((item) => item.id),
+  });
+}
+
+const form = useSubOrderForm({
+  kind: DocumentKind.overdueNotice,
+  order: props.order,
+  existingSubOrder: props.existingOverdueNotice,
   getValues: getFormValues,
-  hasContent: (values) =>
-    hasSubOrderContent(values) || Boolean(values.notice_costs) || Boolean(values.default_interest),
-  getLabel: (values) => getSubOrderDraftLabel(values, props.order),
   async restore(values) {
     const unpaidInvoices = await loadUnpaidInvoiceDocuments();
     noticeLevel.value = values.notice_level;
@@ -189,82 +166,22 @@ const draft = useDraft({
     // an invoice paid or deleted in the meantime is left out
     itemsArray.value = unpaidInvoices.filter(({ id }) => values.invoice_documents.includes(id));
   },
+  hasContent: (values) =>
+    hasSubOrderContent(values) || Boolean(values.notice_costs) || Boolean(values.default_interest),
+  getPayload,
+  create: createOverdueNotice,
+  update: updateOverdueNotice,
+  getSaveErrorMessage: (error) =>
+    isAppErrorCode(error, ErrorCode.OVERDUE_NOTICE_INVOICE_NOT_FOUND)
+      ? t("overdueNotices.invoiceNotInOrder")
+      : undefined,
+  onSaved: (id) => emit("saved", id),
+  onDeleted: () => emit("deleted"),
 });
-const { markSaved } = useUnsavedChanges({
-  getValues: getFormValues,
-  isSaving,
-  isTracked: mayEdit,
-  draft,
-});
-
-async function saveOverdueNotice() {
-  const payload = validation.validateAndCleanPayload({
-    order_id: props.order.id,
-    payments_until: paymentsUntil.value ? formatDateToIsoString(paymentsUntil.value) : "",
-    notice_date: noticeDate.value ? formatDateToIsoString(noticeDate.value) : "",
-    notice_level: noticeLevel.value,
-    payment_target: paymentTarget.value ? formatDateToIsoString(paymentTarget.value) : "",
-    payment_status: paymentStatus.value,
-    notice_costs: noticeCosts.value,
-    default_interest: defaultInterest.value,
-    description: description.value,
-    invoice_documents: itemsArray.value.map((item) => item.id),
-  });
-  if (!payload) return;
-
-  let savedOverdueNotice;
-  try {
-    savedOverdueNotice =
-      finalExistingSubOrder.value != null
-        ? await updateOverdueNotice(finalExistingSubOrder.value.id, payload)
-        : await createOverdueNotice(payload);
-  } catch (error) {
-    notifications.showNotification(
-      isAppErrorCode(error, ErrorCode.OVERDUE_NOTICE_INVOICE_NOT_FOUND)
-        ? t("overdueNotices.invoiceNotInOrder")
-        : t("overdueNotices.saveFailed"),
-      "error",
-    );
-    return;
-  }
-  markSaved();
-  if (finalExistingSubOrder.value != null) {
-    notifications.showNotification(t("overdueNotices.updated"));
-    emit("saved", finalExistingSubOrder.value.id);
-  } else {
-    notifications.showNotification(t("overdueNotices.created"));
-    finalExistingSubOrder.value = savedOverdueNotice;
-    emit("saved", savedOverdueNotice.id);
-  }
-}
 </script>
 
 <template>
-  <DraftBanner :draft="draft" />
-  <div class="flex flex-row flex-wrap gap-y-2 gap-x-8 sm:justify-end">
-    <CreateDocumentButton
-      v-if="finalExistingSubOrder"
-      :kind="DocumentKind.overdueNotice"
-      :id="finalExistingSubOrder.id"
-      :has-existing-document="(finalExistingSubOrder.documents?.length || 0) > 0"
-    />
-    <div class="grow" />
-    <Button
-      v-if="finalExistingSubOrder"
-      @click="onClickedDelete"
-      :label="t('overdueNotices.delete')"
-      severity="danger"
-      text
-      raised
-    />
-    <Button
-      @click="onClickSave"
-      :loading="isSaving"
-      :label="t('overdueNotices.save')"
-      text
-      raised
-    />
-  </div>
+  <SubOrderToolbar :form="form" />
   <!-- wraps only from sm: in a wrapping column the fields keep their own width and stick out of a phone screen -->
   <!-- the inputs of InputNumber need a relative width to shrink with them -->
   <section
@@ -292,12 +209,11 @@ async function saveOverdueNotice() {
     </FloatLabel>
     <FloatLabel>
       <Select
-        id="overdueType"
+        id="overdue-notice-level"
         v-model="noticeLevel"
         :options="getEnumOptions('overdueNoticeLevel')"
         optionLabel="label"
         optionValue="value"
-        placeholder="overdue-notice-level"
       />
       <label for="overdue-notice-level">{{ t("overdueNotices.fields.noticeLevel") }}</label>
     </FloatLabel>

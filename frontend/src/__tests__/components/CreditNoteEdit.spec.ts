@@ -51,7 +51,7 @@ test.each([false, true])(
     vi.mocked(editing ? updateCreditNote : createCreditNote).mockRejectedValueOnce(error);
     const wrapper = shallowMount(CreditNoteEdit, {
       props: { order, existingCreditNote: editing ? creditNote : undefined },
-      global: { stubs: { Button: buttonStub } },
+      global: { stubs: { Button: buttonStub, SubOrderToolbar: false } },
     });
 
     await clickButton(wrapper, "Gutschrift speichern");

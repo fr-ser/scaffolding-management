@@ -73,6 +73,7 @@ async function mountForm(component: Component, props: Record<string, unknown> = 
       plugins: [createTestingPinia({ createSpy: vi.fn })],
       stubs: {
         Button: buttonStub,
+        SubOrderToolbar: false,
         Card: { template: "<div><slot name='content' /></div>" },
         "router-link": true,
       },

@@ -79,7 +79,7 @@ test("keeps the input when the login has expired while saving", async ({ page })
     if (request.url().endsWith("/api/orders/offers/")) requestCount++;
   });
   await page.getByRole("button", { name: "Angebot speichern" }).click();
-  await expect(page.getByText("Ein Fehler ist aufgetreten")).toBeVisible();
+  await expect(page.getByText("Das Angebot konnte nicht gespeichert werden.")).toBeVisible();
   await expect(page.getByText("Ein neues Angebot wurde erstellt.")).toHaveCount(0);
   expect(requestCount).toBe(1);
   await page.unroute("**/api/orders/offers/");

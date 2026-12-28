@@ -42,6 +42,7 @@ describe("order reverse charge", () => {
         plugins: [createTestingPinia({ createSpy: vi.fn })],
         stubs: {
           Card: { template: "<div><slot name='content' /></div>" },
+          SubOrderEditor: false,
           Tabs: { template: "<div><slot /></div>" },
           TabPanels: { template: "<div><slot /></div>" },
           TabPanel: { template: "<div><slot /></div>" },
