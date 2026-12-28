@@ -5,7 +5,7 @@ import Divider from "primevue/divider";
 import FloatLabel from "primevue/floatlabel";
 import Select from "primevue/select";
 import Textarea from "primevue/textarea";
-import { ref } from "vue";
+import { ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { createOffer, updateOffer } from "@/backendClient";
@@ -32,6 +32,8 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+// several sub-orders can be on the page, so the plain names would not be unique
+const formId = useId();
 
 const hasAutomaticRentalNote = ref(!props.existingOffer);
 
@@ -108,39 +110,46 @@ function onUpdatePositions(positions: OfferItemCreate[]) {
   >
     <FloatLabel>
       <DatePicker
-        id="offer-date"
+        :inputId="`${formId}-offer-date`"
         v-model="offerDate"
         dateFormat="dd/mm/yy"
         showIcon
         iconDisplay="input"
       />
-      <label for="offer-date">{{ t("offers.fields.offerDate") }}</label>
+      <label :for="`${formId}-offer-date`">{{ t("offers.fields.offerDate") }}</label>
     </FloatLabel>
     <FloatLabel>
       <DatePicker
-        id="offered-until"
+        :inputId="`${formId}-offered-until`"
         v-model="validityDate"
         dateFormat="dd/mm/yy"
         showIcon
         iconDisplay="input"
       />
-      <label for="offered-until">{{ t("offers.fields.validUntil") }}</label>
+      <label :for="`${formId}-offered-until`">{{ t("offers.fields.validUntil") }}</label>
     </FloatLabel>
     <FloatLabel class="min-w-32">
       <Select
-        id="offer-status"
+        :id="`${formId}-offer-status`"
         v-model="status"
         :options="getEnumOptions('offerStatus')"
         optionLabel="label"
         optionValue="value"
         class="w-full"
       />
-      <label for="offer-status">{{ t("offers.fields.status") }}</label>
+      <label :for="`${formId}-offer-status`">{{ t("offers.fields.status") }}</label>
     </FloatLabel>
   </section>
   <FloatLabel class="mt-8">
-    <Textarea id="description" v-model="description" class="w-full" autoResize rows="2" cols="30" />
-    <label for="description">{{ t("subOrders.description") }}</label>
+    <Textarea
+      :id="`${formId}-description`"
+      v-model="description"
+      class="w-full"
+      autoResize
+      rows="2"
+      cols="30"
+    />
+    <label :for="`${formId}-description`">{{ t("subOrders.description") }}</label>
   </FloatLabel>
 
   <Divider />

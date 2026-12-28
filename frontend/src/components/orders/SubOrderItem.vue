@@ -6,7 +6,7 @@ import FloatLabel from "primevue/floatlabel";
 import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
 import Textarea from "primevue/textarea";
-import { computed, ref, watch } from "vue";
+import { computed, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { getArticles } from "@/backendClient";
@@ -33,6 +33,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const itemId = useId();
 const articleSearch = ref("");
 const filteredArticles = ref<Article[]>([]);
 const isArticlesListVisible = ref(false);
@@ -113,17 +114,17 @@ function chooseArticle(article: Article) {
       <section data-name="description" class="grow flex flex-col gap-6">
         <FloatLabel>
           <InputText
-            id="titel"
+            :id="`${itemId}-title`"
             :modelValue="item.title"
             @update:modelValue="update({ title: $event })"
             class="w-full"
             :disabled="isAppManagedPosition"
           />
-          <label for="titel">{{ t("common.title") }}</label>
+          <label :for="`${itemId}-title`">{{ t("common.title") }}</label>
         </FloatLabel>
         <FloatLabel>
           <Textarea
-            id="text"
+            :id="`${itemId}-description`"
             :modelValue="item.description"
             @update:modelValue="update({ description: $event })"
             class="w-full"
@@ -132,7 +133,7 @@ function chooseArticle(article: Article) {
             cols="30"
             :disabled="isAppManagedPosition"
           />
-          <label for="text">{{ t("common.itemDescription") }}</label>
+          <label :for="`${itemId}-description`">{{ t("common.itemDescription") }}</label>
         </FloatLabel>
       </section>
       <section
@@ -142,7 +143,7 @@ function chooseArticle(article: Article) {
       >
         <FloatLabel>
           <InputNumber
-            id="number"
+            :inputId="`${itemId}-amount`"
             :modelValue="item.amount"
             @update:modelValue="update({ amount: $event })"
             locale="de-DE"
@@ -153,20 +154,20 @@ function chooseArticle(article: Article) {
             :inputProps="{ inputmode: 'decimal' }"
           />
           <!-- inputmode: decimal is required to show comma/dot on a mobile iOS keyboard -->
-          <label for="number">{{ t("common.amount") }}</label>
+          <label :for="`${itemId}-amount`">{{ t("common.amount") }}</label>
         </FloatLabel>
         <FloatLabel>
           <UnitSelect
-            inputId="unit"
+            :inputId="`${itemId}-unit`"
             :modelValue="item.unit"
             @update:modelValue="update({ unit: $event })"
             :disabled="isAppManagedPosition"
           />
-          <label for="unit">{{ t("common.unit") }}</label>
+          <label :for="`${itemId}-unit`">{{ t("common.unit") }}</label>
         </FloatLabel>
         <FloatLabel>
           <InputNumber
-            inputId="price"
+            :inputId="`${itemId}-price`"
             :modelValue="item.price"
             @update:modelValue="update({ price: $event })"
             locale="de-DE"
@@ -177,7 +178,7 @@ function chooseArticle(article: Article) {
             :inputProps="{ inputmode: 'decimal' }"
           />
           <!-- inputmode: decimal is required to show comma/dot on a mobile iOS keyboard -->
-          <label for="price">{{ t("common.price") }}</label>
+          <label :for="`${itemId}-price`">{{ t("common.price") }}</label>
         </FloatLabel>
       </section>
     </div>

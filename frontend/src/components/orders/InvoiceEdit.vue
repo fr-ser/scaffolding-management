@@ -6,7 +6,7 @@ import Divider from "primevue/divider";
 import FloatLabel from "primevue/floatlabel";
 import Select from "primevue/select";
 import Textarea from "primevue/textarea";
-import { ref } from "vue";
+import { ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { createInvoice, updateInvoice } from "@/backendClient";
@@ -34,6 +34,8 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+// several sub-orders can be on the page, so the plain names would not be unique
+const formId = useId();
 
 const hasAutomaticRentalNote = ref(!props.existingInvoice);
 
@@ -125,34 +127,36 @@ function onUpdatePositions(positions: InvoiceItemCreate[]) {
     >
       <FloatLabel>
         <DatePicker
-          id="invoice-date-input"
+          :inputId="`${formId}-invoice-date-input`"
           v-model="invoiceDate"
           dateFormat="dd/mm/yy"
           showIcon
           iconDisplay="input"
         />
-        <label for="invoice-date-input">{{ t("invoices.fields.invoiceDate") }}</label>
+        <label :for="`${formId}-invoice-date-input`">{{ t("invoices.fields.invoiceDate") }}</label>
       </FloatLabel>
       <FloatLabel>
         <DatePicker
-          id="payment-target-input"
+          :inputId="`${formId}-payment-target-input`"
           v-model="paymentTarget"
           dateFormat="dd/mm/yy"
           showIcon
           iconDisplay="input"
         />
-        <label for="payment-target-input">{{ t("invoices.fields.paymentTarget") }}</label>
+        <label :for="`${formId}-payment-target-input`">{{
+          t("invoices.fields.paymentTarget")
+        }}</label>
       </FloatLabel>
       <FloatLabel class="min-w-32">
         <Select
-          id="invoice-info-status"
+          :id="`${formId}-invoice-info-status`"
           v-model="status"
           :options="getEnumOptions('paymentStatus')"
           optionLabel="label"
           optionValue="value"
           class="w-full"
         />
-        <label for="invoice-info-status">{{ t("invoices.fields.status") }}</label>
+        <label :for="`${formId}-invoice-info-status`">{{ t("invoices.fields.status") }}</label>
       </FloatLabel>
     </section>
     <section
@@ -165,14 +169,14 @@ function onUpdatePositions(positions: InvoiceItemCreate[]) {
       >
         <FloatLabel class="w-full sm:w-auto">
           <DatePicker
-            :id="`service-date-${idx + 1}`"
+            :inputId="`${formId}-service-date-${idx + 1}`"
             v-model="item.date"
             dateFormat="dd/mm/yy"
             showIcon
             iconDisplay="input"
             class="w-full sm:w-auto"
           />
-          <label :for="`service-date-${idx + 1}`">
+          <label :for="`${formId}-service-date-${idx + 1}`">
             {{ t("invoices.fields.serviceDate", { index: idx + 1 }) }}
           </label>
         </FloatLabel>
@@ -188,8 +192,15 @@ function onUpdatePositions(positions: InvoiceItemCreate[]) {
     </section>
   </div>
   <FloatLabel class="mt-8">
-    <Textarea id="description" v-model="description" class="w-full" autoResize rows="2" cols="30" />
-    <label for="description">{{ t("subOrders.description") }}</label>
+    <Textarea
+      :id="`${formId}-description`"
+      v-model="description"
+      class="w-full"
+      autoResize
+      rows="2"
+      cols="30"
+    />
+    <label :for="`${formId}-description`">{{ t("subOrders.description") }}</label>
   </FloatLabel>
 
   <Divider />

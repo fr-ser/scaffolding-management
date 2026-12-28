@@ -6,7 +6,7 @@ import FloatLabel from "primevue/floatlabel";
 import MultiSelect from "primevue/multiselect";
 import Select from "primevue/select";
 import Textarea from "primevue/textarea";
-import { onActivated, onMounted, ref } from "vue";
+import { onActivated, onMounted, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { createCreditNote, getDocumentsByOrder, updateCreditNote } from "@/backendClient";
@@ -33,6 +33,8 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+// several sub-orders can be on the page, so the plain names would not be unique
+const formId = useId();
 
 const status = ref(props.existingCreditNote?.status || PaymentStatus.initial);
 const description = ref(props.existingCreditNote?.description || "");
@@ -135,30 +137,37 @@ function onUpdatePositions(positions: CreditNoteItemCreate[]) {
     >
       <FloatLabel>
         <DatePicker
-          id="credit-date-input"
+          :inputId="`${formId}-credit-date-input`"
           v-model="creditDate"
           dateFormat="dd/mm/yy"
           showIcon
           iconDisplay="input"
         />
-        <label for="credit-date-input">{{ t("creditNotes.fields.creditDate") }}</label>
+        <label :for="`${formId}-credit-date-input`">{{ t("creditNotes.fields.creditDate") }}</label>
       </FloatLabel>
       <FloatLabel class="min-w-32">
         <Select
-          id="credit-note-status"
+          :id="`${formId}-credit-note-status`"
           v-model="status"
           :options="getEnumOptions('paymentStatus')"
           optionLabel="label"
           optionValue="value"
           class="w-full"
         />
-        <label for="credit-note-status">{{ t("common.statusWithColon") }}</label>
+        <label :for="`${formId}-credit-note-status`">{{ t("common.statusWithColon") }}</label>
       </FloatLabel>
     </section>
   </div>
   <FloatLabel class="mt-8">
-    <Textarea id="description" v-model="description" class="w-full" autoResize rows="2" cols="30" />
-    <label for="description">{{ t("subOrders.description") }}</label>
+    <Textarea
+      :id="`${formId}-description`"
+      v-model="description"
+      class="w-full"
+      autoResize
+      rows="2"
+      cols="30"
+    />
+    <label :for="`${formId}-description`">{{ t("subOrders.description") }}</label>
   </FloatLabel>
 
   <Divider />
@@ -166,7 +175,7 @@ function onUpdatePositions(positions: CreditNoteItemCreate[]) {
   <div v-if="invoiceDocuments.length > 0" class="mt-6 mb-6">
     <FloatLabel>
       <MultiSelect
-        id="referenced-invoices"
+        :id="`${formId}-referenced-invoices`"
         v-model="selectedInvoiceDocumentIds"
         :options="invoiceDocuments"
         optionLabel="id"
@@ -175,7 +184,9 @@ function onUpdatePositions(positions: CreditNoteItemCreate[]) {
         display="chip"
         :showToggleAll="false"
       />
-      <label for="referenced-invoices">{{ t("creditNotes.fields.referencedInvoices") }}</label>
+      <label :for="`${formId}-referenced-invoices`">{{
+        t("creditNotes.fields.referencedInvoices")
+      }}</label>
     </FloatLabel>
   </div>
 

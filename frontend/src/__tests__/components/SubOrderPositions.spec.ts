@@ -40,7 +40,9 @@ test("shows the remaining position after another one was deleted", async () => {
   await wrapper.get("button:has(.pi-times)").trigger("click");
   await flushPromises();
 
-  const titles = wrapper.findAll<HTMLInputElement>("#titel").map((input) => input.element.value);
+  const titles = wrapper
+    .findAll<HTMLInputElement>("[id$='-title']")
+    .map((input) => input.element.value);
   expect(titles).toEqual(["second"]);
 });
 
@@ -51,7 +53,7 @@ test("passes on a changed position without changing the given one", async () => 
     global: { plugins: [PrimeVue], stubs: { Textarea: true } },
   });
 
-  await wrapper.get("#titel").setValue("new");
+  await wrapper.get("[id$='-title']").setValue("new");
 
   expect(wrapper.emitted("updatePositions")).toEqual([[[{ ...position, title: "new" }]]]);
   expect(position.title).toBe("old");

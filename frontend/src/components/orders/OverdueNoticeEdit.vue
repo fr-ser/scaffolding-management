@@ -9,7 +9,7 @@ import InputNumber from "primevue/inputnumber";
 import ProgressSpinner from "primevue/progressspinner";
 import Select from "primevue/select";
 import Textarea from "primevue/textarea";
-import { computed, ref } from "vue";
+import { computed, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 
 import {
@@ -49,6 +49,8 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+// several sub-orders can be on the page, so the plain names would not be unique
+const formId = useId();
 
 const noticeLevel = ref(props.existingOverdueNotice?.notice_level || OverdueNoticeLevel.first);
 const paymentStatus = ref(
@@ -189,58 +191,64 @@ const form = useSubOrderForm({
   >
     <FloatLabel>
       <DatePicker
-        id="payments-until"
+        :inputId="`${formId}-payments-until`"
         v-model="paymentsUntil"
         dateFormat="dd/mm/yy"
         showIcon
         iconDisplay="input"
       />
-      <label for="payments-until">{{ t("overdueNotices.fields.paymentsUntil") }}</label>
+      <label :for="`${formId}-payments-until`">{{
+        t("overdueNotices.fields.paymentsUntil")
+      }}</label>
     </FloatLabel>
     <FloatLabel>
       <DatePicker
-        id="notice-date"
+        :inputId="`${formId}-notice-date`"
         v-model="noticeDate"
         dateFormat="dd/mm/yy"
         showIcon
         iconDisplay="input"
       />
-      <label for="notice-date">{{ t("overdueNotices.fields.noticeDate") }}</label>
+      <label :for="`${formId}-notice-date`">{{ t("overdueNotices.fields.noticeDate") }}</label>
     </FloatLabel>
     <FloatLabel>
       <Select
-        id="overdue-notice-level"
+        :id="`${formId}-notice-level`"
         v-model="noticeLevel"
         :options="getEnumOptions('overdueNoticeLevel')"
         optionLabel="label"
         optionValue="value"
       />
-      <label for="overdue-notice-level">{{ t("overdueNotices.fields.noticeLevel") }}</label>
+      <label :for="`${formId}-notice-level`">{{ t("overdueNotices.fields.noticeLevel") }}</label>
     </FloatLabel>
     <FloatLabel>
       <DatePicker
-        id="payment-target"
+        :inputId="`${formId}-payment-target`"
         v-model="paymentTarget"
         dateFormat="dd/mm/yy"
         showIcon
         iconDisplay="input"
       />
-      <label for="payment-target">{{ t("overdueNotices.fields.paymentTarget") }}</label>
+      <label :for="`${formId}-payment-target`">{{
+        t("overdueNotices.fields.paymentTarget")
+      }}</label>
     </FloatLabel>
     <FloatLabel class="min-w-32">
       <Select
-        id="payment-status"
+        :id="`${formId}-payment-status`"
         v-model="paymentStatus"
         :options="getEnumOptions('overdueNoticePaymentStatus')"
         optionLabel="label"
         optionValue="value"
         class="w-full"
       />
-      <label for="payment-status">{{ t("overdueNotices.fields.paymentStatus") }}</label>
+      <label :for="`${formId}-payment-status`">{{
+        t("overdueNotices.fields.paymentStatus")
+      }}</label>
     </FloatLabel>
     <FloatLabel>
       <InputNumber
-        id="notice-costs"
+        :inputId="`${formId}-notice-costs`"
         inputClass="w-full"
         v-model="noticeCosts"
         locale="de-DE"
@@ -249,11 +257,11 @@ const form = useSubOrderForm({
         :inputProps="{ inputmode: 'decimal' }"
       />
       <!-- inputmode: decimal is required to show comma/dot on a mobile iOS keyboard -->
-      <label for="notice-costs">{{ t("overdueNotices.fields.noticeCosts") }}</label>
+      <label :for="`${formId}-notice-costs`">{{ t("overdueNotices.fields.noticeCosts") }}</label>
     </FloatLabel>
     <FloatLabel>
       <InputNumber
-        id="default-interest"
+        :inputId="`${formId}-default-interest`"
         inputClass="w-full"
         v-model="defaultInterest"
         locale="de-DE"
@@ -262,13 +270,22 @@ const form = useSubOrderForm({
         :inputProps="{ inputmode: 'decimal' }"
       />
       <!-- inputmode: decimal is required to show comma/dot on a mobile iOS keyboard -->
-      <label for="default-interest">{{ t("overdueNotices.fields.defaultInterest") }}</label>
+      <label :for="`${formId}-default-interest`">{{
+        t("overdueNotices.fields.defaultInterest")
+      }}</label>
     </FloatLabel>
   </section>
 
   <FloatLabel class="mt-8">
-    <Textarea id="description" v-model="description" class="w-full" autoResize rows="2" cols="30" />
-    <label for="description">{{ t("subOrders.description") }}</label>
+    <Textarea
+      :id="`${formId}-description`"
+      v-model="description"
+      class="w-full"
+      autoResize
+      rows="2"
+      cols="30"
+    />
+    <label :for="`${formId}-description`">{{ t("subOrders.description") }}</label>
   </FloatLabel>
 
   <Divider />

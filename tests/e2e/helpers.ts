@@ -49,15 +49,14 @@ export async function deleteOrder(page: Page, title: string) {
 export async function addLineItem(page: Page, container: Page | Locator = page) {
   await page.getByRole("button", { name: "Artikel" }).click();
   await expect(page.getByText("Artikel hinzugefügt").first()).toBeVisible();
-  // By ID, as the labels of several open sub-orders point to the first element with the ID.
   // The new item comes before the automatic rental note of offers and invoices.
-  await container.locator("#titel").first().fill("Scaffolding work");
-  await container.locator("#text").first().fill("Scaffolding work description");
+  await container.getByLabel("Titel", { exact: true }).first().fill("Scaffolding work");
+  await container.getByLabel("Bezeichnung").first().fill("Scaffolding work description");
   const amountSection = container.locator('[data-name="amount"]');
   await amountSection.locator("input").nth(0).pressSequentially("10");
   await amountSection.getByTestId("unit-select").click();
   await page.getByRole("option", { name: "m²", exact: true }).click();
-  await amountSection.locator("#price").pressSequentially("50");
+  await amountSection.getByLabel("Preis").pressSequentially("50");
 }
 
 /** Fills a new invoice of the open order with an item and today as service date. */
@@ -67,7 +66,7 @@ export async function fillNewInvoice(page: Page) {
   await addLineItem(page);
   // PrimeVue's DatePicker ignores fill(), so pick the day in the calendar
   await page.getByRole("button", { name: "Leistungsdatum" }).click();
-  await page.locator("#service-date-1 input").click();
+  await page.getByLabel("Leistungsdatum 1").click();
   await page.locator('[data-p-today="true"]').click();
 }
 

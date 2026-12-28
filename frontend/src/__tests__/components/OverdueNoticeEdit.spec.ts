@@ -87,7 +87,7 @@ test("offers the payment states of overdue notices", () => {
 
   const paymentStatusSelect = wrapper
     .findAllComponents({ name: "Select" })
-    .find((select) => select.attributes("id") === "payment-status");
+    .find((select) => select.attributes("id")?.endsWith("-payment-status"));
   const options = paymentStatusSelect?.props("options") as { value: string }[];
   expect(options.map((option) => option.value)).toEqual(Object.values(OverdueNoticePaymentStatus));
 });

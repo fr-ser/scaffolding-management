@@ -18,12 +18,13 @@ test("an overdue invoice is listed in the report until it is paid", async ({ pag
   // Create an outstanding invoice whose payment target has passed
   await fillNewInvoice(page);
   // PrimeVue's DatePicker ignores fill(), so pick the first day of the previous month
-  await page.locator("#payment-target-input input").click();
-  const calendar = page.locator("#payment-target-input_panel");
+  await page.getByLabel("Zahlungsziel").click();
+  // the one of the service date may still be closing
+  const calendar = page.locator(".p-datepicker-panel").last();
   await calendar.locator(".p-datepicker-prev-button").click();
   await calendar.locator('td:not([data-p-other-month="true"]) > span', { hasText: /^1$/ }).click();
 
-  await page.locator("#invoice-info-status").click();
+  await page.locator("[id$='invoice-info-status']").click();
   await page.getByRole("option", { name: "Ausstehend", exact: true }).click();
 
   await page.getByRole("button", { name: "Rechnung speichern" }).click();
@@ -39,8 +40,8 @@ test("an overdue invoice is listed in the report until it is paid", async ({ pag
   await page.waitForURL(/\/orders\/.+\/edit\?kind=\w+&subOrderId=\d+$/);
 
   // Record the payment
-  await expect(page.locator("#invoice-info-status")).toContainText("Ausstehend");
-  await page.locator("#invoice-info-status").click();
+  await expect(page.locator("[id$='invoice-info-status']")).toContainText("Ausstehend");
+  await page.locator("[id$='invoice-info-status']").click();
   await page.getByRole("option", { name: "Bezahlt", exact: true }).click();
   await page.getByRole("button", { name: "Rechnung speichern" }).click();
   await expect(page.getByText("Die Rechnungsänderung wurde gespeichert.")).toBeVisible();

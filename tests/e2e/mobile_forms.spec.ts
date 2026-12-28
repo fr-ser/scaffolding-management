@@ -35,7 +35,7 @@ for (const width of [320, 375]) {
 
       await page.getByRole("tab", { name: /Rechnungen/ }).click();
       // the floating label of a service date stays clear of the date above it
-      const firstDateBox = (await page.locator("#service-date-1").boundingBox())!;
+      const firstDateBox = (await page.getByLabel("Leistungsdatum 1").boundingBox())!;
       const secondLabelBox = (await page.getByText("Leistungsdatum 2").boundingBox())!;
       expect(secondLabelBox.y).toBeGreaterThanOrEqual(firstDateBox.y + firstDateBox.height);
 
