@@ -1,5 +1,67 @@
 # Deployment
 
+## Host Setup
+
+What a server needs to run the app, and how to set up a new one.
+Everything runs as `root` on a Linux server with `apt` and systemd, and all files are in `/root/apps`.
+
+### Required tools
+
+| Tool                                 | Needed for                                                                                                          |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| SSH server                           | Deployments connect with a key (see [Release via CI](#release-via-ci))                                              |
+| `rsync`                              | Uploads of a new version                                                                                            |
+| `make`                               | Upgrades, reverts and the other targets of `~/apps/deployment/Makefile`                                             |
+| [nvm](https://github.com/nvm-sh/nvm) | Installing Node.js where `pm2.config.js` and the cron jobs expect it                                                |
+| Node.js                              | Running the app, in the version of [`.tool-versions`](../.tool-versions) (see [Updating Node.js](#updating-nodejs)) |
+| PM2                                  | Keeping the app running and starting it after a reboot                                                              |
+| cron and `logrotate`                 | The scheduled tasks and the log rotation (see [CRON](#cron))                                                        |
+| certbot                              | The HTTPS certificate (see [CRON](#cron) for its installation and renewal)                                          |
+| fail2ban                             | Blocking failed logins and scanners (see [fail2ban](#fail2ban) for its setup)                                       |
+
+```bash
+apt-get install -y rsync make cron logrotate
+# then install nvm as described in its README, and in a new SSH session:
+nvm install <version in .tool-versions>
+nvm alias default <version in .tool-versions>
+npm install -g pm2
+pm2 startup    # prints a command if it could not set up the start after a reboot itself: run it
+```
+
+### First installation
+
+An upgrade reuses files of the running version, so it fails on a server without one.
+The first version is therefore put in place by hand.
+
+1. Install the required tools above.
+   Certbot and fail2ban can wait until the app runs.
+2. Let GitHub Actions connect to the server: set up the deploy key and the `SSH_*` secrets (see [Release via CI](#release-via-ci)).
+3. Run the `deploy` workflow with the action `upload`, or `make deploy-build` locally.
+   It creates the [data folder](#data-folder) too.
+4. Put these files on the server:
+   - `~/apps/data/scaffolding/.env` (see [Environment](#environment)), with `USE_HTTPS=false` until there is a certificate
+   - `~/apps/data/scaffolding/production.db`, from a [backup on the old server](#database-backups-on-the-server) or the folder `/backup/database` in Dropbox; without it, the next step creates an empty database
+   - the real [images](#images-logo-and-favicon), into `~/apps/next-scaffolding/dist/static/`
+5. Activate the uploaded version and start it:
+
+   ```bash
+   mv ~/apps/next-scaffolding ~/apps/scaffolding
+   cd ~/apps/scaffolding && npm install --omit=dev --no-audit
+   cd ~/apps/deployment && make migrate check-database start-production
+   ```
+
+6. Point the domain to the server, install certbot (see [CRON](#cron)) and request the certificate, which needs the running app on port 80:
+
+   ```bash
+   certbot certonly --webroot -w /root/apps/scaffolding/dist/static -d <domain>
+   ```
+
+   Then set `USE_HTTPS=true` and the `HTTPS_*_PATH` variables in the `.env`, and run `pm2 restart scaffolding`.
+
+7. Set up the renewal of the certificate and the [cron jobs](#cron), [fail2ban](#fail2ban) and, if needed, [UAT](#uat-environment).
+
+From then on, use the normal deployment.
+
 ## Environment
 
 When the environment files need to be updated it has to be done in two places:
@@ -65,7 +127,7 @@ Choose one of these actions:
 
 Every upgrade backs up the database on the server first and runs pending migrations (see [Database Migrations](#database-migrations)).
 
-The upload needs `rsync` on the server (`apt install rsync`); without it, it fails before it changes anything there.
+The upload needs `rsync` on the server (see [Host Setup](#host-setup)); without it, it fails before it changes anything there.
 
 Restrict the `production` environment's deployment branches to `main`, so its secrets are only available to runs from `main`.
 
@@ -291,7 +353,7 @@ The task jobs:
 [`run-task.js`](./run-task.js) runs the task of the active version with the `.env` and the database in the [data folder](#data-folder), which it takes from `pm2.config.js`.
 Without it a task finds no `.env` and fails.
 
-The job to rotate large log files (see [Log Files](#log-files)), which needs `logrotate` (`apt-get install -y logrotate`):
+The job to rotate large log files (see [Log Files](#log-files)):
 
 ```txt
 30 5 * * * /usr/sbin/logrotate --state ~/apps/data/scaffolding/logs/logrotate.state ~/apps/deployment/logrotate.conf
