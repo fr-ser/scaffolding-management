@@ -65,6 +65,8 @@ Choose one of these actions:
 
 Every upgrade backs up the database on the server first and runs pending migrations (see [Database Migrations](#database-migrations)).
 
+The upload needs `rsync` on the server (`apt install rsync`); without it, it fails before it changes anything there.
+
 Restrict the `production` environment's deployment branches to `main`, so its secrets are only available to runs from `main`.
 
 The secrets it needs in the `production` GitHub environment are listed at the top of the workflow file.
@@ -102,7 +104,7 @@ To revoke the deploy key, remove its line from `~/.ssh/authorized_keys` on the p
 
 ## Release from a local machine
 
-This needs SSH access to the server and the `SSH_USER`, `SSH_ADDRESS`, and `SSH_PORT` environment variables.
+This needs `rsync` (on both machines), SSH access to the server and the `SSH_USER`, `SSH_ADDRESS`, and `SSH_PORT` environment variables.
 
 - `make deploy-build` runs all tests, builds, and uploads the new version
 - `make deploy-upgrade` activates it and runs pending migrations (causes brief downtime)
