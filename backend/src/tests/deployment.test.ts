@@ -80,6 +80,18 @@ describe("paths on the server", () => {
     }
   });
 
+  test("both uploads check for rsync on the server before they change anything there", () => {
+    const makefile = readRepositoryFile("Makefile");
+    for (const target of ["deploy-upload", "uat-deploy"]) {
+      expect(makefile).toMatch(
+        new RegExp(
+          `^${target}:.*\\n(?:\\t@#.*\\n)*\\t\\$\\(SSH_CMD\\) \\$\\(SSH_HOST\\) '\\$\\(CHECK_RSYNC\\); `,
+          "m",
+        ),
+      );
+    }
+  });
+
   test("the documented cron jobs run existing tasks through run-task.js and write to the cron log", () => {
     const jobs = readRepositoryFile("deployment/README.md")
       .split("\n")

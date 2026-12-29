@@ -6,6 +6,11 @@
 SSH_HOST ?= $(SSH_USER)@$(SSH_ADDRESS)
 SSH_CMD = ssh$(if $(SSH_PORT), -p $(SSH_PORT))
 SCP_CMD = scp -q$(if $(SSH_PORT), -P $(SSH_PORT))
+# For folders: scp waits for the server several times per file, which takes minutes for a build; rsync sends one stream.
+# Not `-a`, which keeps the owner of the files here: the server runs as root, and logrotate ignores a config of another user.
+RSYNC_CMD = rsync -rltz -e "$(SSH_CMD)"
+# The uploads run this first, before they delete anything on the server.
+CHECK_RSYNC = command -v rsync > /dev/null || { echo "rsync is not installed on the server (see deployment/README.md)" >&2; exit 1; }
 
 # Everything of the app that deployments do not swap (see "Data Folder" in deployment/README.md)
 DATA_DIR := ~/apps/data/scaffolding
@@ -97,12 +102,11 @@ deploy-build-no-test: ## build and upload to production machine, without tests
 	$(MAKE) deploy-upload
 
 deploy-upload: ## upload an existing production build (see build-all) to the production machine
-	@# scp only adds and overwrites files: the fail2ban folder is replaced, so that filters deleted here are
+	@# rsync only adds and overwrites files here: the fail2ban folder is replaced, so that filters deleted here are
 	@# gone on the server too, and `make fail2ban-reload` of the upgrade removes their links in /etc/fail2ban
-	$(SSH_CMD) $(SSH_HOST) 'rm -rf ~/apps/next-scaffolding ~/apps/deployment/fail2ban && mkdir -p ~/apps/next-scaffolding && $(CREATE_LOG)'
-	$(SCP_CMD) -r ./backend/dist $(SSH_HOST):~/apps/next-scaffolding
-	$(SCP_CMD) ./backend/package*.json $(SSH_HOST):~/apps/next-scaffolding
-	$(SCP_CMD) -r ./deployment $(SSH_HOST):~/apps
+	$(SSH_CMD) $(SSH_HOST) '$(CHECK_RSYNC); rm -rf ~/apps/next-scaffolding ~/apps/deployment/fail2ban && mkdir -p ~/apps/next-scaffolding && $(CREATE_LOG)'
+	$(RSYNC_CMD) ./backend/dist ./backend/package*.json $(SSH_HOST):~/apps/next-scaffolding/
+	$(RSYNC_CMD) ./deployment $(SSH_HOST):~/apps/
 
 deploy-read-version: ## read the deployed version from the server and the commits on main that are not deployed yet
 	@info=$$($(SSH_CMD) $(SSH_HOST) 'cat ~/apps/scaffolding/dist/build-info.txt') && \
@@ -119,10 +123,9 @@ deploy-revert: ## roll back to the previous version (and its database if the las
 	$(SSH_CMD) $(SSH_HOST) 'cd ~/apps/deployment && make revert'
 
 uat-deploy: uat-build-no-test ## Build and upload to UAT machine
-	$(SSH_CMD) $(SSH_HOST) 'mkdir -p ~/apps/uat-scaffolding && $(CREATE_LOG)'
-	$(SCP_CMD) -r ./backend/dist $(SSH_HOST):~/apps/uat-scaffolding
-	$(SCP_CMD) ./backend/package*.json $(SSH_HOST):~/apps/uat-scaffolding
-	$(SCP_CMD) -r ./deployment $(SSH_HOST):~/apps
+	$(SSH_CMD) $(SSH_HOST) '$(CHECK_RSYNC); mkdir -p ~/apps/uat-scaffolding && $(CREATE_LOG)'
+	$(RSYNC_CMD) ./backend/dist ./backend/package*.json $(SSH_HOST):~/apps/uat-scaffolding/
+	$(RSYNC_CMD) ./deployment $(SSH_HOST):~/apps/
 	$(SSH_CMD) $(SSH_HOST) 'cd ~/apps/deployment && make update-uat'
 
 uat-build-no-test:
