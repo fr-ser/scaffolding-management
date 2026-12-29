@@ -24,15 +24,26 @@ export function timeoutCheck(
 
 morgan.token("protocol", (req: express.Request) => req.protocol);
 
+/** Whether the request carries a user name and password, unlike e.g. the token of an AI assistant. */
+function hasBasicCredentials(req: express.Request): boolean {
+  return /^basic\b/i.test(req.headers.authorization ?? "");
+}
+
 /**
  * The authenticated user, `logged-out` if `logoutChallenge` rejected the request,
- * `invalid-credentials` if credentials were sent but rejected, or `-` without credentials.
+ * `invalid-credentials` if a user name and password were sent but rejected, `invalid-token` for any other
+ * credentials that were not accepted, or `-` without credentials.
+ * fail2ban counts only `invalid-credentials`: the tokens of AI assistants expire every hour, and all users
+ * of an assistant share the servers of its provider, so a ban would lock all of them out.
+ * For a valid token `res.locals.assistantUser` is the user who connected the assistant.
  * Morgan logs when the response finishes, so the basic auth running after the logger has set `req.auth` by then.
  * The basic auth sets `req.auth` before it checks the password, so a rejected login is told apart by its 401.
  */
 export function getRequestUser(req: express.Request, res?: express.Response): string {
   if (res?.locals?.loggedOut) return "logged-out";
+  if (res?.locals?.assistantUser) return res.locals.assistantUser;
   if (!req.headers.authorization) return "-";
+  if (!hasBasicCredentials(req)) return "invalid-token";
   const user = (req as Partial<basicAuth.IBasicAuthedRequest>).auth?.user;
   if (user === undefined || res?.statusCode === 401) return "invalid-credentials";
   return user;
@@ -41,7 +52,8 @@ morgan.token<express.Request, express.Response>("user", getRequestUser);
 
 /**
  * Server errors are errors, client errors warnings.
- * The first request of a browser comes without credentials and gets a 401 to ask for them, which is normal.
+ * The first request of a browser comes without credentials and gets a 401 to ask for them, which is normal,
+ * and so is the 401 that makes an AI assistant renew its expired token.
  */
 export function getRequestLogLevel(req: express.Request, res: express.Response): LogLevel {
   // the client closed the connection before the response was sent
@@ -49,7 +61,7 @@ export function getRequestLogLevel(req: express.Request, res: express.Response):
   if (res.statusCode >= 500) return "ERROR";
   // the rejection that completes a logout, see `logoutChallenge`
   if (res.locals?.loggedOut) return "INFO";
-  if (res.statusCode === 401 && !req.headers.authorization) return "INFO";
+  if (res.statusCode === 401 && !hasBasicCredentials(req)) return "INFO";
   if (res.statusCode >= 400) return "WARN";
   return "INFO";
 }
@@ -86,6 +98,15 @@ export function httpsRedirect(httpsPort: number | string) {
     if (req.secure) return next();
     res.redirect(301, `https://${req.hostname}${portSuffix}${req.originalUrl}`);
   };
+}
+
+/**
+ * Keeps other websites from showing the app in a frame, where they could trick a logged-in user into clicking
+ * something, e.g. allowing the access of an AI assistant.
+ */
+export function denyFraming(_: express.Request, res: express.Response, next: express.NextFunction) {
+  res.setHeader("Content-Security-Policy", "frame-ancestors 'none'");
+  next();
 }
 
 export const BASIC_AUTH_REALM = "scaffolding";

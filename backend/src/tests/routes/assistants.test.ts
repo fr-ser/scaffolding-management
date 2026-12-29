@@ -1,0 +1,792 @@
+import { createHash, randomBytes } from "node:crypto";
+
+import {
+  Client as McpClient,
+  type OAuthClientProvider,
+  type StoredOAuthClientInformation,
+  type StoredOAuthTokens,
+  StreamableHTTPClientTransport,
+  UnauthorizedError,
+} from "@modelcontextprotocol/client";
+import { afterEach, describe, expect, test, vi } from "vitest";
+
+import { signToken } from "@/assistants/signedToken";
+import {
+  MCP_CONFIG,
+  READONLY_USER,
+  SYSADMIN_USER,
+  USER_ADMIN_NAME,
+  USER_EMPLOYEE_NAME,
+  USER_INVOICING_NAME,
+  USER_PARTNER_NAME,
+} from "@/config";
+import { Article } from "@/db/entities/article";
+import { AssistantConnection } from "@/db/entities/assistant_connection";
+import { ArticleKind, DocumentKind, PaymentStatus } from "@/global/types/appTypes";
+import { TestApp, getBaseUrl, useTestApp } from "@/tests/api-utils";
+import {
+  getClient,
+  getInvoice,
+  getOfferDocument,
+  getOrder,
+  getOverdueNoticeDocument,
+  saveEInvoiceDocument,
+} from "@/tests/factories";
+
+const BASE_URL = MCP_CONFIG!.publicUrl; // of .env.development
+const MCP_URL = `${BASE_URL}/api/mcp`;
+const CLAUDE_REDIRECT = "https://claude.ai/api/mcp/auth_callback";
+const MINUTE = 60_000;
+
+const verifier = randomBytes(32).toString("base64url");
+const getAuthorizationRequest = (clientId: string) => ({
+  response_type: "code",
+  client_id: clientId,
+  redirect_uri: CLAUDE_REDIRECT,
+  code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+  code_challenge_method: "S256",
+  state: "some-state",
+  scope: "read",
+  resource: MCP_URL,
+});
+
+/** What an assistant and its user send to the app. */
+function getAssistant(app: TestApp) {
+  /** Without the login of a user, like an assistant. */
+  async function request(path: string, init: RequestInit = {}) {
+    const response = await fetch(`${getBaseUrl(app.server)}${path}`, init);
+    const text = await response.text();
+    // MCP answers are event streams for clients with an older version of the protocol
+    const isJson = response.headers.get("content-type")?.includes("application/json");
+    return {
+      status: response.status,
+      headers: response.headers,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      body: (isJson ? JSON.parse(text) : text) as any,
+    };
+  }
+
+  const register = (redirectUris = [CLAUDE_REDIRECT], clientName: string | undefined = "Claude") =>
+    request("/api/oauth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        client_name: clientName,
+        redirect_uris: redirectUris,
+        token_endpoint_auth_method: "none", // unknown parameters are ignored
+      }),
+    });
+  const getClientId = async (...args: Parameters<typeof register>) =>
+    (await register(...args)).body.client_id as string;
+
+  const authorize = (clientId: string, changes = {}, userName = USER_ADMIN_NAME) =>
+    app.send("api/oauth/authorization", {
+      method: "POST",
+      userName,
+      body: { ...getAuthorizationRequest(clientId), ...changes },
+    });
+  /** The user allows the access; returns the code that the assistant gets. */
+  async function getCode(clientId: string, userName?: string) {
+    const { body } = await authorize(clientId, {}, userName);
+    return new URL(body.redirectTo).searchParams.get("code")!;
+  }
+
+  const requestToken = (params: Record<string, string>) =>
+    request("/api/oauth/token", { method: "POST", body: new URLSearchParams(params) });
+  const exchange = (clientId: string, code: string, changes = {}) =>
+    requestToken({
+      grant_type: "authorization_code",
+      client_id: clientId,
+      redirect_uri: CLAUDE_REDIRECT,
+      code_verifier: verifier,
+      code,
+      resource: MCP_URL,
+      ...changes,
+    });
+  const refresh = (clientId: string, refreshToken: string) =>
+    requestToken({ grant_type: "refresh_token", client_id: clientId, refresh_token: refreshToken });
+
+  async function connect(userName?: string) {
+    const clientId = await getClientId();
+    const code = await getCode(clientId, userName);
+    const { body: tokens } = await exchange(clientId, code);
+    return { clientId, code, tokens };
+  }
+
+  const sendMcp = (accessToken: string, method: string, params = {}) =>
+    request("/api/mcp", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        Accept: "application/json, text/event-stream",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    });
+  const listTools = (accessToken: string) => sendMcp(accessToken, "tools/list");
+  const callTool = (accessToken: string) =>
+    sendMcp(accessToken, "tools/call", { name: "search_clients", arguments: {} });
+
+  return {
+    request,
+    register,
+    getClientId,
+    authorize,
+    getCode,
+    exchange,
+    refresh,
+    connect,
+    listTools,
+    callTool,
+  };
+}
+
+/** Goes through the whole login the way an assistant does: discovery, registration, consent and tokens. */
+async function connectMcpClient(app: TestApp, userName = USER_ADMIN_NAME) {
+  let clientInformation: StoredOAuthClientInformation | undefined;
+  let tokens: StoredOAuthTokens | undefined;
+  let codeVerifier = "";
+  let authorizationUrl: URL | undefined;
+  const authProvider: OAuthClientProvider = {
+    redirectUrl: "http://localhost:3118/callback",
+    clientMetadata: {
+      client_name: "Test assistant",
+      redirect_uris: ["http://localhost:3118/callback"],
+    },
+    clientInformation: () => clientInformation,
+    saveClientInformation: (information) => {
+      clientInformation = information;
+    },
+    tokens: () => tokens,
+    saveTokens: (newTokens) => {
+      tokens = newTokens;
+    },
+    redirectToAuthorization: (url) => {
+      authorizationUrl = url;
+    },
+    saveCodeVerifier: (newVerifier) => {
+      codeVerifier = newVerifier;
+    },
+    codeVerifier: () => codeVerifier,
+  };
+  const newClient = () => new McpClient({ name: "test", version: "1.0.0" });
+  const newTransport = () =>
+    new StreamableHTTPClientTransport(new URL(MCP_URL), {
+      authProvider,
+      // the test app listens on another port than its public address says
+      fetch: (url, init) => {
+        const { pathname, search } = new URL(url);
+        return fetch(`${getBaseUrl(app.server)}${pathname}${search}`, init);
+      },
+    });
+
+  const transport = newTransport();
+  await expect(newClient().connect(transport)).rejects.toThrow(UnauthorizedError);
+  expect(authorizationUrl?.pathname).toBe("/oauth/authorize");
+  const { body } = await app.send("api/oauth/authorization", {
+    method: "POST",
+    userName,
+    body: Object.fromEntries(authorizationUrl!.searchParams),
+  });
+  await transport.finishAuth(new URL(body.redirectTo).searchParams);
+
+  const client = newClient();
+  await client.connect(newTransport());
+
+  /** The answer of a tool, or its error message. */
+  async function call(name: string, args: Record<string, unknown> = {}) {
+    const { content, isError } = await client.callTool({ name, arguments: args });
+    const [part] = content;
+    if (part.type !== "text") throw new Error("expected a text");
+    return isError ? part.text : JSON.parse(part.text);
+  }
+  return { client, call };
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+const setClock = (now: number) => vi.useFakeTimers({ toFake: ["Date"], now });
+
+describe("tools of AI assistants", () => {
+  const app = useTestApp();
+
+  const SHARED_TOOLS = [
+    "get_client",
+    "get_document",
+    "get_order",
+    "list_overdue_orders",
+    "list_prepared_orders",
+    "search_clients",
+    "search_documents",
+    "search_orders",
+  ];
+
+  test.each([
+    [USER_ADMIN_NAME, [...SHARED_TOOLS, "search_articles"]],
+    [USER_PARTNER_NAME, [...SHARED_TOOLS, "search_articles"]],
+    [SYSADMIN_USER!.name, [...SHARED_TOOLS, "search_articles"]],
+    // may not see the price list
+    [USER_INVOICING_NAME, SHARED_TOOLS],
+  ])("only read, and only what %s may see", async (userName, expectedTools) => {
+    const { client } = await connectMcpClient(app, userName);
+    const { tools } = await client.listTools();
+
+    expect(tools.map(({ name }) => name).sort()).toEqual([...expectedTools].sort());
+    for (const tool of tools) {
+      expect(tool.title, tool.name).toBeTruthy();
+      expect(tool.annotations, tool.name).toMatchObject({
+        readOnlyHint: true,
+        destructiveHint: false,
+      });
+    }
+    await client.close();
+  });
+
+  test("return clients, orders and articles", async () => {
+    const owner = getClient({ first_name: "Ada", last_name: "Miller" });
+    const order = await getOrder({ client: owner, title: "Roof repair" }, app.dataSource);
+    await getOrder({ title: "Another job" }, app.dataSource);
+    const invoice = await getInvoice(
+      { order_id: order.id, status: PaymentStatus.open, payment_target: "2022-01-01" },
+      app.dataSource,
+    );
+    await app.dataSource.getRepository(Article).save({
+      id: "R1",
+      kind: ArticleKind.item,
+      title: "Rent",
+      description: "Rent per week",
+      unit: "m²",
+      price: 1.5,
+    });
+    const { client, call } = await connectMcpClient(app);
+    const list = (item: object) => ({ data: [item], totalCount: 1 });
+
+    expect(await call("search_clients", { search: "Ada Mil" })).toMatchObject(
+      list({ id: owner.id, last_name: "Miller" }),
+    );
+    expect(await call("get_client", { id: owner.id })).toMatchObject({
+      first_name: "Ada",
+      // not the Unix seconds of the database
+      created_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/),
+    });
+    expect(await call("search_orders", { clientId: owner.id })).toMatchObject(
+      list({ title: "Roof repair", client: { id: owner.id }, invoices: [{ id: invoice.id }] }),
+    );
+    expect(await call("search_orders", { search: "Roof" })).toMatchObject(list({ id: order.id }));
+    expect(await call("get_order", { id: order.id })).toMatchObject({
+      client: { id: owner.id },
+      invoices: [{ id: invoice.id, items: [] }],
+    });
+    expect(await call("list_overdue_orders")).toMatchObject(
+      list({ id: order.id, invoices: [{ id: invoice.id }] }),
+    );
+    expect(await call("list_prepared_orders", { limit: 1, page: 3 })).toEqual({
+      data: [],
+      totalCount: 2,
+    });
+    expect(await call("search_articles", { search: "week" })).toMatchObject(
+      list({ id: "R1", price: 1.5 }),
+    );
+    await client.close();
+  });
+
+  test("return documents with their totals", async () => {
+    const invoice = await saveEInvoiceDocument(app.dataSource, {
+      id: "2024-01-01",
+      client_id: "K900",
+    });
+    await saveEInvoiceDocument(app.dataSource, {
+      id: "2024-01-02",
+      client_id: "K900",
+      client_reverse_vat: true,
+    });
+    await getOfferDocument({ id: "A2024-01-01", client_id: "K901" }, app.dataSource);
+    await getOverdueNoticeDocument(
+      {
+        id: "M2024-01-01",
+        client_id: "K900",
+        invoice_documents: [invoice],
+        notice_costs: 5,
+        default_interest: 1,
+      },
+      app.dataSource,
+    );
+    const { client, call } = await connectMcpClient(app);
+    const getIds = async (args: object) =>
+      (await call("search_documents", { ...args })).data.map(
+        ({ document }: { document: { id: string } }) => document.id,
+      );
+
+    expect((await getIds({ clientId: "K900" })).sort()).toEqual([
+      "2024-01-01",
+      "2024-01-02",
+      "M2024-01-01",
+    ]);
+    expect(await getIds({ clientId: "K901", kind: DocumentKind.invoice })).toEqual([]);
+    expect(await call("search_documents", { search: "A2024", kind: "Angebot" })).toMatchObject({
+      data: [{ kind: "Angebot", document: { id: "A2024-01-01" } }],
+      totalCount: 1,
+    });
+    // every document is on exactly one page
+    const pages = await Promise.all(
+      [1, 2, 3].map((page) => getIds({ clientId: "K900", limit: 1, page })),
+    );
+    expect(pages.flat().sort()).toEqual(["2024-01-01", "2024-01-02", "M2024-01-01"]);
+
+    // two pieces for 10 euros each
+    expect(await call("get_document", { kind: "Rechnung", id: "2024-01-01" })).toMatchObject({
+      document: { items: [{ title: "Work", price: 10, amount: 2 }] },
+      totals: { net: 20, vat: 3.8, gross: 23.8 },
+    });
+    expect(await call("get_document", { kind: "Rechnung", id: "2024-01-02" })).toMatchObject({
+      totals: { net: 20, vat: 0, gross: 20 },
+    });
+    expect(await call("get_document", { kind: "Mahnung", id: "M2024-01-01" })).toMatchObject({
+      document: { invoice_documents: [{ id: "2024-01-01" }] },
+      totals: { net: 20, vat: 3.8, amountDue: 29.8 },
+    });
+    await client.close();
+  });
+
+  test("answer unknown ids and invalid arguments with an error", async () => {
+    const { client, call } = await connectMcpClient(app);
+    expect(await call("get_order", { id: "A99999" })).toBe("Record not found");
+    expect(await call("get_client", { id: "K99999" })).toBe("Record not found");
+    expect(await call("get_document", { kind: "Mahnung", id: "X" })).toBe("Record not found");
+    const tooMany = await client.callTool({ name: "search_orders", arguments: { limit: 1000 } });
+    expect(tooMany.isError).toBe(true);
+    await client.close();
+  });
+});
+
+describe("login of AI assistants", () => {
+  const app = useTestApp();
+  const assistant = getAssistant(app);
+  const {
+    request,
+    register,
+    getClientId,
+    authorize,
+    getCode,
+    exchange,
+    refresh,
+    connect,
+    listTools,
+    callTool,
+  } = assistant;
+  const getConnections = () => app.dataSource.getRepository(AssistantConnection);
+
+  afterEach(() => getConnections().clear());
+
+  describe("discovery", () => {
+    test("points an assistant without a token to the login, not to the basic auth", async () => {
+      const response = await request("/api/mcp", { method: "POST", body: "{}" });
+      expect(response.status).toBe(401);
+      expect(response.headers.get("www-authenticate")).toBe(
+        `Bearer resource_metadata="${BASE_URL}/.well-known/oauth-protected-resource/api/mcp", scope="read"`,
+      );
+    });
+
+    test.each(["", "/api/mcp"])(
+      "describes the MCP endpoint at the well-known path%s",
+      async (suffix) => {
+        expect(await request(`/.well-known/oauth-protected-resource${suffix}`)).toMatchObject({
+          status: 200,
+          body: { resource: MCP_URL, authorization_servers: [BASE_URL] },
+        });
+      },
+    );
+
+    test("describes the login", async () => {
+      expect(await request("/.well-known/oauth-authorization-server")).toMatchObject({
+        status: 200,
+        body: {
+          issuer: BASE_URL,
+          authorization_endpoint: `${BASE_URL}/oauth/authorize`,
+          code_challenge_methods_supported: ["S256"],
+          token_endpoint_auth_methods_supported: ["none"],
+        },
+      });
+    });
+  });
+
+  describe("registration", () => {
+    test.each([
+      "https://evil.example/callback",
+      "https://claude.ai.evil.example/callback",
+      "https://claude.ai:8443/callback",
+      "https://claude.ai@evil.example/callback",
+      "http://claude.ai/api/mcp/auth_callback",
+      "http://localhost.evil.example/callback",
+      "javascript:alert(1)",
+      "not a url",
+    ])("rejects the redirect to %s", async (uri) => {
+      expect(await register([uri])).toMatchObject({
+        status: 400,
+        body: { error: "invalid_redirect_uri" },
+      });
+    });
+
+    test("leaves out the redirects that are not allowed", async () => {
+      const response = await register(["https://evil.example/", "http://127.0.0.1:33418/"], "");
+      expect(response).toMatchObject({
+        status: 201,
+        body: { client_name: "127.0.0.1", redirect_uris: ["http://127.0.0.1:33418/"] },
+      });
+    });
+
+    test("keeps line breaks and markup out of the name, which is logged", async () => {
+      const { body } = await register([CLAUDE_REDIRECT], 'A\nB <b>"C"</b>');
+      expect(body.client_name).toBe("AB bCb");
+    });
+
+    test("rejects a body that is too large or no JSON", async () => {
+      const post = (body: string) =>
+        request("/api/oauth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body,
+        });
+      expect((await post(JSON.stringify({ client_name: "x".repeat(30_000) }))).status).toBe(413);
+      expect((await post("{")).status).toBe(400);
+      expect((await post("{}")).body.error).toBe("invalid_request");
+    });
+
+    test("stores nothing", async () => {
+      expect((await register()).status).toBe(201);
+      expect(await getConnections().count()).toBe(0);
+    });
+  });
+
+  describe("consent", () => {
+    test("tells the user who asks for access and which login is used", async () => {
+      const response = await app.send("api/oauth/authorization", {
+        params: getAuthorizationRequest(await getClientId()),
+      });
+      expect(response).toMatchObject({
+        status: 200,
+        body: {
+          clientName: "Claude",
+          redirectHost: "claude.ai",
+          cancelUrl: `${CLAUDE_REDIRECT}?error=access_denied&state=some-state&iss=${encodeURIComponent(BASE_URL)}`,
+          userName: USER_ADMIN_NAME,
+        },
+      });
+    });
+
+    test("needs a login", async () => {
+      const response = await fetch(`${getBaseUrl(app.server)}/api/oauth/authorization`, {
+        method: "POST",
+      });
+      expect(response.status).toBe(401);
+    });
+
+    test("is not open to the employee and the read-only user", async () => {
+      const clientId = await getClientId();
+      for (const userName of [USER_EMPLOYEE_NAME, READONLY_USER!.name]) {
+        expect((await authorize(clientId, {}, userName)).status, userName).toBe(403);
+        const description = await app.send("api/oauth/authorization", {
+          userName,
+          params: getAuthorizationRequest(clientId),
+        });
+        expect(description.status, userName).toBe(403);
+      }
+    });
+
+    test.each([
+      ["another redirect", { redirect_uri: "https://claude.ai/other" }],
+      ["another resource", { resource: "https://example.com/mcp" }],
+      ["an unknown client", { client_id: "unknown" }],
+      ["no code challenge", { code_challenge: undefined }],
+      ["a plain code challenge", { code_challenge_method: "plain" }],
+    ])("rejects %s", async (_, changes) => {
+      expect((await authorize(await getClientId(), changes)).status).toBe(400);
+    });
+
+    test("allows programs on the computer of the user to change the port", async () => {
+      const clientId = await getClientId(["http://localhost:1111/callback"]);
+      const approveFor = async (redirectUri: string) =>
+        (await authorize(clientId, { redirect_uri: redirectUri })).status;
+      expect(await approveFor("http://localhost:2222/callback")).toBe(200);
+      expect(await approveFor("http://localhost:2222/other")).toBe(400);
+    });
+
+    test("cannot be given by another website", async () => {
+      const clientId = await getClientId();
+      const response = await fetch(`${getBaseUrl(app.server)}/api/oauth/authorization`, {
+        method: "POST",
+        headers: {
+          Authorization: `Basic ${btoa(`${USER_ADMIN_NAME}:local`)}`,
+          "Content-Type": "application/json",
+          Origin: "https://attacker.example",
+        },
+        body: JSON.stringify(getAuthorizationRequest(clientId)),
+      });
+      expect(response.status).toBe(403);
+    });
+  });
+
+  describe("tokens", () => {
+    test("hands the code and the state back to the assistant", async () => {
+      const { body } = await authorize(await getClientId());
+      const url = new URL(body.redirectTo);
+      expect(url.origin + url.pathname).toBe(CLAUDE_REDIRECT);
+      expect(url.searchParams.get("state")).toBe("some-state");
+      expect(url.searchParams.get("iss")).toBe(BASE_URL);
+    });
+
+    test("accepts a code only once", async () => {
+      const { clientId, code } = await connect();
+      expect(await exchange(clientId, code)).toMatchObject({
+        status: 400,
+        body: { error: "invalid_grant" },
+      });
+    });
+
+    test("accepts a code only for a minute", async () => {
+      const clientId = await getClientId();
+      const code = await getCode(clientId);
+      setClock(Date.now() + 61_000);
+      expect((await exchange(clientId, code)).status).toBe(400);
+    });
+
+    test.each([
+      ["code verifier", { code_verifier: "wrong" }],
+      ["redirect", { redirect_uri: "https://claude.ai/other" }],
+    ])("rejects a code with a wrong %s", async (_, changes) => {
+      const clientId = await getClientId();
+      const code = await getCode(clientId);
+      expect(await exchange(clientId, code, changes)).toMatchObject({
+        status: 400,
+        body: { error: "invalid_grant" },
+      });
+      expect(await getConnections().count()).toBe(0);
+    });
+
+    test("rejects a code of another client", async () => {
+      const code = await getCode(await getClientId());
+      const other = await getClientId([CLAUDE_REDIRECT], "Other");
+      expect((await exchange(other, code)).status).toBe(400);
+    });
+
+    test("stores no token in plain text", async () => {
+      const { tokens } = await connect();
+      const stored = JSON.stringify(await getConnections().find());
+      expect(stored).not.toContain(tokens.refresh_token);
+      expect(stored).not.toContain(tokens.access_token);
+    });
+
+    test("replaces the refresh token with every use", async () => {
+      const { clientId, tokens } = await connect();
+      const { status, body: renewed } = await refresh(clientId, tokens.refresh_token);
+      expect(status).toBe(200);
+      expect(renewed.refresh_token).not.toBe(tokens.refresh_token);
+      expect((await listTools(renewed.access_token)).status).toBe(200);
+      expect((await refresh(clientId, renewed.refresh_token)).status).toBe(200);
+    });
+
+    test("lets the assistant repeat a refresh whose answer got lost", async () => {
+      const { clientId, tokens } = await connect();
+      expect((await refresh(clientId, tokens.refresh_token)).status).toBe(200);
+      expect((await refresh(clientId, tokens.refresh_token)).status).toBe(200);
+    });
+
+    test("answers two refreshes at the same time", async () => {
+      const { clientId, tokens } = await connect();
+      const responses = await Promise.all([
+        refresh(clientId, tokens.refresh_token),
+        refresh(clientId, tokens.refresh_token),
+      ]);
+      expect(responses.map(({ status }) => status)).toEqual([200, 200]);
+    });
+
+    test("disconnects the assistant when a replaced refresh token is used later", async () => {
+      const { clientId, tokens } = await connect();
+      const { body: renewed } = await refresh(clientId, tokens.refresh_token);
+
+      setClock(Date.now() + 5 * MINUTE);
+      // the use of the new token does not make it look like a retry
+      expect((await callTool(renewed.access_token)).status).toBe(200);
+      expect(await refresh(clientId, tokens.refresh_token)).toMatchObject({
+        status: 400,
+        body: { error: "invalid_grant" },
+      });
+
+      expect((await listTools(renewed.access_token)).status).toBe(401);
+      expect((await refresh(clientId, renewed.refresh_token)).status).toBe(400);
+    });
+
+    test("expire after an hour, and the connection after 30 days without use", async () => {
+      const { clientId, tokens } = await connect();
+      const connected = Date.now();
+      setClock(connected + 61 * MINUTE);
+      const response = await listTools(tokens.access_token);
+      expect(response.status).toBe(401);
+      expect(response.headers.get("www-authenticate")).toContain('error="invalid_token"');
+
+      setClock(connected + 31 * 24 * 60 * MINUTE);
+      expect((await refresh(clientId, tokens.refresh_token)).status).toBe(400);
+    });
+
+    test.each([
+      // stands for a password that was changed since
+      ["the password of the user changes", { credentials_hash: "hash of the earlier password" }],
+      ["the user does not exist any more", { user_name: "former user" }],
+    ])("stop working when %s", async (_, changes) => {
+      const { clientId, tokens } = await connect();
+      expect((await listTools(tokens.access_token)).status).toBe(200);
+
+      await getConnections().updateAll(changes);
+
+      expect((await listTools(tokens.access_token)).status).toBe(401);
+      expect((await refresh(clientId, tokens.refresh_token)).status).toBe(400);
+    });
+  });
+
+  describe("connections", () => {
+    const connectionsUrl = "api/oauth/connections";
+    const userName = SYSADMIN_USER!.name;
+    const getConnectionId = async () => (await getConnections().find())[0].id;
+
+    test("are logged with what they do", async () => {
+      const lines: string[] = [];
+      vi.spyOn(console, "log").mockImplementation((line) => lines.push(String(line)));
+      const { clientId, tokens } = await connect();
+      expect((await callTool(tokens.access_token)).body).toContain("totalCount");
+      await refresh(clientId, tokens.refresh_token);
+
+      const name = `"Claude" (${(await getConnectionId()).slice(0, 8)})`;
+      const log = lines.join("\n");
+      for (const entry of [
+        `${USER_ADMIN_NAME} connected the assistant ${name}, which returned to claude.ai`,
+        `Tool search_clients for ${USER_ADMIN_NAME} via ${name}`,
+        `The assistant ${name} of ${USER_ADMIN_NAME} got new tokens`,
+      ]) {
+        expect(log).toContain(entry);
+      }
+    });
+
+    test("are listed for all users, but only if they still have access", async () => {
+      await connect(USER_PARTNER_NAME);
+      const id = await getConnectionId();
+      const response = await app.send(connectionsUrl, { userName });
+      expect(response.body).toEqual({
+        mcpUrl: MCP_URL,
+        connections: [
+          {
+            id,
+            shortId: id.slice(0, 8),
+            clientName: "Claude",
+            userName: USER_PARTNER_NAME,
+            createdAt: expect.any(Number),
+            lastUse: expect.any(Number),
+          },
+        ],
+      });
+
+      await getConnections().updateAll({ credentials_hash: "hash of the earlier password" });
+      expect((await app.send(connectionsUrl, { userName })).body.connections).toEqual([]);
+    });
+
+    test("can be ended one by one, at once", async () => {
+      const first = await connect();
+      const id = await getConnectionId();
+      const second = await connect();
+      const disconnect = () => app.send(`${connectionsUrl}/${id}`, { method: "DELETE", userName });
+
+      expect((await disconnect()).status).toBe(204);
+      expect((await listTools(first.tokens.access_token)).status).toBe(401);
+      expect((await refresh(first.clientId, first.tokens.refresh_token)).status).toBe(400);
+      expect((await listTools(second.tokens.access_token)).status).toBe(200);
+      expect((await disconnect()).status).toBe(404);
+    });
+
+    test("are only for the system administrator", async () => {
+      const { tokens } = await connect();
+      const connectionUrl = `${connectionsUrl}/${await getConnectionId()}`;
+      for (const otherName of [
+        USER_ADMIN_NAME, // also not the user who connected it
+        USER_PARTNER_NAME,
+        USER_INVOICING_NAME,
+        USER_EMPLOYEE_NAME,
+        READONLY_USER!.name,
+      ]) {
+        expect((await app.send(connectionsUrl, { userName: otherName })).status).toBe(403);
+        const response = await app.send(connectionUrl, { method: "DELETE", userName: otherName });
+        expect(response.status).toBe(403);
+      }
+      expect((await listTools(tokens.access_token)).status).toBe(200);
+    });
+
+    test("store the last use, at most once a minute", async () => {
+      const { tokens } = await connect();
+      const getLastUse = async () => (await getConnections().find())[0].last_use;
+      const connected = await getLastUse();
+
+      await callTool(tokens.access_token);
+      expect(await getLastUse()).toBe(connected);
+
+      setClock((connected + 61) * 1000);
+      await callTool(tokens.access_token);
+      expect(await getLastUse()).toBeGreaterThanOrEqual(connected + 61);
+    });
+  });
+
+  describe("separation from the login of the users", () => {
+    test("the login of a user does not work for MCP", async () => {
+      const response = await app.send("api/mcp", { method: "POST", body: {} });
+      expect(response.status).toBe(401);
+    });
+
+    test("the token of an assistant does not work for the API", async () => {
+      const { tokens } = await connect();
+      for (const path of ["/api/clients", "/api/oauth/connections"]) {
+        const response = await fetch(`${getBaseUrl(app.server)}${path}`, {
+          headers: { Authorization: `Bearer ${tokens.access_token}` },
+        });
+        expect(response.status, path).toBe(401);
+      }
+    });
+
+    test("only a signed access token works for MCP", async () => {
+      const { clientId, tokens } = await connect();
+      const content = { connectionId: await getConnectionId(), validUntil: Date.now() };
+      const [payload, signature] = tokens.access_token.split(".");
+      const changed = Buffer.from(JSON.stringify(content)).toString("base64url");
+      for (const token of [
+        clientId,
+        tokens.refresh_token,
+        payload,
+        `${changed}.${signature}`,
+        signToken(content, MCP_CONFIG!.secret),
+      ]) {
+        expect((await listTools(token)).status).toBe(401);
+      }
+    });
+
+    const getConnectionId = async () => (await getConnections().find())[0].id;
+  });
+});
+
+describe("without MCP", () => {
+  const app = useTestApp({ mcpConfig: null });
+
+  test.each([
+    "/api/mcp",
+    "/api/oauth/register",
+    "/api/oauth/token",
+    "/api/oauth/connections",
+    "/.well-known/oauth-authorization-server",
+    "/.well-known/oauth-protected-resource",
+    "/.well-known/oauth-protected-resource/api/mcp",
+  ])("%s does not exist", async (path) => {
+    // also not the 401 of the basic auth, so that connected assistants give up
+    const response = await fetch(`${getBaseUrl(app.server)}${path}`, {
+      headers: { Authorization: "Bearer token-from-before" },
+    });
+    expect(response.status).toBe(404);
+  });
+});

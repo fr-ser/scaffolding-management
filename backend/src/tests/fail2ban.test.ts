@@ -122,6 +122,62 @@ describe("fail2ban filter of rejected logins", () => {
   });
 });
 
+describe("fail2ban and AI assistants", () => {
+  // All users of an assistant share the servers of its provider, and every token expires after an hour.
+  let server: Server;
+  let serverWithoutMcp: Server;
+
+  beforeAll(async () => {
+    server = await listen(getApp({ requestLogging: true }));
+    serverWithoutMcp = await listen(getApp({ requestLogging: true, mcpConfig: null }));
+  });
+
+  afterAll(() => {
+    server.close();
+    serverWithoutMcp.close();
+  });
+
+  const expectNotCounted = (line: string) => {
+    for (const filter of ["scaffolding.conf", "scaffolding-scanner.conf"]) {
+      expect(getBannedHost(line, filter), filter).toBeUndefined();
+    }
+  };
+  const getAssistantRequest = (to: Server, path: string) =>
+    new Request(`${getBaseUrl(to)}${path}`, {
+      method: "POST",
+      headers: { authorization: "Bearer expired" },
+    });
+
+  test("ignore a request with an expired token", async () => {
+    const line = await getFetchLogLine(getAssistantRequest(server, "/api/mcp?expired"));
+    expect(line).toContain(" INFO ");
+    expect(line).toContain(" invalid-token POST /api/mcp?expired 401 ");
+    expectNotCounted(line);
+  });
+
+  test("ignore a token sent to the rest of the API", async () => {
+    const line = await getFetchLogLine(getAssistantRequest(server, "/api/clients?token"));
+    expect(line).toContain(" 401 ");
+    expectNotCounted(line);
+  });
+
+  test("ignore the search for the login", async () => {
+    for (const path of [
+      "/.well-known/oauth-protected-resource/api/mcp",
+      "/.well-known/oauth-authorization-server",
+      "/.well-known/openid-configuration",
+    ]) {
+      expectNotCounted(await getFetchLogLine(new Request(`${getBaseUrl(server)}${path}`)));
+    }
+  });
+
+  test("ignore assistants that are still connected after the access was turned off", async () => {
+    const line = await getFetchLogLine(getAssistantRequest(serverWithoutMcp, "/api/mcp?off"));
+    expect(line).toContain(" invalid-token POST /api/mcp?off 404 ");
+    expectNotCounted(line);
+  });
+});
+
 describe("fail2ban filter of vulnerability scanners", () => {
   const FILTER = "scaffolding-scanner.conf";
   let server: Server;

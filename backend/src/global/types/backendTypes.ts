@@ -9,6 +9,10 @@ import type {
 export enum UserPermissions {
   ARTICLES_EDIT = "ARTICLES_EDIT",
   ARTICLES_VIEW = "ARTICLES_VIEW",
+  /** Connect an AI assistant, which can then read what the user may see. */
+  ASSISTANTS_CONNECT = "ASSISTANTS_CONNECT",
+  /** List and disconnect the AI assistants of all users. */
+  ASSISTANTS_MANAGE = "ASSISTANTS_MANAGE",
   ATTACHMENTS_EDIT = "ATTACHMENTS_EDIT",
   CLIENTS_EDIT = "CLIENTS_EDIT",
   DATABASE_QUERY = "DATABASE_QUERY",
@@ -141,6 +145,38 @@ export type Fail2banStatus =
   | { state: "not_installed" }
   | { state: "not_running"; detail: string }
   | { state: "running"; jails: Fail2banJail[] };
+
+/** What the page that asks the user to allow the access of an AI assistant shows. */
+export interface AssistantAccessRequest {
+  /** As the assistant names itself, so it proves nothing. */
+  clientName: string;
+  /** Where the access goes to. */
+  redirectHost: string;
+  /** Leads back to the assistant without access. */
+  cancelUrl: string;
+  /** The login that the assistant gets the access of. */
+  userName: string;
+}
+
+/** An AI assistant that a user connected. */
+export interface AssistantConnectionEntry {
+  id: string;
+  /** The start of the id, which the log shows. */
+  shortId: string;
+  clientName: string;
+  userName: string;
+  /** Unix seconds */
+  createdAt: number;
+  /** Unix seconds */
+  lastUse: number;
+}
+
+/** The AI assistants that still have access. */
+export interface AssistantConnections {
+  /** The address to connect an assistant with. */
+  mcpUrl: string;
+  connections: AssistantConnectionEntry[];
+}
 
 export interface UserData {
   name: string;

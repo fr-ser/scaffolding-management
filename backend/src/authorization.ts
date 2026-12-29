@@ -19,6 +19,7 @@ import { UserPermissions } from "@/global/types/backendTypes";
 const adminPermissions = [
   UserPermissions.ARTICLES_EDIT,
   UserPermissions.ARTICLES_VIEW,
+  UserPermissions.ASSISTANTS_CONNECT,
   UserPermissions.ATTACHMENTS_EDIT,
   UserPermissions.CLIENTS_EDIT,
   UserPermissions.DOCUMENTS_EDIT,
@@ -54,6 +55,7 @@ export const USERS: Record<string, User> = {
   [USER_INVOICING_NAME]: {
     password: USER_INVOICING_PASSWORD,
     permissions: [
+      UserPermissions.ASSISTANTS_CONNECT,
       UserPermissions.DOCUMENTS_EDIT,
       UserPermissions.DOCUMENTS_SEND_EMAIL,
       UserPermissions.DOCUMENTS_VIEW,
@@ -71,6 +73,7 @@ export const USERS: Record<string, User> = {
       password: SYSADMIN_USER.password,
       permissions: [
         ...adminPermissions,
+        UserPermissions.ASSISTANTS_MANAGE,
         UserPermissions.DATABASE_QUERY,
         UserPermissions.DEBUG_PAGE_VIEW,
         UserPermissions.LOGS_VIEW,

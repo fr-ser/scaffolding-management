@@ -1,0 +1,153 @@
+import { FindOptionsRelations } from "typeorm";
+
+import { getAppDataSource } from "@/db";
+import { Order } from "@/db/entities/order";
+import {
+  OfferStatus,
+  OrderStatus,
+  OverdueNoticePaymentStatus,
+  PaymentStatus,
+} from "@/global/types/appTypes";
+import { PaginationResponse } from "@/global/types/backendTypes";
+import { getBusinessDate } from "@/helpers/dates";
+import { OrderListQuery, ReportQuery } from "@/schemas/orders";
+
+// Shared by the API and the tools of the AI assistants.
+// The callers check whether the user may see the sub-orders (`SUB_ORDERS_VIEW`).
+
+/** `detailed` adds the client and the sub-orders without their items. */
+export async function findOrders({
+  skip,
+  take,
+  search,
+  detailed,
+  clientId,
+}: OrderListQuery): Promise<PaginationResponse<Order>> {
+  let databaseQuery = getAppDataSource()
+    .getRepository(Order)
+    .createQueryBuilder("order")
+    .orderBy("order.created_at", "DESC")
+    // take/skip (unlike limit/offset) count orders, not the rows of the joined sub-orders
+    .take(take)
+    .skip(skip);
+
+  if (detailed) {
+    databaseQuery = databaseQuery
+      .leftJoinAndSelect("order.client", "client")
+      .leftJoinAndSelect("order.offers", "offers")
+      .leftJoinAndSelect("order.overdue_notices", "overdue_notices")
+      .leftJoinAndSelect("order.invoices", "invoices")
+      .leftJoinAndSelect("order.credit_notes", "credit_notes");
+  }
+
+  if (search) {
+    databaseQuery = databaseQuery.andWhere(
+      "(order.id LIKE CONCAT('%',:idSearch, '%') OR order.title LIKE CONCAT('%',:titleSearch, '%'))",
+      {
+        idSearch: search,
+        titleSearch: search,
+      },
+    );
+  }
+
+  if (clientId) {
+    databaseQuery = databaseQuery.andWhere("order.client_id = :clientId", { clientId });
+  }
+
+  const [data, totalCount] = await databaseQuery.getManyAndCount();
+  return { data, totalCount };
+}
+
+/** An order with its client and, if `withSubOrders`, its sub-orders with their items. */
+export function findOrder(
+  id: string,
+  { withSubOrders }: { withSubOrders: boolean },
+): Promise<Order | null> {
+  const subOrders: FindOptionsRelations<Order> = {
+    offers: { items: true },
+    overdue_notices: { invoice_documents: { items: true }, documents: true },
+    invoices: { items: true, documents: true },
+    credit_notes: { items: true },
+  };
+  return getAppDataSource().manager.findOne(Order, {
+    relations: { client: true, ...(withSubOrders && subOrders) },
+    where: { id },
+  });
+}
+
+/** Orders with offers, invoices or overdue notices past their date, joined with only those. */
+export async function findOverdueOrders({
+  skip,
+  take,
+}: ReportQuery): Promise<PaginationResponse<Order>> {
+  // business dates refer to German local time, while SQLite's date('now') is UTC
+  const today = getBusinessDate();
+
+  const dataSource = getAppDataSource();
+
+  // take/skip (unlike limit/offset) count orders, not the rows of the joined sub-orders
+  let databaseQuery = dataSource
+    .getRepository(Order)
+    .createQueryBuilder("order")
+    .leftJoinAndSelect("order.client", "client")
+    .orderBy("order.created_at", "DESC")
+    .take(take)
+    .skip(skip);
+
+  databaseQuery = databaseQuery.leftJoinAndSelect(
+    "order.offers",
+    "offers",
+    "(offers.status = :overdueOfferStatus and :today > offers.offer_valid_until)",
+    {
+      overdueOfferStatus: OfferStatus.created,
+      today,
+    },
+  );
+  databaseQuery = databaseQuery.leftJoinAndSelect(
+    "order.overdue_notices",
+    "overdue_notices",
+    "(overdue_notices.payment_status in(:...overdueOverdueNoticeStatus) and :today > overdue_notices.payment_target)",
+    {
+      today,
+      overdueOverdueNoticeStatus: [
+        OverdueNoticePaymentStatus.open,
+        OverdueNoticePaymentStatus.partiallyPaid,
+      ],
+    },
+  );
+  databaseQuery = databaseQuery.leftJoinAndSelect(
+    "order.invoices",
+    "invoices",
+    "(invoices.status = :overdueInvoiceStatus and :today > invoices.payment_target)",
+    {
+      today,
+      overdueInvoiceStatus: PaymentStatus.open,
+    },
+  );
+  databaseQuery = databaseQuery.andWhere(
+    "invoices.id is not null or overdue_notices.id is not null or offers.id is not null",
+  );
+
+  const [data, totalCount] = await databaseQuery.getManyAndCount();
+  return { data, totalCount };
+}
+
+/** Orders in preparation with their client. */
+export async function findPreparedOrders({
+  skip,
+  take,
+}: ReportQuery): Promise<PaginationResponse<Order>> {
+  const dataSource = getAppDataSource();
+
+  const databaseQuery = dataSource
+    .getRepository(Order)
+    .createQueryBuilder("order")
+    .leftJoinAndSelect("order.client", "client")
+    .where("order.status = :isPrepared", { isPrepared: OrderStatus.preparation })
+    .orderBy("order.created_at", "DESC")
+    .take(take)
+    .skip(skip);
+
+  const [data, totalCount] = await databaseQuery.getManyAndCount();
+  return { data, totalCount };
+}

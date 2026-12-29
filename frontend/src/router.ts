@@ -4,6 +4,7 @@ import { confirmLeavingPage } from "@/composables/useUnsavedChanges";
 import { DocumentKind } from "@/global/types/appTypes";
 import * as routes from "@/helpers/routes";
 import ArticleView from "@/views/ArticleView.vue";
+import AssistantAccessView from "@/views/AssistantAccessView.vue";
 import ClientListView from "@/views/ClientListView.vue";
 import ClientView from "@/views/ClientView.vue";
 import DebugView from "@/views/DebugView.vue";
@@ -63,6 +64,10 @@ const router = createRouter({
     {
       path: routes.getDebugPath(),
       component: DebugView,
+    },
+    {
+      path: routes.getAssistantAccessPath(),
+      component: AssistantAccessView,
     },
   ],
 });

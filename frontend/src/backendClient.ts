@@ -1,9 +1,12 @@
 import { ReportType } from "./types";
 import axios from "axios";
+import type { LocationQuery } from "vue-router";
 
 import { neverFunction } from "@/global/helpers";
 import { DocumentKind } from "@/global/types/appTypes";
 import type {
+  AssistantAccessRequest,
+  AssistantConnections,
   ClientDevice,
   DatabaseOverviewEntry,
   DropboxFile,
@@ -381,6 +384,30 @@ export async function getLastPageLoads(): Promise<LastPageLoadEntry[]> {
 export async function getFail2banStatus(): Promise<Fail2banStatus> {
   const response = await axiosInstance.get("/api/fail2ban/status");
   return response.data;
+}
+
+/** What an AI assistant asks for, with the query it opened the page with. */
+export async function getAssistantAccessRequest(
+  query: LocationQuery,
+): Promise<AssistantAccessRequest> {
+  const response = await axiosInstance.get("/api/oauth/authorization", { params: query });
+  return response.data;
+}
+
+/** Allows the access; returns the address that leads back to the assistant. */
+export async function allowAssistantAccess(query: LocationQuery): Promise<string> {
+  const response = await axiosInstance.post("/api/oauth/authorization", query);
+  return response.data.redirectTo;
+}
+
+/** The AI assistants of all users that still have access (see the `/api/oauth/connections` route). */
+export async function getAssistantConnections(): Promise<AssistantConnections> {
+  const response = await axiosInstance.get("/api/oauth/connections");
+  return response.data;
+}
+
+export async function disconnectAssistant(id: string): Promise<void> {
+  await axiosInstance.delete(`/api/oauth/connections/${id}`);
 }
 
 /** The error detail of a failed request, e.g. which regular expression is invalid. */

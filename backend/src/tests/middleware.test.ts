@@ -159,6 +159,10 @@ describe("getRequestLogLevel", () => {
     expect(getLevel(401)).toBe("INFO");
   });
 
+  test("is no warning for the expired token of an AI assistant", () => {
+    expect(getLevel(401, { authorization: "Bearer abc" })).toBe("INFO");
+  });
+
   test("is no warning for the rejection that completes a logout", () => {
     expect(getLevel(401, { authorization: "Basic abc", loggedOut: true })).toBe("INFO");
   });

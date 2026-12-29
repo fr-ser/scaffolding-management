@@ -16,6 +16,26 @@ This needs a Dropbox app and its `DROPBOX_CLIENT_ID`, `DROPBOX_CLIENT_SECRET` an
 [Get a Dropbox refresh token](https://gist.github.com/fr-ser/bf34fdc2ca83a05618d12080d059d0cb) describes how to set up the Dropbox app and get these values.
 The app needs all permissions listed there.
 
+## AI assistants
+
+`src/assistants/` has the MCP server for [AI assistants](../README.md#ai-assistants) and the OAuth server they log in with; how to operate it is in [deployment/README.md](../deployment/README.md#ai-assistants-over-mcp).
+
+- Assistants find the login at `/.well-known/`, register themselves and open `/oauth/authorize`, a page of the web interface, where the user logs in as usual and allows the access.
+- Nothing is stored for a registration: the client id is the signed registration itself, as anyone may register.
+- An access token lasts an hour, and each use of the refresh token replaces it.
+  A replaced refresh token that is used again later disconnects the assistant, as somebody may have copied it.
+- The table `assistant_connection` has one row per connected assistant, with hashes instead of tokens.
+  Every request looks it up, so disconnecting works at once.
+- The endpoints for assistants come before the Basic Auth in `src/main.ts`, and their tokens are not accepted anywhere else.
+
+`.env.development` turns it on, so a local assistant can be connected to the running app:
+
+```bash
+claude mcp add --transport http scaffolding-local http://localhost:5173/api/mcp
+```
+
+Then log in with `/mcp` in Claude Code.
+
 ## E-invoices
 
 Individual invoices and newly issued credit notes are generated as ZUGFeRD PDFs.

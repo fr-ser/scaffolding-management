@@ -83,6 +83,7 @@ The backend reads its configuration from the `.env` file in its working director
 
 - The `VITE_*` variables are also built into the frontend, so changing them needs a new build (see [Environment](deployment/README.md#environment)).
 - The logins of the system administrator and the AI assistant are optional (see [Roles](README.md#roles)).
+- The `MCP_*` variables turn on the access of AI assistants (see [AI assistants over MCP](deployment/README.md#ai-assistants-over-mcp)).
 - The `DROPBOX_*` variables belong to a Dropbox app (see [Dropbox](backend/README.md#dropbox)).
 - On the server, edit `~/apps/data/scaffolding/.env` and restart the app with `pm2 restart scaffolding`.
   Variables that are already set take precedence over the file, which PM2 uses for the paths of the [data folder](deployment/README.md#data-folder).
@@ -104,9 +105,11 @@ Every line starts with the UTC timestamp and the level, padded to the same width
 - `WARN` is for rejected requests (4xx) and unexpected states the app handles.
 - Everything else is `INFO`.
 
-Request lines name the user after the host: the user name, `invalid-credentials` for rejected credentials, or `-` without credentials.
+Request lines name the user after the host: the user name, `invalid-credentials` for a rejected user name and password, `invalid-token` for a rejected token of an AI assistant, or `-` without credentials.
+The requests of an AI assistant have the name of the user who connected it.
 Requests are logged with the level of their response: 5xx is `ERROR`, 4xx and requests the client cancelled are `WARN`.
-The 401 that asks a browser for the login on its first request is `INFO`, only a 401 for wrong credentials is `WARN`.
+The 401 that asks a browser for the login on its first request is `INFO`, only a 401 for a wrong user name or password is `WARN`.
+The 401 that makes an AI assistant renew its token, which it does every hour, is `INFO` too.
 The 401 that completes a logout is `INFO` too, with the user `logged-out`.
 
 An error passed to `logWarn` or `logError` is logged with its stack trace, cause and properties.

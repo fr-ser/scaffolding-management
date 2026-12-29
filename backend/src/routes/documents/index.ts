@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 
 import express from "express";
 import formidable from "formidable";
-import { EntityTarget, In } from "typeorm";
+import { In } from "typeorm";
 
 import { checkPermissionMiddleware } from "@/authorization";
 import { APP_MAIL_INVOICE_FROM } from "@/config";
@@ -16,12 +16,13 @@ import {
   UserPermissions,
 } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
-import { documentKinds, documentTables, findDocuments } from "@/helpers/documents";
+import { documentKinds, findDocuments } from "@/helpers/documents";
 import { logError } from "@/helpers/logging";
 import { sanitizeFilename } from "@/helpers/utils";
 import { parsePayload, validateRequest } from "@/helpers/validateRequest";
 import { renderSinglePDF } from "@/pdf/documentPDF";
 import { renderMultiplePDF } from "@/pdf/renderPDF";
+import { searchDocuments } from "@/queries/documents";
 import { createDocumentRouter } from "@/routes/documents/documentRouter";
 import { invoiceDocumentsRouter } from "@/routes/documents/invoice_documents";
 import {
@@ -46,31 +47,10 @@ documentsRouter.get(
     req: express.Request<object, unknown, unknown, DocumentListQuery>,
     res: express.Response,
   ) => {
-    // "regular" pagination will not work with this endpoint that returns data from
-    // multiple tables.
-    const { take, search } = req.query;
-
-    const results = await Promise.all(
-      Object.values(documentTables).map(({ entity }) => {
-        const query = getAppDataSource()
-          .manager.createQueryBuilder(entity as EntityTarget<AnyDocument["document"]>, "document")
-          .orderBy("created_at", "DESC")
-          .take(take);
-        if (search) {
-          query.where("(id LIKE '%' || :search || '%' OR order_title LIKE '%' || :search || '%')", {
-            search: search.trim(),
-          });
-        }
-        return query.getManyAndCount();
-      }),
-    );
-
+    const { data, totalCount } = await searchDocuments(req.query);
     res.json({
-      data: results
-        .flatMap(([documents]) => documents)
-        .sort((a, b) => b.created_at - a.created_at)
-        .slice(0, take),
-      totalCount: results.reduce((sum, [, count]) => sum + count, 0),
+      data: data.map(({ document }) => document),
+      totalCount,
     } as PaginationResponse<AnyDocument["document"]>);
   },
 );
