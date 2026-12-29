@@ -1,14 +1,22 @@
 import { createTestingPinia } from "@pinia/testing";
 import { flushPromises, mount } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
+import ConfirmationService from "primevue/confirmationservice";
+import ToastService from "primevue/toastservice";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getDatabaseOverview, getFail2banStatus, getLastPageLoads } from "@/backendClient";
+import {
+  getAssistantConnections,
+  getDatabaseOverview,
+  getFail2banStatus,
+  getLastPageLoads,
+} from "@/backendClient";
 import { UserPermissions } from "@/global/types/backendTypes";
 import DebugView from "@/views/DebugView.vue";
 
 vi.mock("@/backendClient", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/backendClient")>()),
+  getAssistantConnections: vi.fn().mockResolvedValue({ mcpUrl: "", connections: [] }),
   getDatabaseOverview: vi.fn().mockResolvedValue([]),
   getFail2banStatus: vi.fn().mockResolvedValue({ state: "not_installed" }),
   getLastPageLoads: vi.fn().mockResolvedValue([]),
@@ -21,6 +29,8 @@ function mountView(permissions = Object.values(UserPermissions)) {
     global: {
       plugins: [
         PrimeVue,
+        ConfirmationService,
+        ToastService,
         createTestingPinia({ createSpy: vi.fn, initialState: { user: { permissions } } }),
       ],
     },
@@ -60,7 +70,7 @@ describe("DebugView", () => {
     const wrapper = mountView();
     await flushPromises();
     expect(wrapper.get("h1").text()).toBe("Debug");
-    expect(tabLabels(wrapper)).toEqual(["Aktivität", "Logs", "fail2ban", "SQL"]);
+    expect(tabLabels(wrapper)).toEqual(["Aktivität", "Logs", "fail2ban", "SQL", "KI-Assistenten"]);
     const activity = wrapper.get('[data-testid="user-activity-empty"]').element;
     expect(isVisible(activity.closest('[role="tabpanel"]')!)).toBe(true);
     expect(isVisible(wrapper.get("#logs-grep").element.closest('[role="tabpanel"]')!)).toBe(false);
@@ -79,6 +89,7 @@ describe("DebugView", () => {
     expect(wrapper.find("#sql-query").exists()).toBe(false);
     expect(getDatabaseOverview).not.toHaveBeenCalled();
     expect(getLastPageLoads).not.toHaveBeenCalled();
+    expect(getAssistantConnections).not.toHaveBeenCalled();
   });
 
   it("hides the fail2ban tab from users who may not view the logs", () => {

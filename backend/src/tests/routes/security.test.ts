@@ -81,6 +81,15 @@ describe("request user in the log", () => {
     );
   });
 
+  test("tells a rejected token apart from a rejected login", () => {
+    expect(getRequestUser(requestWith("Bearer abc"))).toBe("invalid-token");
+  });
+
+  test("logs the user who connected the AI assistant", () => {
+    const res = { locals: { assistantUser: USER_ADMIN_NAME } } as unknown as express.Response;
+    expect(getRequestUser(requestWith("Bearer abc"), res)).toBe(USER_ADMIN_NAME);
+  });
+
   test("logs a dash without credentials", () => {
     expect(getRequestUser(requestWith())).toBe("-");
   });
@@ -89,6 +98,13 @@ describe("request user in the log", () => {
     const res = { locals: { loggedOut: true } } as unknown as express.Response;
     expect(getRequestUser(requestWith("Basic abc"), res)).toBe("logged-out");
   });
+});
+
+test("no other website can show the app in a frame", async () => {
+  const server = await listen(getApp());
+  const response = await fetch(getRequest(server, "api/users"));
+  server.close();
+  expect(response.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
 });
 
 describe("cross-site request guard", () => {

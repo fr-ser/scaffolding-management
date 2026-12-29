@@ -5,8 +5,15 @@ import express from "express";
 import basicAuth from "express-basic-auth";
 import "source-map-support/register";
 
+import { OAuthServer } from "@/assistants/oauthServer";
 import { USERS, readOnlyGuard } from "@/authorization";
-import { CRON_LOG_FILE_PATH, LOG_FILE_PATH, STATIC_FILE_ROOT } from "@/config";
+import {
+  CRON_LOG_FILE_PATH,
+  LOG_FILE_PATH,
+  MCP_CONFIG,
+  McpConfig,
+  STATIC_FILE_ROOT,
+} from "@/config";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import { getUnauthorizedResponse } from "@/helpers/loginPage";
@@ -14,12 +21,14 @@ import {
   BASIC_AUTH_REALM,
   apiErrorHandler,
   crossSiteRequestGuard,
+  denyFraming,
   httpsRedirect,
   logoutChallenge,
   requestLogger,
   timeoutCheck,
 } from "@/helpers/middleware";
 import { articlesRouter } from "@/routes/articles";
+import { getAssistantsRouter, getOAuthRouter } from "@/routes/assistants";
 import { clientsRouter } from "@/routes/clients";
 import { databaseRouter } from "@/routes/database";
 import { documentsRouter } from "@/routes/documents";
@@ -35,8 +44,12 @@ export function getApp(options?: {
   cronLogFilePath?: string;
   /** Redirect HTTP requests (except the public endpoints) to HTTPS on this port. */
   httpsRedirectPort?: number | string;
+  /** The access of AI assistants; null turns it off. */
+  mcpConfig?: McpConfig | null;
 }) {
   const app = express();
+  const mcpConfig = options?.mcpConfig === undefined ? MCP_CONFIG : options.mcpConfig;
+  const oauthServer = mcpConfig ? new OAuthServer(mcpConfig) : undefined;
 
   app.use(timeoutCheck);
   app.use(compression());
@@ -72,6 +85,10 @@ export function getApp(options?: {
   if (options?.httpsRedirectPort !== undefined) {
     app.use(httpsRedirect(options.httpsRedirectPort));
   }
+
+  app.use(denyFraming);
+  // before the basic auth: AI assistants have tokens of their own instead of the login of a user
+  app.use(getAssistantsRouter(oauthServer));
 
   app.use(crossSiteRequestGuard);
   // before the basic auth, as it rejects even valid credentials
@@ -110,6 +127,7 @@ export function getApp(options?: {
   app.use("/api/sql", sqlRouter);
   app.use("/api/database", databaseRouter);
   app.use("/api/fail2ban", fail2banRouter);
+  app.use("/api/oauth", getOAuthRouter(oauthServer));
   // unknown API routes must not fall through to the frontend's index.html
   app.use("/api", (_req, _res, next) => next(new ApiError(ErrorCode.ROUTE_NOT_FOUND, 404)));
   app.use(apiErrorHandler);

@@ -1,6 +1,6 @@
 import express from "express";
 import basicAuth from "express-basic-auth";
-import { FindOptionsRelations, Not } from "typeorm";
+import { Not } from "typeorm";
 
 import { checkPermissionMiddleware, getPermissionsForUser } from "@/authorization";
 import { getAppDataSource } from "@/db";
@@ -16,9 +16,10 @@ import { Offer } from "@/db/entities/offer";
 import { Order } from "@/db/entities/order";
 import { OverdueNotice } from "@/db/entities/overdue_notice";
 import { DocumentKind, OverdueNoticePaymentStatus, PaymentStatus } from "@/global/types/appTypes";
-import { ErrorCode, PaginationResponse, UserPermissions } from "@/global/types/backendTypes";
+import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { ApiError, isSQLiteConstraintError } from "@/helpers/apiErrors";
 import { validateParam, validateRequest } from "@/helpers/validateRequest";
+import { findOrder, findOrders } from "@/queries/orders";
 import { attachmentsRouter } from "@/routes/orders/attachments";
 import { creditNotesRouter } from "@/routes/orders/credit_notes";
 import { invoicesRouter } from "@/routes/orders/invoices";
@@ -43,49 +44,13 @@ ordersRouter.get(
   "",
   [validateRequest({ query: orderListQuery })],
   async (req: express.Request<object, unknown, unknown, OrderListQuery>, res: express.Response) => {
-    const { skip, take, search, detailed, clientId } = req.query;
-
-    const dataSource = getAppDataSource();
-
-    let databaseQuery = dataSource
-      .getRepository(Order)
-      .createQueryBuilder("order")
-      .orderBy("order.created_at", "DESC")
-      // take/skip (unlike limit/offset) count orders, not the rows of the joined sub-orders
-      .take(take)
-      .skip(skip);
-
-    if (detailed) {
-      const permissions = getPermissionsForUser(
-        (req as unknown as basicAuth.IBasicAuthedRequest).auth.user,
-      );
-      if (!permissions.includes(UserPermissions.SUB_ORDERS_VIEW)) {
-        throw new ApiError(ErrorCode.WRONG_ROLE, 403);
-      }
-      databaseQuery = databaseQuery.leftJoinAndSelect("order.client", "client");
-      databaseQuery = databaseQuery.leftJoinAndSelect("order.offers", "offers");
-      databaseQuery = databaseQuery.leftJoinAndSelect("order.overdue_notices", "overdue_notices");
-      databaseQuery = databaseQuery.leftJoinAndSelect("order.invoices", "invoices");
-      databaseQuery = databaseQuery.leftJoinAndSelect("order.credit_notes", "credit_notes");
+    const permissions = getPermissionsForUser(
+      (req as unknown as basicAuth.IBasicAuthedRequest).auth.user,
+    );
+    if (req.query.detailed && !permissions.includes(UserPermissions.SUB_ORDERS_VIEW)) {
+      throw new ApiError(ErrorCode.WRONG_ROLE, 403);
     }
-
-    if (search) {
-      databaseQuery = databaseQuery.andWhere(
-        "(order.id LIKE CONCAT('%',:idSearch, '%') OR order.title LIKE CONCAT('%',:titleSearch, '%'))",
-        {
-          idSearch: search,
-          titleSearch: search,
-        },
-      );
-    }
-
-    if (clientId) {
-      databaseQuery = databaseQuery.andWhere("order.client_id = :clientId", { clientId });
-    }
-
-    const result = await databaseQuery.getManyAndCount();
-
-    res.json({ data: result[0], totalCount: result[1] } as PaginationResponse<Order>);
+    res.json(await findOrders(req.query));
   },
 );
 
@@ -112,24 +77,9 @@ ordersRouter.post(
 
 ordersRouter.get("/:id", async (req: express.Request, res: express.Response) => {
   const { id } = req.params as Record<string, string>;
-  const dataSource = getAppDataSource();
-
   const permissions = getPermissionsForUser((req as basicAuth.IBasicAuthedRequest).auth.user);
-  let relations = { client: true } as FindOptionsRelations<Order>;
-
-  if (permissions.includes(UserPermissions.SUB_ORDERS_VIEW)) {
-    relations = {
-      client: true,
-      offers: { items: true },
-      overdue_notices: { invoice_documents: { items: true }, documents: true },
-      invoices: { items: true, documents: true },
-      credit_notes: { items: true },
-    };
-  }
-
-  const order = await dataSource.manager.findOne(Order, {
-    relations,
-    where: { id },
+  const order = await findOrder(id, {
+    withSubOrders: permissions.includes(UserPermissions.SUB_ORDERS_VIEW),
   });
   if (!order) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
   res.json(order);
@@ -147,16 +97,7 @@ ordersRouter.patch(
     const payload = req.body as OrderUpdatePayload;
 
     if (Object.keys(payload).length > 0) await dataSource.manager.update(Order, id, payload);
-    const order = await dataSource.manager.findOne(Order, {
-      relations: {
-        client: true,
-        offers: { items: true },
-        overdue_notices: { invoice_documents: { items: true }, documents: true },
-        invoices: { items: true, documents: true },
-        credit_notes: { items: true },
-      },
-      where: { id },
-    });
+    const order = await findOrder(id, { withSubOrders: true });
 
     if (order == null) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
     res.json(order);

@@ -274,7 +274,7 @@ export async function setReminderSubSumTableText(
   pdfFileData.currY = pdfFile.y;
 }
 
-function calculateReminderTotals(document: OverdueNoticeDocument) {
+export function calculateReminderTotals(document: OverdueNoticeDocument) {
   const invoices = document.invoice_documents.map((invoice) => {
     const net = getInvoiceNetSum(invoice.items);
     const vatRate = invoice.client_reverse_vat ? 0 : getVatRate(invoice.service_dates[0]);

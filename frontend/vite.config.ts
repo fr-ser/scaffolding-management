@@ -53,6 +53,8 @@ export default defineConfig(() => {
       proxy: {
         // proxy requests with the API path to the server
         ["/api"]: new URL("http://localhost:3001").origin,
+        // where AI assistants find out how to log in
+        ["/.well-known"]: new URL("http://localhost:3001").origin,
       },
     },
 

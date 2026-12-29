@@ -54,6 +54,11 @@ export function getOrderEditPath(
   return path;
 }
 
+/** Where AI assistants send the user to allow the access, see `authorization_endpoint` in the backend. */
+export function getAssistantAccessPath() {
+  return "/oauth/authorize";
+}
+
 /** Developer page for the system administrator, see the debug item of the NavigationBar. */
 export function getDebugPath() {
   return "/debug";

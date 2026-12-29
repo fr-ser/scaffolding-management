@@ -11,6 +11,7 @@ It runs on a server under PM2, reachable through the browser, with a separate UA
 - Reporting
 - Scheduled tasks: database and document backups to Dropbox, and emails about overdue invoices and prepared orders
 - [Roles](#roles) with different permissions, from full access to looking only at clients and orders
+- [AI assistants](#ai-assistants) such as Claude can read the data, but change nothing (optional)
 - [Business rules](#business-rules) such as the automatic rental note of offers and invoices
 
 ## Quick start
@@ -35,18 +36,19 @@ After the logout the browser asks for a login again, so another user can log in.
 After the login the browser opens the page that was requested.
 Chrome on Android closes the login prompt when the user switches to another app, e.g. a password manager; the app opens it again when the user returns.
 
-| Role                         | Login variables                                  | Access                                                                                             |
-| ---------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| Admin                        | `USER_ADMIN_NAME`, `USER_ADMIN_PASSWORD`         | Everything in the business: clients, orders, articles, documents, emails, attachments and reports  |
-| Partner                      | `USER_PARTNER_NAME`, `USER_PARTNER_PASSWORD`     | The same as Admin                                                                                  |
-| Invoicing                    | `USER_INVOICING_NAME`, `USER_INVOICING_PASSWORD` | Offers, invoices, credit notes and overdue notices with their documents and emails, editing orders |
-| Employee                     | `USER_EMPLOYEE_NAME`, `USER_EMPLOYEE_PASSWORD`   | Only looking at clients and orders                                                                 |
-| System administrator         | `USER_SYSADMIN_NAME`, `USER_SYSADMIN_PASSWORD`   | Everything Admin may, plus the logs, SQL queries and the debug page (optional)                     |
-| AI assistant (read-only API) | `READONLY_USERNAME`, `READONLY_PASSWORD`         | Reading all data, the logs and SQL queries through the API, but changing nothing (optional)        |
+| Role                         | Login variables                                  | Access                                                                                                                        |
+| ---------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| Admin                        | `USER_ADMIN_NAME`, `USER_ADMIN_PASSWORD`         | Everything in the business: clients, orders, articles, documents, emails, attachments and reports                             |
+| Partner                      | `USER_PARTNER_NAME`, `USER_PARTNER_PASSWORD`     | The same as Admin                                                                                                             |
+| Invoicing                    | `USER_INVOICING_NAME`, `USER_INVOICING_PASSWORD` | Offers, invoices, credit notes and overdue notices with their documents and emails, editing orders                            |
+| Employee                     | `USER_EMPLOYEE_NAME`, `USER_EMPLOYEE_PASSWORD`   | Only looking at clients and orders                                                                                            |
+| System administrator         | `USER_SYSADMIN_NAME`, `USER_SYSADMIN_PASSWORD`   | Everything Admin may, plus the logs, SQL queries, the debug page and the connected [AI assistants](#ai-assistants) (optional) |
+| AI assistant (read-only API) | `READONLY_USERNAME`, `READONLY_PASSWORD`         | Reading all data, the logs and SQL queries through the API, but changing nothing (optional)                                   |
 
 - Invoicing may neither create nor delete orders, nor edit clients, articles or attachments, and does not see the article list.
 - The debug tools are for running the app, not for the business: only the system administrator and the AI assistant may read the logs (`/api/logs`) and the fail2ban status (`/api/fail2ban`) and query the database (`/api/sql`, `/api/database`).
   In the UI only the system administrator sees the debug page.
+- Admin, Partner, Invoicing and the system administrator may connect [AI assistants](#ai-assistants) with their own login.
 - The AI assistant login is meant for AI assistants (e.g. a Claude Code cloud session) and developers that investigate problems in production through the API.
   Its variables are still named `READONLY_*`, after what it may do.
   It may only send GET and HEAD requests, plus the few other requests that only read data (the PDF download and SQL queries), so it cannot change data, send emails or upload files.
@@ -55,6 +57,21 @@ Chrome on Android closes the login prompt when the user switches to another app,
   The app does not start with only one of them, or if two logins share a name.
 
 See [Configuration](DEVELOPMENT.md#configuration) for the login variables and [deployment/README.md](deployment/README.md#logs-and-data-without-ssh) for the debug tools.
+
+## AI assistants
+
+Users can connect Claude and other assistants that support MCP (Model Context Protocol) to the app, if it is [turned on](deployment/README.md#ai-assistants-over-mcp).
+The assistant can then answer questions about clients, orders, offers, invoices, credit notes, overdue notices and articles.
+
+- It can only read: no tool changes data, sends emails or creates documents, and it sees neither attachments nor logs.
+- It may read what the user who connected it may see, so an assistant of Invoicing has no access to the article list.
+- Employee and the read-only login cannot connect an assistant.
+- Everything the assistant reads goes to its provider, including the personal data of the clients.
+  The app says so before the user allows the access.
+- Only the system administrator sees and disconnects the connected assistants of all users, on the debug page.
+- An assistant loses its access when the password of the user changes, or when it has not been used for 30 days.
+
+This is not the same as the read-only API login of the [roles](#roles), which is for investigating problems of the app.
 
 ## Business rules
 

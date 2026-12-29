@@ -1,13 +1,13 @@
 import express from "express";
-import { SelectQueryBuilder } from "typeorm";
 
 import { checkPermissionMiddleware } from "@/authorization";
 import { getAppDataSource } from "@/db";
 import { Client } from "@/db/entities/client";
 import { Order } from "@/db/entities/order";
-import { ErrorCode, PaginationResponse, UserPermissions } from "@/global/types/backendTypes";
+import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { ApiError, isSQLiteConstraintError } from "@/helpers/apiErrors";
 import { validateRequest } from "@/helpers/validateRequest";
+import { findClient, findClients } from "@/queries/clients";
 import { ClientPayload, clientPayload } from "@/schemas/clients";
 import { ListQuery, listQuery } from "@/schemas/common";
 
@@ -23,29 +23,7 @@ clientsRouter.get(
   "/",
   [validateRequest({ query: listQuery })],
   async (req: express.Request<object, unknown, unknown, ListQuery>, res: express.Response) => {
-    const { skip, take, search } = req.query;
-
-    const dataSource = getAppDataSource();
-
-    let baseQuery: SelectQueryBuilder<Client>;
-
-    if (!search) {
-      baseQuery = dataSource.manager.createQueryBuilder(Client, "client");
-    } else {
-      baseQuery = dataSource.manager.createQueryBuilder(Client, "client").where(
-        // a NULL part would make the whole concatenation NULL
-        "COALESCE(first_name, '') || ' ' || COALESCE(last_name, '') LIKE '%' || :search || '%' " +
-          "OR company_name LIKE '%' || :search || '%'",
-        { search },
-      );
-    }
-
-    const result = await Promise.all([
-      baseQuery.take(take).skip(skip).orderBy("created_at", "DESC").getMany(),
-      baseQuery.getCount(),
-    ]);
-
-    res.json({ data: result[0], totalCount: result[1] } as PaginationResponse<Client>);
+    res.json(await findClients(req.query));
   },
 );
 
@@ -121,10 +99,7 @@ clientsRouter.patch(
 
 clientsRouter.get("/:id", async (req: express.Request, res: express.Response) => {
   const { id } = req.params as Record<string, string>;
-  const dataSource = getAppDataSource();
-  const client = await dataSource.manager.findOneBy(Client, {
-    id,
-  });
+  const client = await findClient(id);
   if (!client) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
   res.json(client);
 });

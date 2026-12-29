@@ -411,6 +411,34 @@ const en: MessageSchema = {
     sendFailed: "The email was not sent because of a technical problem.",
     sent: "The email has been sent.",
   },
+  assistants: {
+    hint: "These AI assistants may read what their user may see, but change nothing.",
+    address: "Address to connect an assistant with:",
+    empty: "No assistant is connected.",
+    turnedOff: "The access for AI assistants is turned off.",
+    loadFailed: "The AI assistants could not be loaded: {error}",
+    user: "User: {userName}",
+    connected: "Connected: {date}",
+    lastUse: "Last used: {date} ({relative})",
+    disconnect: "Disconnect",
+    disconnected: "The assistant was disconnected",
+    disconnectMessage:
+      "“{name}” ({id}) of {userName} will not be able to access the data any more until the assistant is connected again.",
+  },
+  assistantAccess: {
+    title: "Connect an AI assistant",
+    request: "“{name}” would like to access the data of this app.",
+    login: "Uses your login: {userName}",
+    canRead: "May read clients, orders, documents and articles as far as you may see them",
+    cannotChange: "May not change, delete or send anything",
+    recipient:
+      "The data it reads, including that of the clients, goes to {host}. Only allow this if you are connecting the assistant yourself right now.",
+    recipientLocal:
+      "The data it reads, including that of the clients, goes to a program on this device. Only allow this if you are connecting the assistant yourself right now.",
+    allow: "Allow",
+    invalid: "This request is not valid. Please connect the assistant again.",
+    notAllowed: "Your login cannot connect AI assistants.",
+  },
   debug: {
     title: "Debug",
     adminOnly: "This page is for system administration only.",
@@ -419,6 +447,7 @@ const en: MessageSchema = {
       fail2ban: "fail2ban",
       activity: "Activity",
       sql: "SQL",
+      assistants: "AI assistants",
     },
     rowCount: "{count} row | {count} rows",
     logs: {

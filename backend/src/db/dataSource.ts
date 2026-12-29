@@ -2,6 +2,7 @@ import { DataSource, DataSourceOptions } from "typeorm";
 
 import { DB_PATH } from "@/config";
 import { Article } from "@/db/entities/article";
+import { AssistantConnection } from "@/db/entities/assistant_connection";
 import { Client } from "@/db/entities/client";
 import { CreditNote } from "@/db/entities/credit_note";
 import {
@@ -45,6 +46,7 @@ export function getDataSourceConfig(path: string) {
       OfferDocumentItem,
       CreditNoteDocumentItem,
       LastPageLoad,
+      AssistantConnection,
     ],
     migrations: ["./dist/src/migrations/*"],
   } as DataSourceOptions;

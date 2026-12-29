@@ -421,6 +421,34 @@ export default {
     sendFailed: "Die E-Mail wurde nicht versandt. Es gab ein technisches Problem.",
     sent: "Die E-Mail wurde versandt.",
   },
+  assistants: {
+    hint: "Diese KI-Assistenten dürfen lesen, was der jeweilige Benutzer sehen darf, aber nichts ändern.",
+    address: "Adresse zum Verbinden eines Assistenten:",
+    empty: "Es ist kein Assistent verbunden.",
+    turnedOff: "Der Zugriff für KI-Assistenten ist ausgeschaltet.",
+    loadFailed: "Die KI-Assistenten konnten nicht geladen werden: {error}",
+    user: "Benutzer: {userName}",
+    connected: "Verbunden: {date}",
+    lastUse: "Zuletzt benutzt: {date} ({relative})",
+    disconnect: "Trennen",
+    disconnected: "Der Assistent wurde getrennt",
+    disconnectMessage:
+      "„{name}“ ({id}) von {userName} kann danach nicht mehr auf die Daten zugreifen, bis der Assistent neu verbunden wird.",
+  },
+  assistantAccess: {
+    title: "KI-Assistenten verbinden",
+    request: "„{name}“ möchte auf die Daten dieser App zugreifen.",
+    login: "Verwendet Ihre Anmeldung: {userName}",
+    canRead: "Darf Kunden, Aufträge, Dokumente und Artikel lesen, soweit Sie diese sehen dürfen",
+    cannotChange: "Darf nichts ändern, löschen oder versenden",
+    recipient:
+      "Die gelesenen Daten, auch die der Kunden, gehen an {host}. Erlauben Sie das nur, wenn Sie den Assistenten gerade selbst verbinden.",
+    recipientLocal:
+      "Die gelesenen Daten, auch die der Kunden, gehen an ein Programm auf diesem Gerät. Erlauben Sie das nur, wenn Sie den Assistenten gerade selbst verbinden.",
+    allow: "Erlauben",
+    invalid: "Diese Anfrage ist ungültig. Bitte verbinden Sie den Assistenten noch einmal.",
+    notAllowed: "Mit Ihrer Anmeldung können keine KI-Assistenten verbunden werden.",
+  },
   debug: {
     title: "Debug",
     adminOnly: "Diese Seite ist nur für die Systemadministration.",
@@ -429,6 +457,7 @@ export default {
       fail2ban: "fail2ban",
       activity: "Aktivität",
       sql: "SQL",
+      assistants: "KI-Assistenten",
     },
     rowCount: "{count} Zeile | {count} Zeilen",
     logs: {

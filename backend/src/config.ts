@@ -81,6 +81,48 @@ export const READONLY_USER = parseOptionalUser(
   { name: "READONLY_USERNAME", password: "READONLY_PASSWORD" },
   [...REQUIRED_USER_NAMES, ...(SYSADMIN_USER ? [SYSADMIN_USER.name] : [])],
 );
+
+const LOOPBACK_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
+
+/** Whether the URL leads to the computer it is opened on, where plain HTTP is safe. */
+export function isLoopbackUrl(url: URL): boolean {
+  return url.protocol === "http:" && LOOPBACK_HOSTS.includes(url.hostname);
+}
+
+export interface McpConfig {
+  /** The address AI assistants reach the app at, without a path or trailing slash. */
+  publicUrl: string;
+  /** Signs the tokens of the assistants. */
+  secret: string;
+  /** The hosts of the assistants that may be connected; programs on the user's own computer always may. */
+  redirectHosts: string[];
+}
+
+/** Parses the access of AI assistants, which is off without `MCP_PUBLIC_URL`. */
+export function parseMcpConfig(env: Record<string, string | undefined>): McpConfig | undefined {
+  const { MCP_PUBLIC_URL, MCP_SECRET, MCP_REDIRECT_HOSTS } = env;
+  if (!MCP_PUBLIC_URL) return undefined;
+
+  const url = URL.canParse(MCP_PUBLIC_URL) ? new URL(MCP_PUBLIC_URL) : undefined;
+  const isOrigin = url && [url.origin, `${url.origin}/`].includes(MCP_PUBLIC_URL);
+  if (!isOrigin || !(url.protocol === "https:" || isLoopbackUrl(url))) {
+    throw new Error(
+      "MCP_PUBLIC_URL must be an https address without a path (http only for localhost)",
+    );
+  }
+  if (!MCP_SECRET || MCP_SECRET.length < 32) {
+    throw new Error("MCP_PUBLIC_URL needs an MCP_SECRET of at least 32 characters");
+  }
+  return {
+    publicUrl: url.origin,
+    secret: MCP_SECRET,
+    redirectHosts: (MCP_REDIRECT_HOSTS || "claude.ai,claude.com,chatgpt.com")
+      .split(",")
+      .map((host) => host.trim().toLowerCase()),
+  };
+}
+export const MCP_CONFIG = parseMcpConfig(process.env);
+
 // The application log, written by the process manager (PM2) in production and by `make start-be` locally.
 // Relative paths resolve against the working directory, which is the app folder under PM2.
 export const LOG_FILE_PATH = process.env.LOG_FILE_PATH || "app.log";

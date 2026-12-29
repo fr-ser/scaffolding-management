@@ -272,6 +272,7 @@ The page at `/debug` shows the same in the browser, but only to the system admin
 - "Logs": the application and the cron log with the filters above, and a button to download the result
 - "fail2ban": the failed logins, configuration and banned addresses of each [fail2ban](#fail2ban) jail
 - "SQL": read-only queries (Ctrl/Cmd + Enter runs them)
+- "KI-Assistenten": the connected [AI assistants](#ai-assistants-over-mcp), with a button to disconnect each
 
 ## CRON
 
@@ -348,6 +349,7 @@ The app itself does not limit failed logins.
 - `scaffolding` jail: 10 rejected app logins within an hour block the IP address on the ports of the app, so someone who mistyped the app password can still log in over SSH to lift the ban.
   It reads the request lines with the user `invalid-credentials` and status 401 in the `app.log` of production and UAT.
   The browser's first request without credentials and the rejection that completes a logout do not count.
+  The rejected tokens of [AI assistants](#ai-assistants-over-mcp) do not count either: they expire every hour, and a ban would lock out all users of the assistant, as it connects from the servers of its provider.
 - `scaffolding-scanner` jail: 3 requests within an hour for paths that the app never serves block the IP address on every port.
   It reads the request lines without credentials in the same logs, for any status (also the redirect of plain HTTP), whose path (not query string) looks for PHP or ASP files, WordPress, dotfiles like `.env` or `.git` (but not `.well-known`, which serves the ACME challenges), `cgi-bin`, phpMyAdmin, database backups and the like, and requests for absolute URLs, which proxy scanners send.
   A user's browser never requests these, and scanners with credentials are counted by the `scaffolding` jail.
@@ -387,6 +389,38 @@ The "fail2ban" tab of the [debug page](#debug-page) and `GET /api/fail2ban/statu
 A jail with more than 5 banned addresses lists only the addresses; `fail2ban-client get <jail> banip --with-time` prints when their bans end.
 The settings are the lines of `jail.local` and `jail.d/*.local` in `/etc/fail2ban`: `[DEFAULT]` applies to all jails, the section of the jail overrides it, and the last of several lines for the same setting counts.
 A change of these files shows up there before `make fail2ban-reload` applies it.
+
+## AI assistants over MCP
+
+[AI assistants](../README.md#ai-assistants) are off until these variables are set in `~/apps/data/scaffolding/.env` and the app is restarted with `pm2 restart scaffolding`:
+
+- `MCP_PUBLIC_URL=https://<domain>`: the address of the app without a path.
+  Assistants in the cloud connect from the servers of their provider, so the app must be reachable from the internet over HTTPS; Claude only connects to port 443.
+- `MCP_SECRET=<random secret>`: signs the tokens of the assistants, at least 32 characters, e.g. from `openssl rand -hex 32`.
+  It is needed only here and nobody has to type it in.
+  A new secret disconnects all assistants.
+- `MCP_REDIRECT_HOSTS` (optional): the hosts that assistants may return to after the login, comma-separated, by default `claude.ai,claude.com,chatgpt.com`.
+  This keeps strangers from tricking a user into connecting an assistant of theirs.
+  It replaces the default, so list Claude and ChatGPT too if they should keep working.
+  Programs on the user's own computer (`http://localhost`) are always allowed.
+
+Without `MCP_PUBLIC_URL` no assistant has access and all endpoints for assistants answer `404`.
+
+To connect an assistant:
+
+- Claude app (web, desktop or phone): add a custom connector with the address `https://<domain>/api/mcp`.
+- Claude Code: `claude mcp add --transport http scaffolding https://<domain>/api/mcp`, then log in with `/mcp`.
+- Other assistants: add a remote MCP server with the same address and OAuth as the login; they need to support dynamic client registration.
+
+The "KI-Assistenten" tab of the [debug page](#debug-page) lists the connected assistants of all users with their last use and disconnects them.
+It needs the optional login of the [system administrator](../README.md#roles).
+Without it, only a new password of the user, a new `MCP_SECRET` or 30 days without use end the access.
+
+One user can connect several assistants, so the log names each one with the start of its id, which the debug page shows too:
+
+- `/api/logs?grep=Tool%20` lists each use of a tool, e.g. `Tool search_clients for <user> via "Claude" (3f2a91c4)`, but not what was searched for.
+- `/api/logs?grep=assistant%20%22` lists when an assistant was connected, got new tokens or was disconnected.
+- `/api/logs?grep=3f2a91c4` lists everything about one assistant.
 
 ## Updating Node.js
 
@@ -436,6 +470,7 @@ scp -P ${SSH_PORT} .env.development ${SSH_USER}@${SSH_ADDRESS}:~/apps/uat-scaffo
 ```
 
 Then edit that `.env` on the server: set `STATIC_FILE_ROOT=./dist/static`, adjust the ports and database name if needed, and replace the users and passwords of `.env.development`, which are public.
+Remove its `MCP_PUBLIC_URL` too, or set the address of UAT and a new `MCP_SECRET` to try out [AI assistants](#ai-assistants-over-mcp).
 
 For HTTPS, set `USE_HTTPS=true` and copy the `HTTPS_*_PATH` lines from the production `.env`: the certificate is valid for the domain on any port.
 Plain HTTP requests on the `HTTP_PORT` of UAT are then redirected to its `HTTPS_PORT`, like in production, and the [certbot hook](#cron) restarts UAT after a renewal.

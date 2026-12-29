@@ -8,6 +8,7 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
 import ActivityOverview from "@/components/debug/ActivityOverview.vue";
+import AssistantConnections from "@/components/debug/AssistantConnections.vue";
 import DebugLogs from "@/components/debug/DebugLogs.vue";
 import Fail2banOverview from "@/components/debug/Fail2banOverview.vue";
 import SqlQuery from "@/components/debug/SqlQuery.vue";
@@ -20,6 +21,9 @@ const canViewPage = computed(() => userStore.permissions.includes(UserPermission
 const canViewLogs = computed(() => userStore.permissions.includes(UserPermissions.LOGS_VIEW));
 const canQueryDatabase = computed(() =>
   userStore.permissions.includes(UserPermissions.DATABASE_QUERY),
+);
+const canManageAssistants = computed(() =>
+  userStore.permissions.includes(UserPermissions.ASSISTANTS_MANAGE),
 );
 // the activity is the overview, so the page opens with it; it needs the database
 const firstTab = computed(() => (canQueryDatabase.value ? "activity" : "logs"));
@@ -36,6 +40,7 @@ const firstTab = computed(() => (canQueryDatabase.value ? "activity" : "logs"));
         <Tab value="logs">{{ t("debug.tabs.logs") }}</Tab>
         <Tab v-if="canViewLogs" value="fail2ban">{{ t("debug.tabs.fail2ban") }}</Tab>
         <Tab v-if="canQueryDatabase" value="sql">{{ t("debug.tabs.sql") }}</Tab>
+        <Tab v-if="canManageAssistants" value="assistants">{{ t("debug.tabs.assistants") }}</Tab>
       </TabList>
       <TabPanels>
         <TabPanel v-if="canQueryDatabase" value="activity">
@@ -49,6 +54,9 @@ const firstTab = computed(() => (canQueryDatabase.value ? "activity" : "logs"));
         </TabPanel>
         <TabPanel v-if="canQueryDatabase" value="sql">
           <SqlQuery />
+        </TabPanel>
+        <TabPanel v-if="canManageAssistants" value="assistants">
+          <AssistantConnections />
         </TabPanel>
       </TabPanels>
     </Tabs>
