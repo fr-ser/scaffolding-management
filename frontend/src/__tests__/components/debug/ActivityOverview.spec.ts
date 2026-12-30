@@ -48,11 +48,10 @@ describe("ActivityOverview", () => {
     // only the clock: the promises of the requests must still resolve
     vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
     vi.mocked(getDatabaseOverview).mockResolvedValue([
-      // two days and one hour ago
-      { table: "client", count: 1234, last_created_at: (NOW - 49 * 3600_000) / 1000 },
-      { table: "article", count: 0, last_created_at: null },
-      { table: "order", count: 5, last_created_at: (NOW - 30 * 60_000) / 1000 },
-      { table: "new_table", count: 1, last_created_at: (NOW - 3 * 3600_000) / 1000 },
+      { table: "order", count: 5, last_updated_at: (NOW - 30 * 60_000) / 1000 },
+      { table: "article", count: 0, last_updated_at: null },
+      { table: "client", count: 1234, last_updated_at: (NOW - 10 * 60_000) / 1000 },
+      { table: "new_table", count: 1, last_updated_at: (NOW - 2 * 3600_000) / 1000 },
     ]);
     vi.mocked(getLastPageLoads).mockResolvedValue([
       iPhone,
@@ -125,7 +124,7 @@ describe("ActivityOverview", () => {
     expect(wrapper.find('[data-testid="database-activity"]').exists()).toBe(true);
   });
 
-  it("loads the overview and shows when the newest row was created in German time", async () => {
+  it("loads the overview and shows the latest change in German time", async () => {
     const wrapper = mountComponent();
     await flushPromises();
 
@@ -135,15 +134,15 @@ describe("ActivityOverview", () => {
       "Daten",
       "Tabelle",
       "Anzahl",
-      "Zuletzt erstellt",
+      "Zuletzt geändert",
     ]);
     expect(tableRows(wrapper, "database-activity")).toEqual([
-      // the most recently created first, empty tables last
-      ["Aufträge", "order", "5", "Zuletzt erstellt: 16.12.2026, 12:30 (vor 30 Minuten)"],
+      // the most recently changed first, empty tables last
+      ["Kunden", "client", "1.234", "Zuletzt geändert: 16.12.2026, 12:50 (vor 10 Minuten)"],
+      ["Aufträge", "order", "5", "Zuletzt geändert: 16.12.2026, 12:30 (vor 30 Minuten)"],
       // a table without a label is named by its table name
-      ["new_table", "new_table", "1", "Zuletzt erstellt: 16.12.2026, 10:00 (vor 3 Stunden)"],
-      ["Kunden", "client", "1.234", "Zuletzt erstellt: 14.12.2026, 12:00 (vor 2 Tagen)"],
-      ["Artikel", "article", "0", "Zuletzt erstellt: –"],
+      ["new_table", "new_table", "1", "Zuletzt geändert: 16.12.2026, 11:00 (vor 2 Stunden)"],
+      ["Artikel", "article", "0", "Zuletzt geändert: –"],
     ]);
   });
 
@@ -151,7 +150,7 @@ describe("ActivityOverview", () => {
     const wrapper = mountComponent();
     await flushPromises();
     vi.mocked(getDatabaseOverview).mockResolvedValue([
-      { table: "client", count: 1235, last_created_at: NOW / 1000 },
+      { table: "client", count: 1235, last_updated_at: NOW / 1000 },
     ]);
     vi.mocked(getLastPageLoads).mockResolvedValue([{ ...iPhone, updated_at: NOW / 1000 }]);
 
@@ -162,7 +161,7 @@ describe("ActivityOverview", () => {
     expect(getLastPageLoads).toHaveBeenCalledTimes(2);
     expect(tableRows(wrapper, "user-activity")[0][1]).toBe("16.12.2026, 13:00 (gerade eben)");
     expect(tableRows(wrapper, "database-activity")).toEqual([
-      ["Kunden", "client", "1.235", "Zuletzt erstellt: 16.12.2026, 13:00 (gerade eben)"],
+      ["Kunden", "client", "1.235", "Zuletzt geändert: 16.12.2026, 13:00 (gerade eben)"],
     ]);
   });
 

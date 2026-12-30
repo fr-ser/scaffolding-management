@@ -9,6 +9,7 @@ import { DocumentKind } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import { copyItems, copyOrderData, getNextDocumentId } from "@/helpers/documents";
+import { markOrderAsChanged } from "@/mutations/orders";
 import { CreditNoteValidationError, buildZugferdCreditNoteData } from "@/pdf/zugferd";
 import { CreditNoteCreatePayload, CreditNoteUpdatePayload } from "@/schemas/orders";
 
@@ -47,6 +48,7 @@ export async function createCreditNote(payload: CreditNoteCreatePayload): Promis
       payload.referenced_invoice_document_ids,
     );
     await transactionalEntityManager.insert(CreditNote, creditNote);
+    await markOrderAsChanged(transactionalEntityManager, payload.order_id);
 
     await transactionalEntityManager.insert(
       CreditNoteItem,
@@ -66,7 +68,7 @@ export async function updateCreditNote(
   const creditNoteWithoutItems = { ...payload, items: undefined, id };
 
   await dataSource.transaction(async (transactionalEntityManager) => {
-    // save() would insert a missing record instead of failing
+    // update() ignores a missing record instead of failing
     if (
       !(await transactionalEntityManager.existsBy(CreditNote, { id: creditNoteWithoutItems.id }))
     ) {
@@ -85,7 +87,9 @@ export async function updateCreditNote(
         await checkReferencedInvoiceDocuments(transactionalEntityManager, orderId, ids);
       }
     }
-    await transactionalEntityManager.save(CreditNote, creditNoteWithoutItems);
+    // unlike save(), update() also writes unchanged values, so that the trigger sets updated_at
+    // when only the items change
+    await transactionalEntityManager.update(CreditNote, id, creditNoteWithoutItems);
 
     if (payload.items == null) return;
 

@@ -1,3 +1,5 @@
+import { EntityManager } from "typeorm";
+
 import { getAppDataSource } from "@/db";
 import { Order } from "@/db/entities/order";
 import { ErrorCode } from "@/global/types/backendTypes";
@@ -23,4 +25,10 @@ export async function updateOrder(id: string, payload: OrderUpdatePayload): Prom
   const { manager } = getAppDataSource();
   if (!(await manager.existsBy(Order, { id }))) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
   if (Object.keys(payload).length > 0) await manager.update(Order, id, payload);
+}
+
+/** Adding a sub-order (e.g. an invoice) counts as a change of its order. */
+export async function markOrderAsChanged(manager: EntityManager, id: string): Promise<void> {
+  // any update makes the trigger set updated_at
+  await manager.update(Order, id, { id });
 }

@@ -7,6 +7,7 @@ import { DocumentKind } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { ApiError, isSQLiteConstraintErrorOnColumn } from "@/helpers/apiErrors";
 import { copyItems, copyOrderData, getNextDocumentId } from "@/helpers/documents";
+import { markOrderAsChanged } from "@/mutations/orders";
 import { buildZugferdInvoiceData, validateZugferdInvoiceData } from "@/pdf/zugferd";
 import { InvoiceCreatePayload, InvoiceUpdatePayload } from "@/schemas/orders";
 
@@ -20,6 +21,7 @@ export async function createInvoice(payload: InvoiceCreatePayload): Promise<Invo
 
   await dataSource.transaction(async (transactionalEntityManager) => {
     await transactionalEntityManager.insert(Invoice, invoice);
+    await markOrderAsChanged(transactionalEntityManager, payload.order_id);
 
     await transactionalEntityManager.insert(
       InvoiceItem,
@@ -36,11 +38,13 @@ export async function updateInvoice(id: number, payload: InvoiceUpdatePayload): 
   const invoiceWithoutItems = { ...payload, items: undefined, id };
 
   await dataSource.transaction(async (transactionalEntityManager) => {
-    // save() would insert a missing record instead of failing
+    // update() ignores a missing record instead of failing
     if (!(await transactionalEntityManager.existsBy(Invoice, { id: invoiceWithoutItems.id }))) {
       throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
     }
-    await transactionalEntityManager.save(Invoice, invoiceWithoutItems);
+    // unlike save(), update() also writes unchanged values, so that the trigger sets updated_at
+    // when only the items change
+    await transactionalEntityManager.update(Invoice, id, invoiceWithoutItems);
 
     if (payload.items == null) return;
 

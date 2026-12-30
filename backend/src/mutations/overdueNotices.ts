@@ -7,6 +7,7 @@ import { DocumentKind } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { ApiError, isSQLiteConstraintErrorOnColumn } from "@/helpers/apiErrors";
 import { copyOrderData, getNextDocumentId } from "@/helpers/documents";
+import { markOrderAsChanged } from "@/mutations/orders";
 import { OverdueNoticeCreatePayload, OverdueNoticeUpdatePayload } from "@/schemas/orders";
 
 // Shared by the API and the tools of the AI assistants.
@@ -50,6 +51,7 @@ export async function createOverdueNotice(
       payload.invoice_documents,
     );
     await transactionalEntityManager.insert(OverdueNotice, overdueNotice);
+    await markOrderAsChanged(transactionalEntityManager, payload.order_id);
     await transactionalEntityManager
       .createQueryBuilder()
       .relation(OverdueNotice, "invoice_documents")
@@ -86,9 +88,9 @@ export async function updateOverdueNotice(
       );
     }
 
-    if (Object.keys(payloadWithoutDocuments).length > 0) {
-      await transactionalEntityManager.update(OverdueNotice, id, payloadWithoutDocuments);
-    }
+    // with the id there is always a value to write, so that the trigger sets updated_at when only the
+    // invoice documents change
+    await transactionalEntityManager.update(OverdueNotice, id, { ...payloadWithoutDocuments, id });
     if (invoiceDocuments !== undefined) {
       await transactionalEntityManager
         .createQueryBuilder()

@@ -3,8 +3,25 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { READONLY_USER, SYSADMIN_USER, USER_ADMIN_NAME, USER_EMPLOYEE_NAME } from "@/config";
 import { Client } from "@/db/entities/client";
 import { LastPageLoad } from "@/db/entities/last_page_load";
+import { Order } from "@/db/entities/order";
+import {
+  ArticleKind,
+  OfferStatus,
+  OverdueNoticeLevel,
+  OverdueNoticePaymentStatus,
+  PaymentStatus,
+} from "@/global/types/appTypes";
+import { DatabaseOverviewEntry } from "@/global/types/backendTypes";
 import { useTestApp } from "@/tests/api-utils";
-import { getClient } from "@/tests/factories";
+import {
+  getClient,
+  getCreditNote,
+  getInvoice,
+  getInvoiceDocument,
+  getOffer,
+  getOrder,
+  getOverdueNotice,
+} from "@/tests/factories";
 
 describe("Database overview route", () => {
   const app = useTestApp();
@@ -15,8 +32,9 @@ describe("Database overview route", () => {
 
   beforeAll(async () => {
     const repository = app.dataSource.getRepository(Client);
-    await repository.save(getClient({ created_at: 1_700_000_000 }));
-    await repository.save(getClient({ created_at: 1_800_000_000.5 }));
+    // the row that was changed last is not the newest one
+    await repository.save(getClient({ created_at: 1_700_000_000, updated_at: 1_850_000_000.5 }));
+    await repository.save(getClient({ created_at: 1_800_000_000.5, updated_at: 1_800_000_000.5 }));
     await repository.save(getClient({ created_at: 1_600_000_000 }));
   });
 
@@ -29,23 +47,142 @@ describe("Database overview route", () => {
     }
   });
 
-  test("returns the count and newest creation time of each major entity", async () => {
+  test("returns the count and the latest change of each major entity", async () => {
     const response = await getOverview();
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(response.body).toEqual([
-      { table: "client", count: 3, last_created_at: 1_800_000_000.5 },
-      { table: "article", count: 0, last_created_at: null },
-      { table: "order", count: 0, last_created_at: null },
-      { table: "offer", count: 0, last_created_at: null },
-      { table: "invoice", count: 0, last_created_at: null },
-      { table: "credit_note", count: 0, last_created_at: null },
-      { table: "overdue_notice", count: 0, last_created_at: null },
-      { table: "offer_document", count: 0, last_created_at: null },
-      { table: "invoice_document", count: 0, last_created_at: null },
-      { table: "credit_note_document", count: 0, last_created_at: null },
-      { table: "overdue_notice_document", count: 0, last_created_at: null },
+      { table: "client", count: 3, last_updated_at: 1_850_000_000.5 },
+      { table: "article", count: 0, last_updated_at: null },
+      { table: "order", count: 0, last_updated_at: null },
+      { table: "offer", count: 0, last_updated_at: null },
+      { table: "invoice", count: 0, last_updated_at: null },
+      { table: "credit_note", count: 0, last_updated_at: null },
+      { table: "overdue_notice", count: 0, last_updated_at: null },
+      { table: "offer_document", count: 0, last_updated_at: null },
+      { table: "invoice_document", count: 0, last_updated_at: null },
+      { table: "credit_note_document", count: 0, last_updated_at: null },
+      { table: "overdue_notice_document", count: 0, last_updated_at: null },
     ]);
+  });
+});
+
+describe("Changes in the database overview", () => {
+  const app = useTestApp();
+
+  async function getLastUpdatedAt(table: string): Promise<number> {
+    const { body } = await app.send("api/database/overview", { userName: SYSADMIN_USER!.name });
+    return body.find((entry: DatabaseOverviewEntry) => entry.table === table).last_updated_at;
+  }
+
+  test("include a new record", async () => {
+    const before = Date.now() / 1000;
+    const { status } = await app.send("api/clients", {
+      method: "POST",
+      body: { last_name: "New client" },
+    });
+    expect(status).toBe(200);
+    // the clock of SQLite may be behind by a few milliseconds
+    expect(await getLastUpdatedAt("client")).toBeGreaterThan(before - 1);
+  });
+
+  // the factories store 1 as updated_at
+  test.each([
+    { table: "offer", path: "offers", create: getOffer },
+    { table: "invoice", path: "invoices", create: getInvoice },
+    { table: "credit_note", path: "credit_notes", create: getCreditNote },
+  ])("include an edit of only the items of $table", async ({ table, path, create }) => {
+    const { id } = await create({}, app.dataSource);
+    expect(await getLastUpdatedAt(table)).toBe(1);
+
+    const item = { kind: ArticleKind.heading, title: "New title", description: "New text" };
+    const response = await app.send(`api/orders/${path}/${id}`, {
+      method: "PATCH",
+      body: { items: [item] },
+    });
+
+    expect(response.status).toBe(200);
+    expect(await getLastUpdatedAt(table)).toBeGreaterThan(1);
+  });
+
+  test("include an edit of only the invoice documents of an overdue notice", async () => {
+    const order = await getOrder({}, app.dataSource);
+    const { id } = await getOverdueNotice({ order }, app.dataSource);
+    const invoiceDocument = await getInvoiceDocument({ order_id: order.id }, app.dataSource);
+    expect(await getLastUpdatedAt("overdue_notice")).toBe(1);
+
+    const response = await app.send(`api/orders/overdue_notices/${id}`, {
+      method: "PATCH",
+      body: { invoice_documents: [invoiceDocument.id] },
+    });
+
+    expect(response.status).toBe(200);
+    expect(await getLastUpdatedAt("overdue_notice")).toBeGreaterThan(1);
+  });
+});
+
+describe("Adding a sub-order", () => {
+  const app = useTestApp();
+
+  test.each([
+    {
+      path: "offers",
+      body: {
+        status: OfferStatus.initial,
+        offer_date: "2026-12-01",
+        offer_valid_until: "2026-12-15",
+        items: [],
+      },
+    },
+    {
+      path: "invoices",
+      body: {
+        status: PaymentStatus.initial,
+        invoice_date: "2026-12-01",
+        payment_target: "2026-12-15",
+        service_dates: ["2026-12-01"],
+        items: [],
+      },
+    },
+    {
+      path: "credit_notes",
+      body: { status: PaymentStatus.initial, credit_date: "2026-12-01", items: [] },
+      references: "referenced_invoice_document_ids",
+    },
+    {
+      path: "overdue_notices",
+      body: {
+        notice_date: "2026-12-01",
+        payments_until: "2026-12-01",
+        payment_target: "2026-12-15",
+        payment_status: OverdueNoticePaymentStatus.initial,
+        notice_level: OverdueNoticeLevel.first,
+        notice_costs: 1,
+      },
+      references: "invoice_documents",
+    },
+  ])("($path) changes only its own order", async ({ path, body, references }) => {
+    // the factories store 1 as updated_at
+    const order = await getOrder({}, app.dataSource);
+    const otherOrder = await getOrder({}, app.dataSource);
+    const invoiceDocument = await getInvoiceDocument(
+      { id: `document-${path}`, order_id: order.id },
+      app.dataSource,
+    );
+
+    const response = await app.send(`api/orders/${path}`, {
+      method: "POST",
+      body: {
+        ...body,
+        order_id: order.id,
+        ...(references && { [references]: [invoiceDocument.id] }),
+      },
+    });
+
+    expect(response.status).toBe(200);
+    const repository = app.dataSource.getRepository(Order);
+    expect((await repository.findOneByOrFail({ id: order.id })).updated_at).toBeGreaterThan(1);
+    expect((await repository.findOneByOrFail({ id: otherOrder.id })).updated_at).toBe(1);
   });
 });
 
