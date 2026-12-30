@@ -217,8 +217,8 @@ describe("tools of AI assistants", () => {
     "get_client",
     "get_document",
     "get_order",
-    "list_overdue_orders",
-    "list_prepared_orders",
+    "report_overdue_orders",
+    "report_prepared_orders",
     "search_clients",
     "search_documents",
     "search_orders",
@@ -280,10 +280,10 @@ describe("tools of AI assistants", () => {
       client: { id: owner.id },
       invoices: [{ id: invoice.id, items: [] }],
     });
-    expect(await call("list_overdue_orders")).toMatchObject(
+    expect(await call("report_overdue_orders")).toMatchObject(
       list({ id: order.id, invoices: [{ id: invoice.id }] }),
     );
-    expect(await call("list_prepared_orders", { limit: 1, page: 3 })).toEqual({
+    expect(await call("report_prepared_orders", { limit: 1, page: 3 })).toEqual({
       data: [],
       totalCount: 2,
     });
@@ -365,7 +365,7 @@ describe("tools of AI assistants", () => {
     ["a misspelled filter", "search_orders", { client_id: "K1" }, "client_id"],
     ["a filter that does not exist", "search_orders", { status: "Gesperrt" }, "status"],
     ["an empty filter", "search_orders", { clientId: " " }, "clientId"],
-    ["a filter of a tool without one", "list_overdue_orders", { clientId: "K1" }, "clientId"],
+    ["a filter of a tool without one", "report_overdue_orders", { clientId: "K1" }, "clientId"],
     ["a search that is too long", "search_clients", { search: "x".repeat(201) }, "search"],
   ])("reject %s and name it", async (_, name, args, field) => {
     const { client, call } = await connectMcpClient(app);
