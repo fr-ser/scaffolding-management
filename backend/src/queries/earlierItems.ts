@@ -72,7 +72,8 @@ export async function findEarlierItems({
     if (others) others.push(item);
     else itemsByTitle.set(key, [item]);
   }
-  const earlierItems = [...itemsByTitle.values()];
+  // the usual titles win over equally good matches that were charged only once, e.g. "Standzeit" over "Standzeit House 13"
+  const earlierItems = [...itemsByTitle.values()].sort((a, b) => b.length - a.length);
   const findByTitle = createSimilarSearch(earlierItems, ([latest]) => latest.title);
   // only prepared if it is needed, as the descriptions have far more words than the titles
   let findByDescription: typeof findByTitle | undefined;
