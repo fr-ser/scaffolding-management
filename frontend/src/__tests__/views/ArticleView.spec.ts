@@ -1,5 +1,6 @@
 import { flushPromises, shallowMount } from "@vue/test-utils";
 import { beforeEach, expect, test, vi } from "vitest";
+import { createMemoryHistory, createRouter } from "vue-router";
 
 import { getArticles } from "@/backendClient";
 import ArticleItem from "@/components/articles/ArticleItem.vue";
@@ -21,7 +22,16 @@ beforeEach(() => {
 });
 
 test("keeps the articles with unsaved changes when the list is loaded again", async () => {
-  const wrapper = shallowMount(ArticleView);
+  const wrapper = shallowMount(ArticleView, {
+    global: {
+      plugins: [
+        createRouter({
+          history: createMemoryHistory(),
+          routes: [{ path: "/", component: ArticleView }],
+        }),
+      ],
+    },
+  });
   await flushPromises();
   const getItems = () => wrapper.findAllComponents(ArticleItem);
   const getTitles = () => getItems().map((item) => item.props("article").title);

@@ -87,8 +87,9 @@ export async function issueDocument(page: Page) {
 export async function findDocument(page: Page, orderTitle: string, kind: RegExp) {
   await page.goto(getDocumentListPath());
   await page.getByPlaceholder("Suche").fill(orderTitle);
-  await expect(page.getByText(kind)).toHaveCount(1);
-  return page.getByText(kind).locator("../..");
+  const card = page.getByTestId("document-card").filter({ hasText: kind });
+  await expect(card).toHaveCount(1);
+  return card;
 }
 
 export async function deleteDocument(page: Page, orderTitle: string, kind: RegExp) {

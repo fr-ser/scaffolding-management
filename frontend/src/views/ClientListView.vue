@@ -27,7 +27,13 @@ const editButtonText = computed(() => {
 
 const confirm = useConfirmations();
 const notifications = useNotifications();
-const { items: clientsList, search, hasMore, load, loadMore } = usePaginatedList(getClients);
+const {
+  items: clientsList,
+  search,
+  hasMore,
+  load,
+  loadMore,
+} = usePaginatedList(getClients, { isKeptInUrl: true });
 
 function getClientLabel(client: Client) {
   let label = "";

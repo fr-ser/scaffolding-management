@@ -158,7 +158,7 @@ export default {
     loadMoreOrders: "Weitere Aufträge laden",
   },
   orders: {
-    searchPlaceholder: "Suche (ID, Bauvorhaben oder Kunde)",
+    searchPlaceholder: "Suche (ID, Bauvorhaben, Kunde oder Dokumentnummer)",
     create: "Auftrag anlegen",
     createAriaLabel: "Neuen Auftrag anlegen",
     loadMore: "Weitere Aufträge laden",
@@ -376,6 +376,7 @@ export default {
     loadMore: "Weitere Aufträge laden",
   },
   documents: {
+    searchPlaceholder: "Suche (Nummer, Bauvorhaben oder Kunde)",
     saveEInvoice: "E-Rechnung speichern",
     savePdf: "PDF speichern",
     showOrder: "Auftrag anzeigen",

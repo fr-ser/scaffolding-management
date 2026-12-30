@@ -289,6 +289,10 @@ describe("tools of AI assistants", () => {
     expect(await call("report_overdue_orders")).toMatchObject(
       list({ id: order.id, invoices: [{ id: invoice.id }] }),
     );
+    expect(await call("report_overdue_orders", { search: "unknown" })).toEqual({
+      data: [],
+      totalCount: 0,
+    });
     expect(await call("report_prepared_orders", { limit: 1, page: 3 })).toEqual({
       data: [],
       totalCount: 2,

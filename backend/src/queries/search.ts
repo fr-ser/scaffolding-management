@@ -19,17 +19,16 @@ export function getSearchPattern(search: string): string {
 }
 
 /**
- * The condition that every word of the search is in the name or company of a client, in any order,
+ * The condition that every word of the search is in one of the given columns, in any order,
  * as users write "Max Miller" and "Miller Max".
  */
-export function clientNameContains(
-  alias: string,
+export function everyWordContained(
+  columns: string[],
   search: string,
 ): { condition: string; parameters: ObjectLiteral } {
   const words = search.trim().split(/\s+/);
-  const fields = ["first_name", "last_name", "company_name"].map((field) => `${alias}.${field}`);
   const conditions = words.map(
-    (_, index) => `(${fields.map((field) => contains(field, `word${index}`)).join(" OR ")})`,
+    (_, index) => `(${columns.map((column) => contains(column, `word${index}`)).join(" OR ")})`,
   );
   return {
     condition: `(${conditions.join(" AND ")})`,
@@ -38,3 +37,7 @@ export function clientNameContains(
     ),
   };
 }
+
+/** The columns with the name of a client. */
+export const getClientNameColumns = (alias: string) =>
+  ["first_name", "last_name", "company_name"].map((column) => `${alias}.${column}`);

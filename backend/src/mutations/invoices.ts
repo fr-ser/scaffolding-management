@@ -3,7 +3,7 @@ import { InvoiceDocumentItem } from "@/db/entities/document_items";
 import { InvoiceDocument } from "@/db/entities/documents";
 import { Invoice } from "@/db/entities/invoice";
 import { InvoiceItem } from "@/db/entities/order_items";
-import { DocumentKind } from "@/global/types/appTypes";
+import { DocumentKind, PaymentStatus } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { ApiError, isSQLiteConstraintErrorOnColumn } from "@/helpers/apiErrors";
 import { copyItems, copyOrderData, getNextDocumentId } from "@/helpers/documents";
@@ -99,6 +99,9 @@ export async function createInvoiceDocument(id: number): Promise<InvoiceDocument
         InvoiceDocumentItem,
         copyItems(invoice.items, { invoice_document_id: document.id }),
       );
+      if (invoice.status === PaymentStatus.initial) {
+        await transactionalEntityManager.update(Invoice, id, { status: PaymentStatus.open });
+      }
     });
 
     return document;

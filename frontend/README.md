@@ -19,6 +19,12 @@ vue-i18n treats `{`, `}`, `@`, `$` and `|` in a message as syntax, so write them
 
 Numbers and dates keep the German format in every language.
 
+## Lists
+
+The search of a list and the number of loaded entries are kept in the URL (`isKeptInUrl` of `usePaginatedList`), so they are still there after opening an entry and going back.
+A button that returns to a list uses `getReturnPath`, so that it leads to the list as the user left it.
+Opening the list from the navigation starts it anew.
+
 ## Forms
 
 What users see of unsaved changes and drafts is described in the main README (see "Unsaved changes and drafts").

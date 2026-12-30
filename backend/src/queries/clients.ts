@@ -3,7 +3,7 @@ import { Client } from "@/db/entities/client";
 import { PaginationResponse } from "@/global/types/backendTypes";
 import { ListQuery } from "@/schemas/common";
 
-import { clientNameContains } from "./search";
+import { everyWordContained, getClientNameColumns } from "./search";
 
 // Shared by the API and the tools of the AI assistants.
 
@@ -18,7 +18,7 @@ export async function findClients({
     .skip(skip)
     .orderBy("created_at", "DESC");
   if (search) {
-    const { condition, parameters } = clientNameContains("client", search);
+    const { condition, parameters } = everyWordContained(getClientNameColumns("client"), search);
     query.where(condition, parameters);
   }
   const [data, totalCount] = await query.getManyAndCount();

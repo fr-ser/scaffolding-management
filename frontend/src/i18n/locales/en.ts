@@ -155,7 +155,7 @@ const en: MessageSchema = {
     loadMoreOrders: "Load more orders",
   },
   orders: {
-    searchPlaceholder: "Search (ID, construction project or client)",
+    searchPlaceholder: "Search (ID, construction project, client or document number)",
     create: "Create order",
     createAriaLabel: "Create a new order",
     loadMore: "Load more orders",
@@ -368,6 +368,7 @@ const en: MessageSchema = {
     loadMore: "Load more orders",
   },
   documents: {
+    searchPlaceholder: "Search (number, project or client)",
     saveEInvoice: "Save e-invoice",
     savePdf: "Save PDF",
     showOrder: "Show order",

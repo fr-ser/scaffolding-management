@@ -8,7 +8,14 @@ import {
 } from "@/global/types/appTypes";
 import { useTestApp } from "@/tests/api-utils";
 import { clearDatabase } from "@/tests/db";
-import { getInvoice, getOffer, getOrder, getOverdueNotice } from "@/tests/factories";
+import {
+  getClient,
+  getInvoice,
+  getInvoiceDocument,
+  getOffer,
+  getOrder,
+  getOverdueNotice,
+} from "@/tests/factories";
 
 const past = "2020-01-01";
 const future = "2999-01-01";
@@ -161,5 +168,35 @@ describe("Order report routes", () => {
       status: 200,
       body: { totalCount: 1, data: [{ id: orderToFind.id, client: expect.anything() }] },
     });
+  });
+
+  test("the search of the reports only finds orders that belong to them", async () => {
+    const getIds = async (report: string, search: string) => {
+      const response = await app.send(`api/orders/reports/${report}`, { params: { search } });
+      expect(response.status).toBe(200);
+      return response.body.data.map(({ id }: { id: string }) => id);
+    };
+    const client = getClient({ company_name: "Roofs Ltd" });
+    const status = OrderStatus.preparation;
+    const [overdue, other] = [
+      await getOrder({ id: "A1", client, title: "Main Street 5", status }, app.dataSource),
+      await getOrder({ id: "A2", title: "Main Street 7", status }, app.dataSource),
+    ];
+    // the client and title match, but nothing is overdue and the scaffolding is not set up
+    await getOrder(
+      { id: "A3", client, title: "Main Street 9", status: OrderStatus.finished },
+      app.dataSource,
+    );
+    for (const order of [overdue, other]) {
+      await getInvoice({ order, status: PaymentStatus.open, payment_target: past }, app.dataSource);
+    }
+    await getInvoiceDocument({ id: "2026-12-01", order_id: "A1" }, app.dataSource);
+
+    for (const report of ["overdue-orders", "prepared-orders"]) {
+      expect(await getIds(report, "roofs main")).toEqual(["A1"]);
+      expect(await getIds(report, "2026-12-01")).toEqual(["A1"]);
+      expect((await getIds(report, "main street")).sort()).toEqual(["A1", "A2"]);
+      expect(await getIds(report, "unknown")).toEqual([]);
+    }
   });
 });

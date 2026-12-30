@@ -1,11 +1,17 @@
-import { EntityTarget } from "typeorm";
+import { EntityTarget, In } from "typeorm";
 
 import { getAppDataSource } from "@/db";
 import { DocumentKind } from "@/global/types/appTypes";
 import { AnyDocument, PaginationResponse } from "@/global/types/backendTypes";
-import { documentKinds, documentTables } from "@/helpers/documents";
+import { getDocumentTotals } from "@/helpers/documentTotals";
+import { documentKinds, documentTables, findDocuments } from "@/helpers/documents";
 
-import { contains, getSearchPattern } from "./search";
+import { contains, everyWordContained, getSearchPattern } from "./search";
+
+type FoundDocument = AnyDocument & {
+  /** The total amount including the VAT, and for an overdue notice its costs. */
+  gross_amount: number;
+};
 
 interface DocumentSearch {
   skip?: number;
@@ -25,7 +31,7 @@ export async function searchDocuments({
   search,
   clientId,
   kinds = documentKinds,
-}: DocumentSearch): Promise<PaginationResponse<AnyDocument>> {
+}: DocumentSearch): Promise<PaginationResponse<FoundDocument>> {
   const results = await Promise.all(
     kinds.map(async (kind) => {
       const { entity } = documentTables[kind];
@@ -34,8 +40,13 @@ export async function searchDocuments({
         .orderBy("created_at", "DESC")
         .take(skip + take);
       if (search) {
-        query.andWhere(`(${contains("id")} OR ${contains("order_title")})`, {
+        const words = everyWordContained(
+          ["order_title", "client_first_name", "client_last_name", "client_company_name"],
+          search,
+        );
+        query.andWhere(`(${contains("id")} OR ${words.condition})`, {
           search: getSearchPattern(search),
+          ...words.parameters,
         });
       }
       if (clientId) query.andWhere("client_id = :clientId", { clientId });
@@ -44,11 +55,33 @@ export async function searchDocuments({
       return { count, data: documents.map((document) => ({ kind, document }) as AnyDocument) };
     }),
   );
+  const page = results
+    .flatMap(({ data }) => data)
+    .sort((a, b) => b.document.created_at - a.document.created_at)
+    .slice(skip, skip + take);
+  const grossAmounts = await getGrossAmounts(page);
   return {
-    data: results
-      .flatMap(({ data }) => data)
-      .sort((a, b) => b.document.created_at - a.document.created_at)
-      .slice(skip, skip + take),
+    data: page.map((found) => ({ ...found, gross_amount: grossAmounts.get(getKey(found))! })),
     totalCount: results.reduce((sum, { count }) => sum + count, 0),
   };
+}
+
+const getKey = ({ kind, document }: AnyDocument) => `${kind} ${document.id}`;
+
+/** The amounts by the key of the document. */
+async function getGrossAmounts(documents: AnyDocument[]): Promise<Map<string, number>> {
+  const withItems = await Promise.all(
+    documentKinds.map((kind) => {
+      const ids = documents
+        .filter((found) => found.kind === kind)
+        .map(({ document }) => document.id);
+      return ids.length > 0 ? findDocuments(getAppDataSource(), kind, { id: In(ids) }) : [];
+    }),
+  );
+  return new Map(
+    withItems.flat().map((found) => {
+      const totals = getDocumentTotals(found);
+      return [getKey(found), "gross" in totals ? totals.gross : totals.amountDue];
+    }),
+  );
 }

@@ -9,6 +9,7 @@ import type {
   AssistantConnections,
   ClientDevice,
   DatabaseOverviewEntry,
+  DocumentListEntry,
   DropboxFile,
   ErrorCode,
   Fail2banStatus,
@@ -125,6 +126,7 @@ export async function getOrders(
 export async function getOrderReport(
   reportType: ReportType,
   parameters = {} as {
+    search?: string;
     take?: number;
   },
 ): Promise<PaginationResponse<DetailedOrder>> {
@@ -207,9 +209,7 @@ export async function updateOverdueNotice(
 
 export async function getDocuments(
   parameters = {} as { search?: string; take?: number },
-): Promise<
-  PaginationResponse<OfferDocument | OverdueNoticeDocument | InvoiceDocument | CreditNoteDocument>
-> {
+): Promise<PaginationResponse<DocumentListEntry>> {
   const response = await axiosInstance.get(`/api/documents`, { params: parameters });
   return response.data;
 }

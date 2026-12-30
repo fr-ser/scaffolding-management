@@ -22,6 +22,7 @@ import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { ITEM_UNITS } from "@/global/units";
 import { ApiError } from "@/helpers/apiErrors";
 import { addDays, getBusinessDate } from "@/helpers/dates";
+import { getDocumentTotals } from "@/helpers/documentTotals";
 import { findDocuments } from "@/helpers/documents";
 import { parsePayload } from "@/helpers/validateRequest";
 import { createArticle, updateArticle } from "@/mutations/articles";
@@ -57,7 +58,6 @@ import {
   overdueNoticeUpdatePayload,
 } from "@/schemas/orders";
 
-import { getDocumentTotals } from "./documentTotals";
 import { CHANGES_ITEMS, Items, itemChanges, items, mergeItems } from "./items";
 import { ToolConfig, assertFound, clientId, documentKind, id, orderId, reject, text } from "./tool";
 
@@ -604,7 +604,7 @@ export function addWriteTools(addTool: AddWriteTool) {
     {
       title: "Dokument erstellen",
       description:
-        "Issues an offer, invoice, credit note or overdue notice: creates its document, which the client receives and which stays as it is now, and returns it with its number and totals. The app assigns the number. Save all changes first and use it only when the user asks for it. It sends no email and does not change the status.",
+        'Issues an offer, invoice, credit note or overdue notice: creates its document, which the client receives and which stays as it is now, and returns it with its number and totals. The app assigns the number. Save all changes first and use it only when the user asks for it. It sends no email. An offer with the status "-" becomes "Ausgestellt" and an invoice with the status "-" becomes "Ausstehend"; no other status changes.',
       input: {
         kind: documentKind,
         id: numericId.describe(

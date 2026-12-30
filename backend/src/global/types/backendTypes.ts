@@ -28,6 +28,12 @@ export enum UserPermissions {
   LOGS_VIEW = "LOGS_VIEW",
 }
 
+/** A document in the list of documents, without its items. */
+export type DocumentListEntry = AnyDocument["document"] & {
+  /** The total amount including the VAT, and for an overdue notice its costs. */
+  gross_amount: number;
+};
+
 export interface PaginationResponse<T> {
   data: T[];
   totalCount: number;

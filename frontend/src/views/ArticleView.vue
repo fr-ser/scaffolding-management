@@ -37,11 +37,14 @@ const {
   hasMore,
   load,
   loadMore,
-} = usePaginatedList<EditableArticle>(getArticles, (loaded, shown) => [
-  // A search must not remove the forms with unsaved changes.
-  ...shown.filter((article) => unsavedKeys.has(getKey(article))),
-  ...loaded.filter((article) => !unsavedKeys.has(getKey(article))),
-]);
+} = usePaginatedList<EditableArticle>(getArticles, {
+  isKeptInUrl: true,
+  merge: (loaded, shown) => [
+    // A search must not remove the forms with unsaved changes.
+    ...shown.filter((article) => unsavedKeys.has(getKey(article))),
+    ...loaded.filter((article) => !unsavedKeys.has(getKey(article))),
+  ],
+});
 
 function createNewArticle() {
   articlesList.value.unshift({

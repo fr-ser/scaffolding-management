@@ -23,6 +23,7 @@ const savedSubOrder = computed(() => props.form.savedSubOrder.value);
       :kind="form.kind"
       :id="savedSubOrder.id"
       :has-existing-document="Boolean(savedSubOrder.documents?.length)"
+      @created="form.onIssued"
     />
     <div class="grow" />
     <Button
