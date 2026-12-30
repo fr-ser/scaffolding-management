@@ -5,6 +5,8 @@ import { DocumentKind } from "@/global/types/appTypes";
 import { AnyDocument, PaginationResponse } from "@/global/types/backendTypes";
 import { documentKinds, documentTables } from "@/helpers/documents";
 
+import { contains, getSearchPattern } from "./search";
+
 interface DocumentSearch {
   skip?: number;
   take: number;
@@ -32,12 +34,9 @@ export async function searchDocuments({
         .orderBy("created_at", "DESC")
         .take(skip + take);
       if (search) {
-        query.andWhere(
-          "(id LIKE '%' || :search || '%' OR order_title LIKE '%' || :search || '%')",
-          {
-            search: search.trim(),
-          },
-        );
+        query.andWhere(`(${contains("id")} OR ${contains("order_title")})`, {
+          search: getSearchPattern(search),
+        });
       }
       if (clientId) query.andWhere("client_id = :clientId", { clientId });
 

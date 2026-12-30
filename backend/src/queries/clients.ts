@@ -3,6 +3,8 @@ import { Client } from "@/db/entities/client";
 import { PaginationResponse } from "@/global/types/backendTypes";
 import { ListQuery } from "@/schemas/common";
 
+import { contains, getSearchPattern } from "./search";
+
 // Shared by the API and the tools of the AI assistants.
 
 export async function findClients({
@@ -18,9 +20,8 @@ export async function findClients({
   if (search) {
     query.where(
       // a NULL part would make the whole concatenation NULL
-      "COALESCE(first_name, '') || ' ' || COALESCE(last_name, '') LIKE '%' || :search || '%' " +
-        "OR company_name LIKE '%' || :search || '%'",
-      { search },
+      `${contains("COALESCE(first_name, '') || ' ' || COALESCE(last_name, '')")} OR ${contains("company_name")}`,
+      { search: getSearchPattern(search) },
     );
   }
   const [data, totalCount] = await query.getManyAndCount();
