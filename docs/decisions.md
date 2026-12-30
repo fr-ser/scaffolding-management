@@ -115,3 +115,20 @@ This is a risk for every change, so the user has to allow changes at all; a dele
 **Consequences:** An assistant has to name the items it removes, because it may leave some out by mistake.
 A repeated call does not issue a second document, because assistants sometimes repeat a call by mistake; another one of an offer or credit note has to be asked for explicitly.
 The log names the changed record and fields, but not the values, because these can be personal data.
+
+## ADR-011: Separate accesses for coding assistants and chat assistants
+
+**Date:** 2026-12-30
+
+**Decision:** There are two accesses for AI, each for its own use:
+
+- The diagnostics login (`READONLY_*`) is for coding assistants with a shell, such as Claude Code, and for developers.
+  They investigate problems of the app with it: it reads all data, the logs and the database through the API, and changes nothing.
+- MCP (see ADR-009 and ADR-010) is for the users of the app, who work with an assistant in a chat, such as the Claude app.
+  It offers tools for the daily work, acts with the login of the user, and can also change data if the user allows it.
+
+**Context:** A coding assistant can send any request with `curl` and needs the logs and SQL queries to find a problem.
+A chat has no shell, so it needs ready-made tools, and its users need neither logs nor SQL.
+
+**Consequences:** Debug tools are added to the API for the diagnostics login, not as MCP tools; tools for the daily work are added to MCP.
+The separation is about the intended use: Claude Code can connect over MCP too, e.g. to try out the tools.

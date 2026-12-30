@@ -49,7 +49,7 @@ Chrome on Android closes the login prompt when the user switches to another app,
 - The debug tools are for running the app, not for the business: only the system administrator and the diagnostics login may read the logs (`/api/logs`) and the fail2ban status (`/api/fail2ban`) and query the database (`/api/sql`, `/api/database`).
   In the UI only the system administrator sees the debug page.
 - Admin, Partner, Invoicing and the system administrator may connect [AI assistants](#ai-assistants) with their own login.
-- The diagnostics login is a technical login for investigating problems in production through the API, for developers and tools such as a Claude Code cloud session.
+- The diagnostics login is a technical login for investigating problems in production through the API, for developers and coding assistants with a shell, such as Claude Code.
   Its variables are named `READONLY_*`, after what it may do.
   It may only send GET and HEAD requests, plus the few other requests that only read data (the PDF download and SQL queries), so it cannot change data, send emails or upload files.
   It can log in to the UI too, which then shows only what it may read.
@@ -62,7 +62,7 @@ See [Configuration](DEVELOPMENT.md#configuration) for the login variables and [d
 
 Users can connect Claude and other assistants that support MCP (Model Context Protocol) to the app, if it is [turned on](deployment/README.md#ai-assistants-over-mcp).
 The assistant can then answer questions about clients, orders, offers, invoices, credit notes, overdue notices and articles.
-The [diagnostics login](#roles) is something else: a technical login for investigating problems of the app.
+The [diagnostics login](#roles) is something else: a technical login for coding assistants and developers that investigate problems of the app.
 The reasons for the rules below are in [docs/decisions.md](docs/decisions.md).
 
 ### Access
