@@ -6,12 +6,7 @@ import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { getDocumentsByOrder } from "@/backendClient";
-import { DocumentKind } from "@/global/types/appTypes";
-import {
-  type InvoiceDocument,
-  type OfferDocument,
-  type OverdueNoticeDocument,
-} from "@/global/types/entities";
+import { type AnyDocument, getDocumentType } from "@/helpers/documents";
 import { getDocumentViewPath } from "@/helpers/routes";
 
 const props = defineProps<{
@@ -20,18 +15,8 @@ const props = defineProps<{
 
 const { t } = useI18n();
 const visible = ref(false);
-const documents = ref<(OfferDocument | OverdueNoticeDocument | InvoiceDocument)[]>([]);
+const documents = ref<AnyDocument[]>([]);
 const isLoading = ref<boolean>(false);
-
-function getDocumentType(doc: OfferDocument | OverdueNoticeDocument | InvoiceDocument) {
-  if ("offer_id" in doc) {
-    return DocumentKind.offer;
-  } else if ("overdue_notice_id" in doc) {
-    return DocumentKind.overdueNotice;
-  } else {
-    return DocumentKind.invoice;
-  }
-}
 
 async function buttonDocumentFunction() {
   visible.value = true;

@@ -217,7 +217,7 @@ export async function getDocuments(
 export async function getDocumentsByOrder(
   orderId: string,
   parameters = {} as { kind?: DocumentKind; withItems: boolean; unpaid?: boolean },
-): Promise<(OfferDocument | OverdueNoticeDocument | InvoiceDocument)[]> {
+): Promise<(OfferDocument | OverdueNoticeDocument | InvoiceDocument | CreditNoteDocument)[]> {
   const response = await axiosInstance.get(`/api/orders/${orderId}/documents`, {
     params: parameters,
   });

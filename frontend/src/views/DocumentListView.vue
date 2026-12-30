@@ -14,15 +14,8 @@ import useConfirmations from "@/composables/useConfirmations";
 import useNotifications from "@/composables/useNotifications";
 import usePaginatedList from "@/composables/usePaginatedList";
 import { getDocumentPdfFilename, isZugferdCreditNote } from "@/global/documentFilename";
-import { neverFunction } from "@/global/helpers";
-import { DocumentKind } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
-import type {
-  CreditNoteDocument,
-  InvoiceDocument,
-  OfferDocument,
-  OverdueNoticeDocument,
-} from "@/global/types/entities";
+import { type AnyDocument, getDocumentType } from "@/helpers/documents";
 import { getEInvoiceValidationMessage } from "@/helpers/eInvoiceValidation";
 import { getDocumentViewPath } from "@/helpers/routes";
 import { getEnumLabel } from "@/i18n/enums";
@@ -35,20 +28,6 @@ const { items: documentsList, search, hasMore, load, loadMore } = usePaginatedLi
 const documentSelection = ref<string[]>([]);
 const areAllDocumentsSelected = ref(false);
 
-function getDocumentType(
-  doc: OfferDocument | OverdueNoticeDocument | InvoiceDocument | CreditNoteDocument,
-) {
-  if ("offer_id" in doc) {
-    return DocumentKind.offer;
-  } else if ("overdue_notice_id" in doc) {
-    return DocumentKind.overdueNotice;
-  } else if ("invoice_id" in doc) {
-    return DocumentKind.invoice;
-  } else if ("credit_note_id" in doc) {
-    return DocumentKind.creditNote;
-  } else return neverFunction(doc);
-}
-
 function getDocumentTypeById(id: string) {
   for (const document of documentsList.value) {
     if (document.id === id) return getDocumentType(document);
@@ -56,9 +35,7 @@ function getDocumentTypeById(id: string) {
   throw new Error(`No document found for ID: ${id}`);
 }
 
-async function removeDocument(
-  doc: OfferDocument | OverdueNoticeDocument | InvoiceDocument | CreditNoteDocument,
-) {
+async function removeDocument(doc: AnyDocument) {
   const confirmationResult = await confirm.showConfirmation(t("documents.deleteConfirmation"));
   if (!confirmationResult) return;
 
