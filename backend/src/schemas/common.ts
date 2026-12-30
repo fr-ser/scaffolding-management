@@ -62,10 +62,13 @@ export function omitServerManagedFields<T extends { id?: unknown }>(
   return rest;
 }
 
+/** Far longer than any name or title; SQLite fails with an error for very long patterns. */
+export const MAX_SEARCH_LENGTH = 200;
+
 export const listQuery = z.strictObject({
   skip: z.coerce.number().int().min(0).default(0),
   take: z.coerce.number().int().min(1).default(100),
-  search: z.string().optional(),
+  search: z.string().trim().max(MAX_SEARCH_LENGTH).optional(),
 });
 export type ListQuery = Payload<typeof listQuery>;
 

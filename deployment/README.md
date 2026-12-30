@@ -476,7 +476,7 @@ To connect an assistant:
 - Claude Code: `claude mcp add --transport http scaffolding https://<domain>/api/mcp`, then log in with `/mcp`.
 - Other assistants: add a remote MCP server with the same address and OAuth as the login; they need to support dynamic client registration.
 
-The page that asks for the access also asks whether the assistant may change data and issue documents.
+On the page that asks for the access, the user chooses "Nur lesen" (the default) or "Lesen und ändern", which also allows to issue documents.
 Assistants that were connected before this choice existed can only read, until they are connected again.
 
 The "KI-Assistenten" tab of the [debug page](#debug-page) lists the connected assistants of all users with their last use and whether they may change data, and disconnects them.
@@ -486,7 +486,8 @@ Without it, only a new password of the user, a new `MCP_SECRET` or 30 days witho
 One user can connect several assistants, so the log names each one with the start of its id, which the debug page shows too:
 
 - `/api/logs?grep=Tool%20` lists each use of a tool, e.g. `Tool search_clients for <user> via "Claude" (3f2a91c4)`, but not what was searched for.
-  A tool that changed data has a second line with the record, e.g. `Tool update_order for <user> via "Claude" (3f2a91c4) saved A12`; `/api/logs?grep=saved%20` lists only these.
+  A tool that changed data has a second line with the record, e.g. `Tool update_order for <user> via "Claude" (3f2a91c4) saved A12 (status, title)`, which names the fields but not their values; `/api/logs?grep=saved%20` lists only these.
+- `/api/logs?grep=rejected:` lists the calls that the app refused, with the reason, e.g. `Tool get_order for <user> via "Claude" (3f2a91c4) rejected: ENTITY_NOT_FOUND`.
 - `/api/logs?grep=assistant%20%22` lists when an assistant was connected, got new tokens or was disconnected.
 - `/api/logs?grep=3f2a91c4` lists everything about one assistant.
 

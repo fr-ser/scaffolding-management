@@ -107,6 +107,7 @@ export interface CreditNote extends CreatedAtUpdatedAt {
   description: string;
   referenced_invoice_document_ids?: string[];
   items: CreditNoteItem[];
+  documents?: CreditNoteDocument[];
 }
 
 export interface CreditNoteItem extends OrderItem {

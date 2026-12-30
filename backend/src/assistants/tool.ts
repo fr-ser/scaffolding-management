@@ -15,6 +15,8 @@ export interface ToolConfig<Input extends z.ZodRawShape> {
   permission?: UserPermissions;
 }
 
+/** Never blank, like in the schemas of the API. */
+export const text = z.string().trim().min(1);
 // never blank: an empty filter would return the records of all clients
 export const id = z.string().trim().min(1);
 export const clientId = id.describe('The id of the client, e.g. "K12"');
@@ -28,4 +30,8 @@ export const documentKind = z
 export function assertFound<Entity>(entity: Entity | null | undefined, detail?: string): Entity {
   if (!entity) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND, 400, detail);
   return entity;
+}
+
+export function reject(detail: string): never {
+  throw new ApiError(ErrorCode.INVALID_PAYLOAD, 400, detail);
 }

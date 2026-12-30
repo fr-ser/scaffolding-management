@@ -1,5 +1,6 @@
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn } from "typeorm";
 
+import { CreditNoteDocument } from "@/db/entities/documents";
 import { Order } from "@/db/entities/order";
 import { CreditNoteItem } from "@/db/entities/order_items";
 import { PaymentStatus } from "@/global/types/appTypes";
@@ -36,4 +37,7 @@ export class CreditNote {
 
   @OneToMany(() => CreditNoteItem, (item) => item.credit_note)
   declare items: CreditNoteItem[];
+
+  @OneToMany(() => CreditNoteDocument, (credit_note_document) => credit_note_document.credit_note)
+  declare documents: CreditNoteDocument[];
 }

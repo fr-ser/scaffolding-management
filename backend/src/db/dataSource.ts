@@ -22,6 +22,7 @@ import { Offer } from "@/db/entities/offer";
 import { Order } from "@/db/entities/order";
 import { CreditNoteItem, InvoiceItem, OfferItem } from "@/db/entities/order_items";
 import { OverdueNotice } from "@/db/entities/overdue_notice";
+import { LOWER_CASE_FUNCTION, toLowerCase } from "@/queries/search";
 
 export function getDataSourceConfig(path: string) {
   return {
@@ -49,6 +50,9 @@ export function getDataSourceConfig(path: string) {
       AssistantConnection,
     ],
     migrations: ["./dist/src/migrations/*"],
+    prepareDatabase: (database) => {
+      database.function(LOWER_CASE_FUNCTION, { deterministic: true }, toLowerCase);
+    },
   } as DataSourceOptions;
 }
 

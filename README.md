@@ -68,6 +68,7 @@ The assistant can then answer questions about clients, orders, offers, invoices,
 - With write access it can create and change clients, articles, orders, offers, invoices, credit notes and overdue notices.
   It can also issue their documents, which get their [number](#document-numbers) from the app as usual.
   It can never delete anything, also no wrong document, send an email or change attachments, and it sees neither attachments nor logs.
+- To remove an item of an offer, invoice or credit note it has to name it, so an item that it forgets is not lost.
 - It does not issue an offer or credit note a second time by accident, but only if it is told to; an invoice or overdue notice has only one document anyway.
 - It may read what the user who connected it may see and change what that user may change, so an assistant of Invoicing has no access to the article list and cannot create orders.
 - What it creates follows the forms of the app: the same dates and status to start with, the [automatic rental note](#automatic-rental-note), which it can leave out, and negative prices in credit notes.

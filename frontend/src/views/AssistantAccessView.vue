@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import axios from "axios";
 import Button from "primevue/button";
-import Checkbox from "primevue/checkbox";
 import Message from "primevue/message";
+import RadioButton from "primevue/radiobutton";
 import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
@@ -57,11 +57,26 @@ const { isRunning: isAllowing, run: allow } = useExclusiveAction(async () => {
     </Message>
     <template v-else-if="request">
       <p>{{ t("assistantAccess.request", { name: request.clientName }) }}</p>
+      <p class="flex gap-2 items-baseline">
+        <i class="pi pi-user" aria-hidden="true"></i>
+        <span>{{ t("assistantAccess.login", { userName: request.userName }) }}</span>
+      </p>
+      <fieldset class="flex flex-col gap-2">
+        <legend class="mb-2">{{ t("assistantAccess.accessLabel") }}</legend>
+        <div class="flex gap-2 items-center">
+          <RadioButton v-model="canWrite" inputId="access-read" name="access" :value="false" />
+          <label for="access-read" class="cursor-pointer">{{
+            t("assistantAccess.accessRead")
+          }}</label>
+        </div>
+        <div class="flex gap-2 items-center">
+          <RadioButton v-model="canWrite" inputId="access-write" name="access" :value="true" />
+          <label for="access-write" class="cursor-pointer">{{
+            t("assistantAccess.accessWrite")
+          }}</label>
+        </div>
+      </fieldset>
       <ul class="flex flex-col gap-2">
-        <li class="flex gap-2 items-baseline">
-          <i class="pi pi-user" aria-hidden="true"></i>
-          <span>{{ t("assistantAccess.login", { userName: request.userName }) }}</span>
-        </li>
         <li class="flex gap-2 items-baseline">
           <i class="pi pi-check text-green-600" aria-hidden="true"></i>
           <span>{{ t("assistantAccess.canRead") }}</span>
@@ -81,12 +96,6 @@ const { isRunning: isAllowing, run: allow } = useExclusiveAction(async () => {
           }}</span>
         </li>
       </ul>
-      <div class="flex gap-2 items-center">
-        <Checkbox inputId="allow-write" v-model="canWrite" :binary="true" />
-        <label for="allow-write" class="cursor-pointer">{{
-          t("assistantAccess.allowWrite")
-        }}</label>
-      </div>
       <!-- no Message: it slides in, so the buttons would be there before the warning and then move -->
       <p class="rounded border border-amber-300 bg-amber-50 text-amber-900 p-3">
         {{

@@ -18,9 +18,14 @@ export async function findArticles({
     .skip(skip)
     .orderBy("article.created_at", "DESC");
   if (search) {
-    query.where(["article.id", "article.title", "article.description"].map(contains).join(" OR "), {
-      search: getSearchPattern(search),
-    });
+    query.where(
+      ["article.id", "article.title", "article.description"]
+        .map((field) => contains(field))
+        .join(" OR "),
+      {
+        search: getSearchPattern(search),
+      },
+    );
   }
   const [data, totalCount] = await query.getManyAndCount();
   return { data, totalCount };

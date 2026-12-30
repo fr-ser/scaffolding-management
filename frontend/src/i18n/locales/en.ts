@@ -155,7 +155,7 @@ const en: MessageSchema = {
     loadMoreOrders: "Load more orders",
   },
   orders: {
-    searchPlaceholder: "Search (ID or construction project)",
+    searchPlaceholder: "Search (ID, construction project or client)",
     create: "Create order",
     createAriaLabel: "Create a new order",
     loadMore: "Load more orders",
@@ -412,7 +412,7 @@ const en: MessageSchema = {
     sent: "The email has been sent.",
   },
   assistants: {
-    hint: "These AI assistants may read what their user may see, and change data only if the user allowed it when connecting them.",
+    hint: "These AI assistants may read what their user may see, and change data only if the user allowed it when connecting them. To change the access, connect the assistant again.",
     address: "Address to connect an assistant with:",
     empty: "No assistant is connected.",
     turnedOff: "The access for AI assistants is turned off.",
@@ -431,13 +431,15 @@ const en: MessageSchema = {
     title: "Connect an AI assistant",
     request: "“{name}” would like to access the data of this app.",
     login: "Uses your login: {userName}",
+    accessLabel: "Which access do you allow?",
+    accessRead: "Read only",
+    accessWrite: "Read and change",
     canRead: "May read clients, orders, documents and articles as far as you may see them",
     canWrite:
       "May create and change clients, articles, orders, offers, invoices, credit notes and overdue notices as far as you may do so",
     cannotChange: "May not change, delete or send anything",
     canIssue: "May issue the documents for the clients from them, e.g. an invoice with its number",
     cannotDelete: "May not delete or send anything",
-    allowWrite: "Also allow creating and changing data and issuing documents",
     recipient:
       "The data it reads, including that of the clients, goes to {host}. Only allow this if you are connecting the assistant yourself right now.",
     recipientLocal:
