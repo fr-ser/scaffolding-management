@@ -136,6 +136,12 @@ export interface LastPageLoadEntry {
   pixel_ratio: number;
   touch_points: number;
   user_agent: string | null;
+  /** The latest use of an AI assistant that the user connected, or null without a connected one */
+  last_assistant_use: {
+    client_name: string;
+    /** in Unix seconds, to the minute */
+    last_use: number;
+  } | null;
 }
 
 /** A fail2ban jail, which bans IP addresses after too many failed logins of one kind (e.g. SSH), in the words of fail2ban. */

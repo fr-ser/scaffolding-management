@@ -500,7 +500,7 @@ export default {
     },
     activity: {
       loadFailed: "Die Aktivität konnte nicht geladen werden: {error}",
-      users: "Letzter Seitenaufruf je Benutzer",
+      users: "Letzte Aktivität je Benutzer",
       noPageLoads: "Noch kein Benutzer hat die App geöffnet.",
       database: "Datenbank",
       unknown: "Unbekannt",
@@ -513,6 +513,7 @@ export default {
       columns: {
         user: "Benutzer",
         lastPageLoad: "Letzter Seitenaufruf",
+        lastAssistantUse: "Letzte KI-Nutzung",
         device: "Gerät",
         window: "Fenster",
         screen: "Bildschirm",

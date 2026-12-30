@@ -88,6 +88,7 @@ onMounted(load);
             <tr>
               <th>{{ t("debug.activity.columns.user") }}</th>
               <th>{{ t("debug.activity.columns.lastPageLoad") }}</th>
+              <th>{{ t("debug.activity.columns.lastAssistantUse") }}</th>
               <th>{{ t("debug.activity.columns.device") }}</th>
               <th>{{ t("debug.activity.columns.window") }}</th>
               <th>{{ t("debug.activity.columns.screen") }}</th>
@@ -101,6 +102,20 @@ onMounted(load);
                 <span class="text-gray-500"
                   >({{ formatRelativeTime(pageLoad.updated_at, loadedAt) }})</span
                 >
+              </td>
+              <td class="assistant">
+                <span class="sm:hidden text-gray-500">{{
+                  `${t("debug.activity.columns.lastAssistantUse")}: `
+                }}</span>
+                <span v-if="pageLoad.last_assistant_use === null" class="text-gray-400">–</span>
+                <template v-else>
+                  {{ formatTimestamp(pageLoad.last_assistant_use.last_use) }}
+                  <span class="text-gray-500"
+                    >({{
+                      formatRelativeTime(pageLoad.last_assistant_use.last_use, loadedAt)
+                    }})</span
+                  >, {{ pageLoad.last_assistant_use.client_name }}
+                </template>
               </td>
               <!-- the full user agent tells more, e.g. the model of some Android phones -->
               <td class="device" :title="pageLoad.user_agent ?? undefined">
@@ -188,6 +203,12 @@ onMounted(load);
   text-align: right;
 }
 
+/* the longest values wrap, so that the columns fit on more screens */
+.users .assistant,
+.users .device {
+  white-space: normal;
+}
+
 /* small screens (below the `sm` breakpoint): each row gets a few lines instead of its columns */
 @media (width < 40rem) {
   .activity-table thead {
@@ -232,7 +253,7 @@ onMounted(load);
     white-space: normal;
   }
 
-  /* the user and the time in the first line, then the device, then the sizes */
+  /* the user and the time in the first line, then the assistant, the device and the sizes */
   .users tbody tr {
     grid-template-columns: auto minmax(0, 1fr);
   }
@@ -242,6 +263,7 @@ onMounted(load);
     white-space: normal;
   }
 
+  .users .assistant,
   .users .device,
   .users .size {
     grid-column: 1 / -1;

@@ -4,6 +4,7 @@ import { EntityTarget, ObjectLiteral } from "typeorm";
 import { checkPermissionMiddleware } from "@/authorization";
 import { getAppDataSource } from "@/db";
 import { Article } from "@/db/entities/article";
+import { AssistantConnection } from "@/db/entities/assistant_connection";
 import { Client } from "@/db/entities/client";
 import { CreditNote } from "@/db/entities/credit_note";
 import {
@@ -66,15 +67,35 @@ databaseRouter.get(
   },
 );
 
-/** The latest page load of each user, the most recent first, e.g. to see who uses the app on which device. */
+/**
+ * The latest page load of each user, the most recent first, e.g. to see who uses the app on which device,
+ * with the latest use of their AI assistants, which load no pages.
+ */
 databaseRouter.get(
   "/last-page-loads",
   checkPermissionMiddleware(UserPermissions.DATABASE_QUERY),
   async (_req: express.Request, res: express.Response<LastPageLoadEntry[]>) => {
-    const pageLoads = await getAppDataSource()
-      .getRepository(LastPageLoad)
-      .find({ order: { updated_at: "DESC" } });
+    const dataSource = getAppDataSource();
+    const [pageLoads, connections] = await Promise.all([
+      dataSource.getRepository(LastPageLoad).find({ order: { updated_at: "DESC" } }),
+      dataSource.getRepository(AssistantConnection).find({
+        select: { user_name: true, client_name: true, last_use: true },
+        order: { last_use: "ASC" },
+      }),
+    ]);
+    // a user can connect several assistants: the last used one replaces the others
+    const lastUses = new Map(
+      connections.map(({ user_name, client_name, last_use }) => [
+        user_name,
+        { client_name, last_use },
+      ]),
+    );
     res.setHeader("Cache-Control", "no-store");
-    res.json(pageLoads);
+    res.json(
+      pageLoads.map((pageLoad) => ({
+        ...pageLoad,
+        last_assistant_use: lastUses.get(pageLoad.user_name) ?? null,
+      })),
+    );
   },
 );

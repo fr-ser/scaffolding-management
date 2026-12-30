@@ -324,7 +324,7 @@ There is no query timeout: SQLite runs the query on the server's only thread, so
 Two endpoints answer common questions without SQL:
 
 - `GET /api/database/overview` returns the number of rows of each major entity and when a row was last created or changed, including its line items (adding an offer, invoice, credit note or overdue notice also changes its order)
-- `GET /api/database/last-page-loads` returns the latest page load of each user with the device (see [Device of the user](../DEVELOPMENT.md#device-of-the-user))
+- `GET /api/database/last-page-loads` returns the latest page load of each user with the device (see [Device of the user](../DEVELOPMENT.md#device-of-the-user)) and the latest use of an [AI assistant](#ai-assistants-over-mcp) that they connected, as long as it stays connected
 
 All times are Unix seconds.
 
@@ -332,7 +332,7 @@ All times are Unix seconds.
 
 The page at `/debug` shows the same in the browser, but only to the system administrator, through the "Debug" item in the menu bar:
 
-- "Aktivität": the latest page load of each user and the latest creation or change of each major entity
+- "Aktivität": the latest page load and AI assistant use of each user and the latest creation or change of each major entity
 - "Logs": the application and the cron log with the filters above, and a button to download the result
 - "fail2ban": the failed logins, configuration and banned addresses of each [fail2ban](#fail2ban) jail
 - "SQL": read-only queries (Ctrl/Cmd + Enter runs them)
