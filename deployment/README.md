@@ -323,7 +323,7 @@ There is no query timeout: SQLite runs the query on the server's only thread, so
 
 Two endpoints answer common questions without SQL:
 
-- `GET /api/database/overview` returns the number of rows of each major entity and when a row was last created or changed, including its line items
+- `GET /api/database/overview` returns the number of rows of each major entity and when a row was last created or changed, including its line items (adding an offer, invoice, credit note or overdue notice also changes its order)
 - `GET /api/database/last-page-loads` returns the latest page load of each user with the device (see [Device of the user](../DEVELOPMENT.md#device-of-the-user))
 
 All times are Unix seconds.

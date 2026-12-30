@@ -7,6 +7,7 @@ import { DocumentKind } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { ApiError, isSQLiteConstraintErrorOnColumn } from "@/helpers/apiErrors";
 import { copyItems, copyOrderData, getNextDocumentId } from "@/helpers/documents";
+import { markOrderAsChanged } from "@/mutations/orders";
 import { buildZugferdInvoiceData, validateZugferdInvoiceData } from "@/pdf/zugferd";
 import { InvoiceCreatePayload, InvoiceUpdatePayload } from "@/schemas/orders";
 
@@ -20,6 +21,7 @@ export async function createInvoice(payload: InvoiceCreatePayload): Promise<Invo
 
   await dataSource.transaction(async (transactionalEntityManager) => {
     await transactionalEntityManager.insert(Invoice, invoice);
+    await markOrderAsChanged(transactionalEntityManager, payload.order_id);
 
     await transactionalEntityManager.insert(
       InvoiceItem,

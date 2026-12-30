@@ -9,6 +9,7 @@ import { DocumentKind } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import { copyItems, copyOrderData, getNextDocumentId } from "@/helpers/documents";
+import { markOrderAsChanged } from "@/mutations/orders";
 import { CreditNoteValidationError, buildZugferdCreditNoteData } from "@/pdf/zugferd";
 import { CreditNoteCreatePayload, CreditNoteUpdatePayload } from "@/schemas/orders";
 
@@ -47,6 +48,7 @@ export async function createCreditNote(payload: CreditNoteCreatePayload): Promis
       payload.referenced_invoice_document_ids,
     );
     await transactionalEntityManager.insert(CreditNote, creditNote);
+    await markOrderAsChanged(transactionalEntityManager, payload.order_id);
 
     await transactionalEntityManager.insert(
       CreditNoteItem,

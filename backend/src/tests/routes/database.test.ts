@@ -3,7 +3,14 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { READONLY_USER, SYSADMIN_USER, USER_ADMIN_NAME, USER_EMPLOYEE_NAME } from "@/config";
 import { Client } from "@/db/entities/client";
 import { LastPageLoad } from "@/db/entities/last_page_load";
-import { ArticleKind } from "@/global/types/appTypes";
+import { Order } from "@/db/entities/order";
+import {
+  ArticleKind,
+  OfferStatus,
+  OverdueNoticeLevel,
+  OverdueNoticePaymentStatus,
+  PaymentStatus,
+} from "@/global/types/appTypes";
 import { DatabaseOverviewEntry } from "@/global/types/backendTypes";
 import { useTestApp } from "@/tests/api-utils";
 import {
@@ -111,6 +118,71 @@ describe("Changes in the database overview", () => {
 
     expect(response.status).toBe(200);
     expect(await getLastUpdatedAt("overdue_notice")).toBeGreaterThan(1);
+  });
+});
+
+describe("Adding a sub-order", () => {
+  const app = useTestApp();
+
+  test.each([
+    {
+      path: "offers",
+      body: {
+        status: OfferStatus.initial,
+        offer_date: "2026-12-01",
+        offer_valid_until: "2026-12-15",
+        items: [],
+      },
+    },
+    {
+      path: "invoices",
+      body: {
+        status: PaymentStatus.initial,
+        invoice_date: "2026-12-01",
+        payment_target: "2026-12-15",
+        service_dates: ["2026-12-01"],
+        items: [],
+      },
+    },
+    {
+      path: "credit_notes",
+      body: { status: PaymentStatus.initial, credit_date: "2026-12-01", items: [] },
+      references: "referenced_invoice_document_ids",
+    },
+    {
+      path: "overdue_notices",
+      body: {
+        notice_date: "2026-12-01",
+        payments_until: "2026-12-01",
+        payment_target: "2026-12-15",
+        payment_status: OverdueNoticePaymentStatus.initial,
+        notice_level: OverdueNoticeLevel.first,
+        notice_costs: 1,
+      },
+      references: "invoice_documents",
+    },
+  ])("($path) changes only its own order", async ({ path, body, references }) => {
+    // the factories store 1 as updated_at
+    const order = await getOrder({}, app.dataSource);
+    const otherOrder = await getOrder({}, app.dataSource);
+    const invoiceDocument = await getInvoiceDocument(
+      { id: `document-${path}`, order_id: order.id },
+      app.dataSource,
+    );
+
+    const response = await app.send(`api/orders/${path}`, {
+      method: "POST",
+      body: {
+        ...body,
+        order_id: order.id,
+        ...(references && { [references]: [invoiceDocument.id] }),
+      },
+    });
+
+    expect(response.status).toBe(200);
+    const repository = app.dataSource.getRepository(Order);
+    expect((await repository.findOneByOrFail({ id: order.id })).updated_at).toBeGreaterThan(1);
+    expect((await repository.findOneByOrFail({ id: otherOrder.id })).updated_at).toBe(1);
   });
 });
 

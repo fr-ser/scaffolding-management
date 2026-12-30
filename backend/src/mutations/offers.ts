@@ -7,6 +7,7 @@ import { DocumentKind } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import { copyItems, copyOrderData, getNextDocumentId } from "@/helpers/documents";
+import { markOrderAsChanged } from "@/mutations/orders";
 import { OfferCreatePayload, OfferUpdatePayload } from "@/schemas/orders";
 
 // Shared by the API and the tools of the AI assistants.
@@ -19,6 +20,7 @@ export async function createOffer(payload: OfferCreatePayload): Promise<Offer> {
 
   await dataSource.transaction(async (transactionalEntityManager) => {
     await transactionalEntityManager.insert(Offer, offer);
+    await markOrderAsChanged(transactionalEntityManager, payload.order_id);
 
     await transactionalEntityManager.insert(
       OfferItem,
