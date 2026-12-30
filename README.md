@@ -74,6 +74,16 @@ The reasons for the rules below are in [docs/decisions.md](docs/decisions.md).
 - Only the system administrator sees and disconnects the connected assistants of all users, on the debug page.
 - An assistant loses its access when the password of the user changes, or when it has not been used for 30 days.
 
+### How it finds records
+
+- Users may dictate, so the searches of the assistant also return records that are only spelled alike or sound alike, e.g. "Schmidt" for "Schmitt".
+  They are listed separately, so that the assistant can ask whether one of them is meant.
+  The searches in the app itself only find the exact text.
+- For the prices of a new offer or invoice it can look up what earlier invoices charged for, optionally only those of one client.
+  Many articles have no price in the price list, as it depends on the job.
+  It is told never to make up a price, and to ask if the price list and the latest invoices differ.
+- When it opens or saves an order, or issues a document, it gets the address of that page in the app, so it can give the user a link.
+
 ### What it can change
 
 - With write access it can create and change clients, articles, orders, offers, invoices, credit notes and overdue notices.
@@ -82,6 +92,8 @@ The reasons for the rules below are in [docs/decisions.md](docs/decisions.md).
   It has to name each item it removes, so an item that it forgets is not lost.
 - It cannot delete anything, e.g. a client, an order or a wrong document: the user does that in the app.
   It cannot send an email or change attachments either.
+- It does not create a client with the name, company or phone number of an existing one, or a second order with the same title for a client, before the user confirms that it is another one.
+  The app itself has no such check.
 - It does not issue an offer or credit note a second time by accident, but only if it is told to; an invoice or overdue notice has only one document anyway.
 - What it creates follows the forms of the app: the same dates and status to start with, the [automatic rental note](#automatic-rental-note), which it can leave out, and negative prices in credit notes.
 - The assistant decides whether it asks the user before each change; the app marks the tools that overwrite data or issue a document so that it can.

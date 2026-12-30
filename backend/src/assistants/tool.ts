@@ -32,6 +32,23 @@ export function assertFound<Entity>(entity: Entity | null | undefined, detail?: 
   return entity;
 }
 
+/**
+ * Lets the user decide about a new record that may exist already.
+ * The existing ones are only for the assistant, not for the log, as they are personal data.
+ */
+export class PossibleDuplicateError extends ApiError {
+  constructor(
+    reason: string,
+    readonly existing: object[],
+  ) {
+    super(
+      ErrorCode.POSSIBLE_DUPLICATE,
+      409,
+      `Not saved, as this may be a duplicate. ${reason} Else repeat the call with confirmed_new.`,
+    );
+  }
+}
+
 export function reject(detail: string): never {
   throw new ApiError(ErrorCode.INVALID_PAYLOAD, 400, detail);
 }

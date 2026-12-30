@@ -25,6 +25,7 @@ import { Article } from "@/db/entities/article";
 import { AssistantConnection } from "@/db/entities/assistant_connection";
 import { Client } from "@/db/entities/client";
 import { Offer } from "@/db/entities/offer";
+import { InvoiceItem } from "@/db/entities/order_items";
 import { ArticleKind, DocumentKind, PaymentStatus } from "@/global/types/appTypes";
 import { getBusinessDate } from "@/helpers/dates";
 import { TestApp, getBaseUrl, useTestApp } from "@/tests/api-utils";
@@ -225,6 +226,7 @@ describe("tools of AI assistants", () => {
     "report_prepared_orders",
     "search_clients",
     "search_documents",
+    "search_earlier_items",
     "search_orders",
   ];
 
@@ -300,6 +302,141 @@ describe("tools of AI assistants", () => {
     expect(await call("search_articles", { search: "week" })).toMatchObject(
       list({ id: "R1", price: 1.5 }),
     );
+    await client.close();
+  });
+
+  test("also return records that are only like the search text", async () => {
+    const owner = getClient({
+      first_name: "Jörg",
+      last_name: "Kruschinski",
+      company_name: undefined,
+    });
+    const order = await getOrder({ client: owner, title: "Lindenallee" }, app.dataSource);
+    await getInvoice(
+      { order_id: order.id, status: PaymentStatus.open, payment_target: "2022-01-01" },
+      app.dataSource,
+    );
+    await saveEInvoiceDocument(app.dataSource, { id: "2023-07-01", order_id: order.id });
+    await app.dataSource.getRepository(Article).save({
+      id: "R7",
+      kind: ArticleKind.item,
+      title: "Gitterträger",
+      description: "Description",
+      unit: "lfm",
+    });
+    const { client, call } = await connectMcpClient(app);
+    const similar = (item: object) => ({ data: [], totalCount: 0, similar: [item] });
+
+    expect(await call("search_clients", { search: "Joerg Krushinski" })).toEqual(
+      similar({
+        id: owner.id,
+        first_name: "Jörg",
+        last_name: "Kruschinski",
+        company_name: null,
+        street_and_number: owner.street_and_number ?? null,
+        city: owner.city ?? null,
+      }),
+    );
+    // not again if it is found, nor for a page after the first
+    expect(await call("search_clients", { search: "Kruschinski" })).not.toHaveProperty("similar");
+    expect(await call("search_clients", { search: "Krushinski", page: 2 })).toEqual({
+      data: [],
+      totalCount: 0,
+    });
+    expect(await call("search_articles", { search: "Gittertreger" })).toMatchObject(
+      similar({ id: "R7" }),
+    );
+    for (const search of ["Krushinski", "Lindenalee"]) {
+      for (const tool of ["search_orders", "report_prepared_orders", "report_overdue_orders"]) {
+        expect(await call(tool, { search }), tool).toMatchObject(similar({ id: order.id }));
+      }
+      expect(await call("search_documents", { search })).toMatchObject(
+        similar({ document: { id: "2023-07-01" } }),
+      );
+    }
+    const other = await getOrder({}, app.dataSource);
+    for (const args of [
+      { search: "Krushinski", clientId: other.client_id },
+      { search: "Fischer" },
+      { search: "2023-07-9" }, // another document
+    ]) {
+      expect(await call("search_orders", args)).toEqual({ data: [], totalCount: 0 });
+    }
+    await client.close();
+  });
+
+  test("return what was charged for before", async () => {
+    const order = await getOrder({ title: "Gable" }, app.dataSource);
+    const other = await getOrder({}, app.dataSource);
+    const charge = async (order_id: string, invoice_date: string, item: object) => {
+      const { id: invoice_id } = await getInvoice({ order_id, invoice_date }, app.dataSource);
+      await app.dataSource.getRepository(InvoiceItem).save({
+        kind: ArticleKind.item,
+        title: "Fangnetz",
+        description: "Net for the roof",
+        unit: "lfm",
+        amount: 10,
+        invoice_id,
+        ...item,
+      });
+    };
+    await charge(order.id, "2026-12-02", { price: 9, title: "fangnetz ", description: "Latest" });
+    await charge(other.id, "2026-12-01", { price: 8, unit: "Stck" });
+    await charge(order.id, "2025-12-01", { price: 7, title: "Hammer", description: "Tool" });
+    await charge(order.id, "2026-12-03", { kind: ArticleKind.heading, unit: null, amount: null });
+    await app.dataSource.getRepository(Article).save({
+      id: "R8",
+      kind: ArticleKind.item,
+      title: "Fangnetz",
+      description: "Description",
+      unit: "lfm",
+      price: 8.85,
+    });
+    const searches = ["Fang Netz", "Tool", "Unknown"];
+    const latest = {
+      price: 9,
+      unit: "lfm",
+      amount: 10,
+      invoice_date: "2026-12-02",
+      order_id: order.id,
+      order_title: "Gable",
+    };
+
+    const { client, call } = await connectMcpClient(app);
+    expect(await call("search_earlier_items", { searches })).toMatchObject([
+      {
+        search: "Fang Netz",
+        items: [
+          {
+            title: "fangnetz",
+            description: "Latest",
+            times_charged: 2,
+            latest_charges: [latest, { price: 8, unit: "Stck", order_id: other.id }],
+            articles: [{ id: "R8", unit: "lfm", price: 8.85 }],
+          },
+        ],
+      },
+      // by the description, as no title fits
+      { search: "Tool", items: [{ title: "Hammer", articles: [] }] },
+      { search: "Unknown", items: [] },
+    ]);
+    const [ofClient] = await call("search_earlier_items", { searches, clientId: order.client_id });
+    expect(ofClient.items[0]).toMatchObject({ times_charged: 1, latest_charges: [latest] });
+    await client.close();
+
+    // may not see the price list
+    const invoicing = await connectMcpClient(app, USER_INVOICING_NAME);
+    const [withoutArticles] = await invoicing.call("search_earlier_items", { searches });
+    expect(withoutArticles.items[0].latest_charges[0]).toEqual(latest);
+    expect(withoutArticles.items[0]).not.toHaveProperty("articles");
+    await invoicing.client.close();
+  });
+
+  test("return the whole price list at once", async () => {
+    const { client, call } = await connectMcpClient(app);
+    const { data, totalCount } = await call("search_articles", { limit: 100 });
+    expect(data).toHaveLength(totalCount);
+    expect(await call("search_orders", { limit: 26 })).toContain("limit");
     await client.close();
   });
 
@@ -483,6 +620,39 @@ describe("tools of AI assistants that change data", () => {
       title: "Roof",
       client: { id: owner.id },
     });
+    await client.close();
+  });
+
+  test("ask before they create a possible duplicate", async () => {
+    const { client, call } = await connectWriter();
+    const lines: string[] = [];
+    for (const method of ["log", "warn"] as const) {
+      vi.spyOn(console, method).mockImplementation((line) => lines.push(String(line)));
+    }
+    const data = { first_name: "Grace", last_name: "Doe", mobile_phone: "0151 / 234567" };
+    const { id } = await call("create_client", data);
+
+    for (const duplicate of [
+      { first_name: "GRACE", last_name: "doe" },
+      { company_name: "Doe, Grace", landline_phone: "+49 151 234567" },
+    ]) {
+      const refusal = await call("create_client", duplicate);
+      expect(refusal).toContain("Not saved");
+      expect(refusal).toContain(`"id":"${id}"`);
+    }
+    // the existing records are personal data
+    expect(lines.join("\n")).toContain("POSSIBLE_DUPLICATE");
+    expect(lines.join("\n")).not.toMatch(/Grace|234567/);
+    expect(await call("create_client", { ...data, last_name: "Roe" })).toContain("Not saved");
+    expect(await call("create_client", { ...data, confirmed_new: true })).toHaveProperty("id");
+
+    const order = await call("create_order", { client_id: id, title: "Main Street 1" });
+    const repeated = { client_id: id, title: "main street 1" };
+    expect(await call("create_order", repeated)).toContain(`"id":"${order.id}"`);
+    expect(await call("create_order", { ...repeated, confirmed_new: true })).toHaveProperty("id");
+    expect(await call("create_order", { client_id: id, title: "Main Street 2" })).toHaveProperty(
+      "id",
+    );
     await client.close();
   });
 
@@ -713,6 +883,7 @@ describe("tools of AI assistants that change data", () => {
       kind: "Rechnung",
       document: issuedInvoice.document,
       totals: issuedInvoice.totals,
+      url: issuedInvoice.url,
     });
     // an invoice has only one, also if the assistant insists
     expect(await issue(DocumentKind.invoice, invoice.id, { issue_again: true })).toContain(
@@ -760,7 +931,7 @@ describe("tools of AI assistants that change data", () => {
     async (workDate, reverse_vat, totals) => {
       const { client, call } = await connectWriter();
       const { id: client_id } = await call("create_client", {
-        company_name: "Totals Ltd",
+        company_name: `Totals ${workDate} ${reverse_vat}`,
         street_and_number: "Main Street 1",
         postal_code: "12345",
         city: "Berlin",
@@ -768,7 +939,7 @@ describe("tools of AI assistants that change data", () => {
       });
       const order = await call("create_order", { client_id, title: "Roof" });
       const order_id = order.id;
-      await call("create_offer", { order_id, offer_date: workDate, items: [item] });
+      const offer = await call("create_offer", { order_id, offer_date: workDate, items: [item] });
       const invoice = await call("create_invoice", {
         order_id,
         invoice_date: "2031-03-02",
@@ -776,6 +947,8 @@ describe("tools of AI assistants that change data", () => {
         items: [item],
       });
 
+      expect(offer.totals).toEqual(totals);
+      expect(invoice.totals).toEqual(totals);
       expect(await call("get_order", { id: order_id })).toMatchObject({
         offers: [{ totals }],
         invoices: [{ totals }],
@@ -795,6 +968,26 @@ describe("tools of AI assistants that change data", () => {
       await client.close();
     },
   );
+
+  test("return the pages of the records in the app", async () => {
+    const { id: order_id, client_id } = await getOrder({}, app.dataSource);
+    const { client, call } = await connectWriter();
+    const orderUrl = `${BASE_URL}/orders/${order_id}/edit`;
+
+    expect(await call("get_order", { id: order_id })).toHaveProperty("url", orderUrl);
+    const order = await call("create_order", { client_id, title: "Pages" });
+    expect(order.url).toBe(`${BASE_URL}/orders/${order.id}/edit`);
+    const offer = await call("create_offer", { order_id, items: [item] });
+    expect(offer.url).toBe(`${orderUrl}?kind=Angebot&subOrderId=${offer.id}`);
+    expect(offer).not.toHaveProperty("order");
+    const document = await call("issue_document", { kind: "Angebot", id: offer.id });
+    expect(document.url).toBe(`${BASE_URL}/documents/Angebot/${document.id}`);
+    expect(await call("get_document", { kind: "Angebot", id: document.id })).toHaveProperty(
+      "url",
+      document.url,
+    );
+    await client.close();
+  });
 
   test("say why an invoice cannot be issued", async () => {
     const order = await getOrder({}, app.dataSource);
@@ -826,7 +1019,7 @@ describe("tools of AI assistants that change data", () => {
     [
       "reverse charge without a VAT id",
       "create_client",
-      { last_name: "Miller", reverse_vat: true },
+      { last_name: "Reverse", reverse_vat: true },
       "REVERSE_CHARGE_VAT_ID_REQUIRED",
     ],
     ["an Artikel without a unit", "create_article", { ...heading, kind: "Artikel" }, "unit"],
@@ -852,9 +1045,9 @@ describe("tools of AI assistants that change data", () => {
 
   test("keep the name that a client needs", async () => {
     const { client, call } = await connectWriter();
-    const { id } = await call("create_client", { last_name: "Miller" });
+    const { id } = await call("create_client", { last_name: "Keeper" });
     expect(await call("update_client", { id, last_name: null })).toContain("needs a first name");
-    expect(await call("get_client", { id })).toMatchObject({ last_name: "Miller" });
+    expect(await call("get_client", { id })).toMatchObject({ last_name: "Keeper" });
     await client.close();
   });
 
