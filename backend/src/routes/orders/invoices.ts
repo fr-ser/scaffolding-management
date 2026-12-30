@@ -5,12 +5,12 @@ import { getAppDataSource } from "@/db";
 import { InvoiceDocumentItem } from "@/db/entities/document_items";
 import { InvoiceDocument } from "@/db/entities/documents";
 import { Invoice } from "@/db/entities/invoice";
-import { InvoiceItem } from "@/db/entities/order_items";
 import { DocumentKind } from "@/global/types/appTypes";
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { ApiError, isSQLiteConstraintErrorOnColumn } from "@/helpers/apiErrors";
 import { copyItems, copyOrderData, getNextDocumentId } from "@/helpers/documents";
 import { validateRequest } from "@/helpers/validateRequest";
+import { createInvoice, updateInvoice } from "@/mutations/invoices";
 import { buildZugferdInvoiceData, validateZugferdInvoiceData } from "@/pdf/zugferd";
 import { createSubOrderRouter } from "@/routes/orders/subOrderRouter";
 import {
@@ -33,21 +33,7 @@ invoicesRouter.post(
     validateRequest({ body: invoiceCreatePayload }),
   ],
   async (req: express.Request, res: express.Response) => {
-    const dataSource = getAppDataSource();
-    const payload = req.body as InvoiceCreatePayload;
-
-    const invoice = dataSource.manager.create(Invoice, { ...payload });
-
-    await dataSource.transaction(async (transactionalEntityManager) => {
-      await transactionalEntityManager.insert(Invoice, invoice);
-
-      await transactionalEntityManager.insert(
-        InvoiceItem,
-        payload.items.map((item) => ({ ...item, invoice_id: invoice.id })),
-      );
-    });
-
-    res.json(invoice);
+    res.json(await createInvoice(req.body as InvoiceCreatePayload));
   },
 );
 
@@ -59,37 +45,7 @@ invoicesRouter.patch(
   ],
   async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
-    const invoiceId = parseInt(id);
-    const payload = req.body as InvoiceUpdatePayload;
-    const dataSource = getAppDataSource();
-
-    const invoiceWithoutItems = { ...payload, items: undefined, id: invoiceId };
-
-    await dataSource.transaction(async (transactionalEntityManager) => {
-      // save() would insert a missing record instead of failing
-      if (!(await transactionalEntityManager.existsBy(Invoice, { id: invoiceWithoutItems.id }))) {
-        throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
-      }
-      await transactionalEntityManager.save(Invoice, invoiceWithoutItems);
-
-      if (payload.items == null) return;
-
-      await transactionalEntityManager.delete(InvoiceItem, {
-        invoice_id: invoiceWithoutItems.id,
-      });
-
-      await transactionalEntityManager.insert(
-        InvoiceItem,
-        payload.items.map((item) => ({ ...item, invoice_id: invoiceId })),
-      );
-    });
-
-    const invoice = await dataSource.manager.findOne(Invoice, {
-      where: { id: invoiceId },
-    });
-
-    if (invoice == null) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
-    res.json(invoice);
+    res.json(await updateInvoice(parseInt(id), req.body as InvoiceUpdatePayload));
   },
 );
 

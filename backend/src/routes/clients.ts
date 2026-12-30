@@ -7,17 +7,12 @@ import { Order } from "@/db/entities/order";
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { ApiError, isSQLiteConstraintError } from "@/helpers/apiErrors";
 import { validateRequest } from "@/helpers/validateRequest";
+import { createClient, updateClient } from "@/mutations/clients";
 import { findClient, findClients } from "@/queries/clients";
 import { ClientPayload, clientPayload } from "@/schemas/clients";
 import { ListQuery, listQuery } from "@/schemas/common";
 
 export const clientsRouter = express.Router();
-
-function validateClientTaxData(client: { reverse_vat?: unknown; vat_id?: unknown }) {
-  if (client.reverse_vat && typeof client.vat_id !== "string") {
-    throw new ApiError(ErrorCode.REVERSE_CHARGE_VAT_ID_REQUIRED);
-  }
-}
 
 clientsRouter.get(
   "/",
@@ -34,21 +29,7 @@ clientsRouter.post(
     validateRequest({ body: clientPayload }),
   ],
   async (req: express.Request, res: express.Response) => {
-    const dataSource = getAppDataSource();
-    const payload = req.body as ClientPayload;
-    validateClientTaxData({
-      reverse_vat: payload.reverse_vat ?? false,
-      vat_id: payload.vat_id,
-    });
-    const maxId = await dataSource.manager.query(
-      "SELECT max(cast(substr(id,2) as integer)) as max_id from client",
-    );
-    const client = dataSource.manager.create(Client, {
-      ...payload,
-      id: `K${maxId[0].max_id + 1}`,
-    });
-    const results = await dataSource.manager.save(Client, client);
-    res.json(results);
+    res.json(await createClient(req.body as ClientPayload));
   },
 );
 
@@ -82,18 +63,7 @@ clientsRouter.patch(
   ],
   async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
-    const dataSource = getAppDataSource();
-    const payload = req.body as ClientPayload;
-
-    const client = await dataSource.transaction(async (manager) => {
-      if (Object.keys(payload).length > 0) await manager.update(Client, id, payload);
-      const updatedClient = await manager.findOneBy(Client, { id });
-      if (!updatedClient) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
-      validateClientTaxData(updatedClient);
-      return updatedClient;
-    });
-
-    res.json(client);
+    res.json(await updateClient(id, req.body as ClientPayload));
   },
 );
 
