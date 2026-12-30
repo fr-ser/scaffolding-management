@@ -297,6 +297,35 @@ describe.runIf(process.platform === "linux")("scripts on the server", { timeout:
       expect(things()).toEqual(["old", "new"]);
     });
 
+    test("undoes a write that was interrupted when the app was stopped", () => {
+      const source = path.join(home, "source.db");
+      fs.copyFileSync(inData("production.db"), source);
+      query(source, (database) => {
+        const insert = database.prepare(`INSERT INTO "thing" ("name") VALUES (?)`);
+        database.transaction(() => {
+          for (let i = 0; i < 2000; i++) insert.run("x".repeat(200));
+        })();
+        // the small cache makes SQLite write to the file before the commit
+        database.pragma("cache_size = 5");
+        database.exec(`BEGIN; UPDATE "thing" SET "name" = 'interrupted'`);
+        // the files as a killed app leaves them
+        fs.copyFileSync(source, inData("production.db"));
+        fs.copyFileSync(`${source}-journal`, inData("production.db-journal"));
+      });
+      upload("second", [INIT]);
+
+      make("update");
+
+      expect(liveCommit()).toBe("commit=second");
+      const [backup] = fs.readdirSync(inApps("database-backups"));
+      for (const file of [inApps("database-backups", backup), inData("production.db")]) {
+        const names = things(file);
+        expect(names).toHaveLength(2001);
+        expect(names).not.toContain("interrupted");
+      }
+      expect(databasesIn(inData())).toEqual(["production.db"]);
+    });
+
     test("a failed migration starts the previous version with its unchanged database", () => {
       upload("second", [INIT, ADD_COLUMN, BROKEN]);
 
