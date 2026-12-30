@@ -36,21 +36,21 @@ After the logout the browser asks for a login again, so another user can log in.
 After the login the browser opens the page that was requested.
 Chrome on Android closes the login prompt when the user switches to another app, e.g. a password manager; the app opens it again when the user returns.
 
-| Role                         | Login variables                                  | Access                                                                                                                        |
-| ---------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| Admin                        | `USER_ADMIN_NAME`, `USER_ADMIN_PASSWORD`         | Everything in the business: clients, orders, articles, documents, emails, attachments and reports                             |
-| Partner                      | `USER_PARTNER_NAME`, `USER_PARTNER_PASSWORD`     | The same as Admin                                                                                                             |
-| Invoicing                    | `USER_INVOICING_NAME`, `USER_INVOICING_PASSWORD` | Offers, invoices, credit notes and overdue notices with their documents and emails, editing orders                            |
-| Employee                     | `USER_EMPLOYEE_NAME`, `USER_EMPLOYEE_PASSWORD`   | Only looking at clients and orders                                                                                            |
-| System administrator         | `USER_SYSADMIN_NAME`, `USER_SYSADMIN_PASSWORD`   | Everything Admin may, plus the logs, SQL queries, the debug page and the connected [AI assistants](#ai-assistants) (optional) |
-| AI assistant (read-only API) | `READONLY_USERNAME`, `READONLY_PASSWORD`         | Reading all data, the logs and SQL queries through the API, but changing nothing (optional)                                   |
+| Role                 | Login variables                                  | Access                                                                                                                        |
+| -------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| Admin                | `USER_ADMIN_NAME`, `USER_ADMIN_PASSWORD`         | Everything in the business: clients, orders, articles, documents, emails, attachments and reports                             |
+| Partner              | `USER_PARTNER_NAME`, `USER_PARTNER_PASSWORD`     | The same as Admin                                                                                                             |
+| Invoicing            | `USER_INVOICING_NAME`, `USER_INVOICING_PASSWORD` | Offers, invoices, credit notes and overdue notices with their documents and emails, editing orders                            |
+| Employee             | `USER_EMPLOYEE_NAME`, `USER_EMPLOYEE_PASSWORD`   | Only looking at clients and orders                                                                                            |
+| System administrator | `USER_SYSADMIN_NAME`, `USER_SYSADMIN_PASSWORD`   | Everything Admin may, plus the logs, SQL queries, the debug page and the connected [AI assistants](#ai-assistants) (optional) |
+| Diagnostics login    | `READONLY_USERNAME`, `READONLY_PASSWORD`         | Reading all data, the logs and SQL queries, but changing nothing (optional)                                                   |
 
 - Invoicing may neither create nor delete orders, nor edit clients, articles or attachments, and does not see the article list.
-- The debug tools are for running the app, not for the business: only the system administrator and the AI assistant may read the logs (`/api/logs`) and the fail2ban status (`/api/fail2ban`) and query the database (`/api/sql`, `/api/database`).
+- The debug tools are for running the app, not for the business: only the system administrator and the diagnostics login may read the logs (`/api/logs`) and the fail2ban status (`/api/fail2ban`) and query the database (`/api/sql`, `/api/database`).
   In the UI only the system administrator sees the debug page.
 - Admin, Partner, Invoicing and the system administrator may connect [AI assistants](#ai-assistants) with their own login.
-- The AI assistant login is meant for AI assistants (e.g. a Claude Code cloud session) and developers that investigate problems in production through the API.
-  Its variables are still named `READONLY_*`, after what it may do.
+- The diagnostics login is a technical login for investigating problems in production through the API, for developers and coding assistants with a shell, such as Claude Code.
+  Its variables are named `READONLY_*`, after what it may do.
   It may only send GET and HEAD requests, plus the few other requests that only read data (the PDF download and SQL queries), so it cannot change data, send emails or upload files.
   It can log in to the UI too, which then shows only what it may read.
 - The two optional logins are off unless both of their variables are set.
@@ -62,24 +62,35 @@ See [Configuration](DEVELOPMENT.md#configuration) for the login variables and [d
 
 Users can connect Claude and other assistants that support MCP (Model Context Protocol) to the app, if it is [turned on](deployment/README.md#ai-assistants-over-mcp).
 The assistant can then answer questions about clients, orders, offers, invoices, credit notes, overdue notices and articles.
+The [diagnostics login](#roles) is something else: a technical login for coding assistants and developers that investigate problems of the app.
+The reasons for the rules below are in [docs/decisions.md](docs/decisions.md).
+
+### Access
 
 - When connecting it, the user chooses whether it may only read, which is the default, or also create and change data and issue documents.
   To change the choice later, the user connects the assistant again.
-- With write access it can create and change clients, articles, orders, offers, invoices, credit notes and overdue notices.
-  It can also issue their documents, which get their [number](#document-numbers) from the app as usual.
-  It can never delete anything, also no wrong document, send an email or change attachments, and it sees neither attachments nor logs.
-- To remove an item of an offer, invoice or credit note it has to name it, so an item that it forgets is not lost.
-- It does not issue an offer or credit note a second time by accident, but only if it is told to; an invoice or overdue notice has only one document anyway.
 - It may read what the user who connected it may see and change what that user may change, so an assistant of Invoicing has no access to the article list and cannot create orders.
-- What it creates follows the forms of the app: the same dates and status to start with, the [automatic rental note](#automatic-rental-note), which it can leave out, and negative prices in credit notes.
-- Employee and the read-only login cannot connect an assistant.
-- The assistant decides whether it asks the user before each change; the app marks the tools that overwrite data or issue a document so that it can.
-- Everything the assistant reads goes to its provider, including the personal data of the clients.
-  The app says so before the user allows the access.
+- Employee and the diagnostics login cannot connect an assistant.
 - Only the system administrator sees and disconnects the connected assistants of all users, on the debug page.
 - An assistant loses its access when the password of the user changes, or when it has not been used for 30 days.
 
-This is not the same as the read-only API login of the [roles](#roles), which is for investigating problems of the app.
+### What it can change
+
+- With write access it can create and change clients, articles, orders, offers, invoices, credit notes and overdue notices.
+  It can also issue their documents, which get their [number](#document-numbers) from the app as usual.
+- Editing includes clearing fields and removing items of an offer, invoice or credit note.
+  It has to name each item it removes, so an item that it forgets is not lost.
+- It cannot delete anything, e.g. a client, an order or a wrong document: the user does that in the app.
+  It cannot send an email or change attachments either.
+- It does not issue an offer or credit note a second time by accident, but only if it is told to; an invoice or overdue notice has only one document anyway.
+- What it creates follows the forms of the app: the same dates and status to start with, the [automatic rental note](#automatic-rental-note), which it can leave out, and negative prices in credit notes.
+- The assistant decides whether it asks the user before each change; the app marks the tools that overwrite data or issue a document so that it can.
+
+### Privacy
+
+- Everything the assistant reads goes to its provider, including the personal data of the clients.
+  The app says so before the user allows the access.
+- It sees neither attachments nor logs.
 
 ## Business rules
 
@@ -128,3 +139,4 @@ The next empty form of the same type offers the draft to be continued or discard
 - [backend/README.md](backend/README.md): scheduled tasks, Dropbox, e-invoices, scripts and database migrations
 - [frontend/README.md](frontend/README.md): frontend notes, including the translations, the forms and why PrimeVue stays on version 4
 - [deployment/README.md](deployment/README.md): server, deployment, UAT and operations
+- [docs/decisions.md](docs/decisions.md): architecture decisions and their reasons

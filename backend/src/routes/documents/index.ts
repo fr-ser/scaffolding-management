@@ -55,7 +55,7 @@ documentsRouter.get(
   },
 );
 
-// only reads data: listed in READ_ONLY_ALLOWED_ENDPOINTS for the read-only user
+// only reads data: listed in READ_ONLY_ALLOWED_ENDPOINTS for the diagnostics login
 documentsRouter.post(
   "/pdf-download",
   [

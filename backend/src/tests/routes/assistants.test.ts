@@ -746,6 +746,52 @@ describe("tools of AI assistants that change data", () => {
     await Promise.all([client.close(), adminClient.close()]);
   });
 
+  test.each([
+    ["2031-03-01", false, { net: 500, vat: 95, gross: 595 }],
+    ["2031-03-01", true, { net: 500, vat: 0, gross: 500 }],
+    // the lower VAT rate counts for the day of the work
+    ["2020-12-31", false, { net: 500, vat: 80, gross: 580 }],
+  ])(
+    "return the totals before issuing: %s, reverse VAT %s",
+    async (workDate, reverse_vat, totals) => {
+      const { client, call } = await connectWriter();
+      const { id: client_id } = await call("create_client", {
+        company_name: "Totals Ltd",
+        street_and_number: "Main Street 1",
+        postal_code: "12345",
+        city: "Berlin",
+        ...(reverse_vat && { reverse_vat, vat_id: "DE123456789" }),
+      });
+      const order = await call("create_order", { client_id, title: "Roof" });
+      const order_id = order.id;
+      await call("create_offer", { order_id, offer_date: workDate, items: [item] });
+      const invoice = await call("create_invoice", {
+        order_id,
+        invoice_date: "2031-03-02",
+        service_dates: [workDate],
+        items: [item],
+      });
+
+      expect(await call("get_order", { id: order_id })).toMatchObject({
+        offers: [{ totals }],
+        invoices: [{ totals }],
+      });
+      const issued = await call("issue_document", { kind: DocumentKind.invoice, id: invoice.id });
+      expect(issued.totals).toEqual(totals);
+
+      await call("create_credit_note", {
+        order_id,
+        credit_date: workDate,
+        referenced_invoice_document_ids: [issued.id],
+        items: [item],
+      });
+      expect(await call("get_order", { id: order_id })).toMatchObject({
+        credit_notes: [{ totals: { net: -totals.net, gross: -totals.gross } }],
+      });
+      await client.close();
+    },
+  );
+
   test("say why an invoice cannot be issued", async () => {
     const order = await getOrder({}, app.dataSource);
     const { client, call } = await connectWriter();

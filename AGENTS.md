@@ -36,6 +36,7 @@ When updating dependencies, keep PrimeVue on version 4, `@primeuix/themes` on 2 
 - `backend/README.md`: scheduled tasks, Dropbox, e-invoices, scripts and database migrations
 - `frontend/README.md`: frontend notes, e.g. the translations, the forms and the PrimeVue version
 - `deployment/README.md`: server, deployment, UAT and operations, including the debug endpoints, the debug page and fail2ban
+- `docs/decisions.md`: architecture decision records; add new decisions there
 
 ## Commands
 
@@ -95,7 +96,7 @@ Every user logs in with HTTP Basic Auth; users and passwords are configured via 
 The roles and what they may do are documented in "Roles" in `README.md`: update it when permissions change.
 The debug tools (logs, database queries, debug page) are for running the app, not for the business, so the business roles do not get their permissions.
 
-The optional read-only user is an API login for AI assistants and developers to read production data, logs and the database.
+The optional diagnostics login (`READONLY_*`) is a technical API login for developers and coding agents to read production data, logs and the database.
 The global `readOnlyGuard` (`authorization.ts`) allows it only GET and HEAD requests and the endpoints in `READ_ONLY_ALLOWED_ENDPOINTS`.
 Rules for every endpoint:
 
@@ -108,8 +109,10 @@ Every tool must check the same permission as the API endpoint with the same data
 No tool may delete records or send emails, so these stay with the user; issuing documents is allowed, but a repeated call must not issue a second one.
 Queries that the API and the tools share are in `backend/src/queries/`, changes in `backend/src/mutations/`.
 A default or rule of a form in the web interface must hold for the tool that creates the same record too.
+An assistant knows the business only from the instructions and the tool descriptions, never from the READMEs.
+When a business rule, status, default or calculation changes, check whether these texts (`mcpServer.ts`, `writeTools.ts`, `items.ts`) still match and update them in the same change.
 
-Read-only credentials belong in `.env.development` and `.env.test` (the backend tests use them), never in production env files.
+The credentials of the diagnostics login belong in `.env.development` and `.env.test` (the backend tests use them), never in production env files.
 
 Security is layered around Basic Auth, so check the comments in `helpers/middleware.ts` before changing requests, responses or the request log:
 
