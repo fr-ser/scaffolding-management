@@ -7,16 +7,18 @@
 //   node ~/apps/deployment/database.js migration-count <database>  print the number of migrations applied to the database
 const fs = require("node:fs");
 
-function openDatabase(file) {
+function openDatabase(file, { readonly = true } = {}) {
   if (!file) throw new Error("The path of the database is missing");
   const Database = require(require.resolve("better-sqlite3", { paths: [process.cwd()] }));
-  return new Database(file, { fileMustExist: true, readonly: true });
+  return new Database(file, { fileMustExist: true, readonly });
 }
 
 async function backup(file, target) {
   if (!target) throw new Error("Usage: database.js backup <database> <target>");
   if (fs.existsSync(target)) throw new Error(`Backup target ${target} already exists`);
-  const database = openDatabase(file);
+  // Writable, as the stopped app may leave an interrupted write behind, which SQLite undoes before it reads.
+  // A read-only connection cannot do that and fails with "attempt to write a readonly database".
+  const database = openDatabase(file, { readonly: false });
   try {
     // SQLite's backup API gives a consistent copy, even while the app is writing.
     await database.backup(target);
