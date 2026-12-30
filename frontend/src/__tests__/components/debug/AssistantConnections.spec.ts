@@ -24,6 +24,7 @@ const connection: AssistantConnectionEntry = {
   shortId: "0a1b2c3d",
   clientName: "Claude",
   userName: "partner",
+  canWrite: false,
   createdAt: (NOW - 49 * 3600_000) / 1000,
   lastUse: (NOW - 10 * 60_000) / 1000,
 };
@@ -69,9 +70,18 @@ describe("AssistantConnections", () => {
     expect(rows[0].findAll("p").map((line) => line.text())).toEqual([
       "Claude (0a1b2c3d)",
       "Benutzer: partner",
+      "Zugriff: nur lesen",
       "Verbunden: 14.12.2026, 12:00",
       "Zuletzt benutzt: 16.12.2026, 12:50 (vor 10 Minuten)",
     ]);
+  });
+
+  it("says which assistants may change data", async () => {
+    vi.mocked(getAssistantConnections).mockResolvedValue({
+      mcpUrl: "",
+      connections: [{ ...connection, canWrite: true }],
+    });
+    expect((await mountComponent()).text()).toContain("Zugriff: lesen und ändern");
   });
 
   it("says when no assistant is connected", async () => {

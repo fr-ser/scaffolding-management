@@ -3,13 +3,15 @@ import basicAuth from "express-basic-auth";
 import { z } from "zod";
 
 import { getMcpHandler } from "@/assistants/mcpServer";
-import { MCP_PATH, OAuthError, OAuthServer, READ_SCOPE } from "@/assistants/oauthServer";
+import { ALL_SCOPES, MCP_PATH, OAuthError, OAuthServer, getScopes } from "@/assistants/oauthServer";
 import { checkPermissionMiddleware } from "@/authorization";
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import { logWarn } from "@/helpers/logging";
 import {
+  ApprovalPayload,
   AuthorizationPayload,
+  approvalPayload,
   authorizationPayload,
   registerClientPayload,
   tokenPayload,
@@ -67,7 +69,7 @@ export function getAssistantsRouter(oauthServer: OAuthServer | undefined): expre
       res.json({
         resource: mcpUrl,
         authorization_servers: [publicUrl],
-        scopes_supported: [READ_SCOPE],
+        scopes_supported: ALL_SCOPES,
         bearer_methods_supported: ["header"],
       });
     },
@@ -86,7 +88,7 @@ export function getAssistantsRouter(oauthServer: OAuthServer | undefined): expre
       grant_types_supported: ["authorization_code", "refresh_token"],
       code_challenge_methods_supported: ["S256"],
       token_endpoint_auth_methods_supported: ["none"],
-      scopes_supported: [READ_SCOPE],
+      scopes_supported: ALL_SCOPES,
       authorization_response_iss_parameter_supported: true,
     });
   });
@@ -124,14 +126,19 @@ export function getAssistantsRouter(oauthServer: OAuthServer | undefined): expre
           .status(401)
           .set(
             "WWW-Authenticate",
-            `Bearer resource_metadata="${metadataUrl}", scope="${READ_SCOPE}"${error}`,
+            `Bearer resource_metadata="${metadataUrl}", scope="${ALL_SCOPES.join(" ")}"${error}`,
           )
           .end();
         return;
       }
       res.locals.assistantUser = connection.user_name; // for the request log
       Object.assign(req, {
-        auth: { token, clientId: connection.id, scopes: [READ_SCOPE], extra: { connection } },
+        auth: {
+          token,
+          clientId: connection.id,
+          scopes: getScopes(connection.can_write),
+          extra: { connection },
+        },
       });
       next();
     },
@@ -157,7 +164,7 @@ export function getOAuthRouter(oauthServer: OAuthServer | undefined): express.Ro
     res.json(oauthServer.describeRequest(payload, getUserName(req)));
   });
   router.post("/authorization", (req: express.Request, res: express.Response) => {
-    const payload: AuthorizationPayload = parseOAuthPayload(authorizationPayload, req.body);
+    const payload: ApprovalPayload = parseOAuthPayload(approvalPayload, req.body);
     res.json({ redirectTo: oauthServer.approve(payload, getUserName(req)) });
   });
 

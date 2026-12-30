@@ -422,12 +422,14 @@ export default {
     sent: "Die E-Mail wurde versandt.",
   },
   assistants: {
-    hint: "Diese KI-Assistenten dürfen lesen, was der jeweilige Benutzer sehen darf, aber nichts ändern.",
+    hint: "Diese KI-Assistenten dürfen lesen, was der jeweilige Benutzer sehen darf, und nur ändern, wenn er es beim Verbinden erlaubt hat.",
     address: "Adresse zum Verbinden eines Assistenten:",
     empty: "Es ist kein Assistent verbunden.",
     turnedOff: "Der Zugriff für KI-Assistenten ist ausgeschaltet.",
     loadFailed: "Die KI-Assistenten konnten nicht geladen werden: {error}",
     user: "Benutzer: {userName}",
+    canRead: "Zugriff: nur lesen",
+    canWrite: "Zugriff: lesen und ändern",
     connected: "Verbunden: {date}",
     lastUse: "Zuletzt benutzt: {date} ({relative})",
     disconnect: "Trennen",
@@ -440,7 +442,11 @@ export default {
     request: "„{name}“ möchte auf die Daten dieser App zugreifen.",
     login: "Verwendet Ihre Anmeldung: {userName}",
     canRead: "Darf Kunden, Aufträge, Dokumente und Artikel lesen, soweit Sie diese sehen dürfen",
+    canWrite:
+      "Darf Kunden, Artikel, Aufträge, Angebote, Rechnungen, Gutschriften und Mahnungen anlegen und ändern, soweit Sie das dürfen",
     cannotChange: "Darf nichts ändern, löschen oder versenden",
+    cannotDelete: "Darf nichts löschen oder versenden und keine Dokumente erstellen",
+    allowWrite: "Auch das Anlegen und Ändern von Daten erlauben",
     recipient:
       "Die gelesenen Daten, auch die der Kunden, gehen an {host}. Erlauben Sie das nur, wenn Sie den Assistenten gerade selbst verbinden.",
     recipientLocal:

@@ -1,0 +1,25 @@
+import { z } from "zod";
+
+import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
+import { ApiError } from "@/helpers/apiErrors";
+
+// What the tools that read data and those that change it have in common.
+
+export interface ToolConfig<Input extends z.ZodRawShape> {
+  /** Shown to the user, so in German. */
+  title: string;
+  description: string;
+  input: Input;
+  /** The user needs this permission, like for the same data in the API; without it, every user may read the data. */
+  permission?: UserPermissions;
+}
+
+// never blank: an empty filter would return the records of all clients
+export const id = z.string().trim().min(1);
+export const clientId = id.describe('The id of the client, e.g. "K12"');
+export const orderId = id.describe('The id of the order, e.g. "A12"');
+
+export function assertFound<Entity>(entity: Entity | null | undefined, detail?: string): Entity {
+  if (!entity) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND, 400, detail);
+  return entity;
+}

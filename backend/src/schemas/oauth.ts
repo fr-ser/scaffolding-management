@@ -25,6 +25,13 @@ export const authorizationPayload = z.object({
 });
 export type AuthorizationPayload = z.output<typeof authorizationPayload>;
 
+/** The answer of the user: the request again and, as the only field that is not of OAuth, their choice. */
+export const approvalPayload = authorizationPayload.extend({
+  // a boolean, so that a query parameter of the assistant, which is always a string, cannot make the choice
+  allow_write: z.boolean().default(false),
+});
+export type ApprovalPayload = z.output<typeof approvalPayload>;
+
 const codePayload = z.object({
   grant_type: z.literal("authorization_code"),
   client_id: text,

@@ -56,6 +56,25 @@ describe("AssistantAccessView", () => {
     expect(allowAssistantAccess).not.toHaveBeenCalled();
   });
 
+  it("only allows to read unless the user chooses more", async () => {
+    vi.mocked(allowAssistantAccess).mockRejectedValue(getAxiosError(500));
+    const wrapper = await mountView();
+    expect(wrapper.text()).toContain("Darf nichts ändern");
+    await clickButton(wrapper, "Erlauben");
+    expect(allowAssistantAccess).toHaveBeenLastCalledWith(query, false);
+  });
+
+  it("lets the user allow changes and says what stays forbidden", async () => {
+    vi.mocked(allowAssistantAccess).mockRejectedValue(getAxiosError(500));
+    const wrapper = await mountView();
+    await wrapper.get("input[type=checkbox]").setValue(true);
+    expect(wrapper.text()).toContain("anlegen und ändern, soweit Sie das dürfen");
+    expect(wrapper.text()).not.toContain("Darf nichts ändern");
+    expect(wrapper.text()).toContain("Darf nichts löschen oder versenden");
+    await clickButton(wrapper, "Erlauben");
+    expect(allowAssistantAccess).toHaveBeenCalledExactlyOnceWith(query, true);
+  });
+
   it("names a program on the device instead of its host", async () => {
     vi.mocked(getAssistantAccessRequest).mockResolvedValue({
       ...request,
@@ -80,7 +99,7 @@ describe("AssistantAccessView", () => {
     vi.mocked(allowAssistantAccess).mockRejectedValue(getAxiosError(400));
     const wrapper = await mountView();
     await clickButton(wrapper, "Erlauben");
-    expect(allowAssistantAccess).toHaveBeenCalledExactlyOnceWith(query);
+    expect(allowAssistantAccess).toHaveBeenCalledExactlyOnceWith(query, false);
     expect(wrapper.get('[data-testid="access-error"]').text()).toContain("ungültig");
   });
 });

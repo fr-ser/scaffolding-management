@@ -103,8 +103,11 @@ Rules for every endpoint:
 - An endpoint with another method that only reads data (e.g. `POST /api/documents/pdf-download`) must be added to `READ_ONLY_ALLOWED_ENDPOINTS`, with a comment at its handler.
 
 AI assistants of the users connect over MCP (`backend/src/assistants/`), with tokens of their own instead of the Basic Auth.
-Every MCP request is a POST that `readOnlyGuard` does not see, so a tool must only read data, and it must check the same permission as the API endpoint with the same data.
-Queries that the API and the tools share are in `backend/src/queries/`.
+Every MCP request is a POST that `readOnlyGuard` does not see, so a tool that changes data must be registered through `addWriteTools`: it then exists only for assistants whose user allowed changes when connecting them.
+Every tool must check the same permission as the API endpoint with the same data.
+No tool may delete records, issue documents or send emails: these cannot be undone, so they stay with the user.
+Queries that the API and the tools share are in `backend/src/queries/`, changes in `backend/src/mutations/`.
+A default or rule of a form in the web interface must hold for the tool that creates the same record too.
 
 Read-only credentials belong in `.env.development` and `.env.test` (the backend tests use them), never in production env files.
 

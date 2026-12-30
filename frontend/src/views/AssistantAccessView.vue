@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import axios from "axios";
 import Button from "primevue/button";
+import Checkbox from "primevue/checkbox";
 import Message from "primevue/message";
 import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -10,7 +11,7 @@ import { allowAssistantAccess, getAssistantAccessRequest } from "@/backendClient
 import useExclusiveAction from "@/composables/useExclusiveAction";
 import type { AssistantAccessRequest } from "@/global/types/backendTypes";
 
-// Asks the user whether an AI assistant may read the data. Assistants open this page when a user connects them.
+// Asks the user whether an AI assistant may read the data and whether it may also change them. Assistants open this page when a user connects them.
 
 const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
 
@@ -19,6 +20,7 @@ const route = useRoute();
 
 const request = ref<AssistantAccessRequest>();
 const errorMessage = ref<string>();
+const canWrite = ref(false);
 
 function showError(error: unknown) {
   request.value = undefined;
@@ -39,7 +41,7 @@ onMounted(async () => {
 
 const { isRunning: isAllowing, run: allow } = useExclusiveAction(async () => {
   try {
-    const redirectTo = await allowAssistantAccess(route.query);
+    const redirectTo = await allowAssistantAccess(route.query, canWrite.value);
     window.location.assign(redirectTo);
   } catch (error) {
     showError(error);
@@ -64,11 +66,23 @@ const { isRunning: isAllowing, run: allow } = useExclusiveAction(async () => {
           <i class="pi pi-check text-green-600" aria-hidden="true"></i>
           <span>{{ t("assistantAccess.canRead") }}</span>
         </li>
+        <li v-if="canWrite" class="flex gap-2 items-baseline">
+          <i class="pi pi-check text-green-600" aria-hidden="true"></i>
+          <span>{{ t("assistantAccess.canWrite") }}</span>
+        </li>
         <li class="flex gap-2 items-baseline">
           <i class="pi pi-ban text-gray-500" aria-hidden="true"></i>
-          <span>{{ t("assistantAccess.cannotChange") }}</span>
+          <span>{{
+            canWrite ? t("assistantAccess.cannotDelete") : t("assistantAccess.cannotChange")
+          }}</span>
         </li>
       </ul>
+      <div class="flex gap-2 items-center">
+        <Checkbox inputId="allow-write" v-model="canWrite" :binary="true" />
+        <label for="allow-write" class="cursor-pointer">{{
+          t("assistantAccess.allowWrite")
+        }}</label>
+      </div>
       <!-- no Message: it slides in, so the buttons would be there before the warning and then move -->
       <p class="rounded border border-amber-300 bg-amber-50 text-amber-900 p-3">
         {{

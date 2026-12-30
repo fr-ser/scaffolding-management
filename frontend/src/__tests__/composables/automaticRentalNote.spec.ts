@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getAutomaticRentalNote } from "@/composables/useOrderLogic";
+import { getAutomaticRentalNote } from "@/global/rentalNote";
 import { ArticleKind } from "@/global/types/appTypes";
 
 describe("automatic rental note", () => {

@@ -107,6 +107,7 @@ onMounted(load);
           <div>
             <p class="font-bold">{{ connection.clientName }} ({{ connection.shortId }})</p>
             <p>{{ t("assistants.user", { userName: connection.userName }) }}</p>
+            <p>{{ connection.canWrite ? t("assistants.canWrite") : t("assistants.canRead") }}</p>
             <p class="text-gray-500">
               {{ t("assistants.connected", { date: formatTimestamp(connection.createdAt) }) }}
             </p>

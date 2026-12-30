@@ -36,7 +36,6 @@ vi.mock("@/composables/useArticleLogic", () => ({ useArticleValidation: acceptAl
 vi.mock("@/composables/useClientLogic", () => ({ useClientValidation: acceptAll }));
 vi.mock("@/composables/useOrderLogic", () => ({
   default: () => ({ deleteOrderWithConfirmation: vi.fn() }),
-  getAutomaticRentalNote: () => ({ kind: "Hinweis" }),
   useCreditNoteValidation: acceptAll,
   useInvoiceValidation: acceptAll,
   useOfferValidation: acceptAll,

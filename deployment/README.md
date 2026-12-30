@@ -476,13 +476,17 @@ To connect an assistant:
 - Claude Code: `claude mcp add --transport http scaffolding https://<domain>/api/mcp`, then log in with `/mcp`.
 - Other assistants: add a remote MCP server with the same address and OAuth as the login; they need to support dynamic client registration.
 
-The "KI-Assistenten" tab of the [debug page](#debug-page) lists the connected assistants of all users with their last use and disconnects them.
+The page that asks for the access also asks whether the assistant may change data.
+Assistants that were connected before this choice existed can only read, until they are connected again.
+
+The "KI-Assistenten" tab of the [debug page](#debug-page) lists the connected assistants of all users with their last use and whether they may change data, and disconnects them.
 It needs the optional login of the [system administrator](../README.md#roles).
 Without it, only a new password of the user, a new `MCP_SECRET` or 30 days without use end the access.
 
 One user can connect several assistants, so the log names each one with the start of its id, which the debug page shows too:
 
 - `/api/logs?grep=Tool%20` lists each use of a tool, e.g. `Tool search_clients for <user> via "Claude" (3f2a91c4)`, but not what was searched for.
+  A tool that changed data has a second line with the record, e.g. `Tool update_order for <user> via "Claude" (3f2a91c4) saved A12`; `/api/logs?grep=saved%20` lists only these.
 - `/api/logs?grep=assistant%20%22` lists when an assistant was connected, got new tokens or was disconnected.
 - `/api/logs?grep=3f2a91c4` lists everything about one assistant.
 

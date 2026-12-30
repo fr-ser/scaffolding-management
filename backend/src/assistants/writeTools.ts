@@ -1,0 +1,561 @@
+import { EntityTarget, FindOptionsRelations, FindOptionsWhere } from "typeorm";
+import { z } from "zod";
+
+import { getAppDataSource } from "@/db";
+import { CreditNote } from "@/db/entities/credit_note";
+import { Invoice } from "@/db/entities/invoice";
+import { Offer } from "@/db/entities/offer";
+import { OverdueNotice } from "@/db/entities/overdue_notice";
+import { getInvoiceNetSum } from "@/global/invoiceCalculations";
+import { RENTAL_NOTE_TITLE, getAutomaticRentalNote } from "@/global/rentalNote";
+import {
+  ArticleKind,
+  ClientSalutation,
+  OfferStatus,
+  OrderStatus,
+  OverdueNoticeLevel,
+  OverdueNoticePaymentStatus,
+  PaymentStatus,
+} from "@/global/types/appTypes";
+import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
+import { ITEM_UNITS } from "@/global/units";
+import { ApiError } from "@/helpers/apiErrors";
+import { addDays, getBusinessDate } from "@/helpers/dates";
+import { parsePayload } from "@/helpers/validateRequest";
+import { createArticle, updateArticle } from "@/mutations/articles";
+import { createClient, updateClient } from "@/mutations/clients";
+import { createCreditNote, updateCreditNote } from "@/mutations/creditNotes";
+import { createInvoice, updateInvoice } from "@/mutations/invoices";
+import { createOffer, updateOffer } from "@/mutations/offers";
+import { createOrder, updateOrder } from "@/mutations/orders";
+import { createOverdueNotice, updateOverdueNotice } from "@/mutations/overdueNotices";
+import { findClient } from "@/queries/clients";
+import { findOrder } from "@/queries/orders";
+import { articleCreatePayload, articleUpdatePayload } from "@/schemas/articles";
+import { clientPayload } from "@/schemas/clients";
+import { Payload } from "@/schemas/common";
+import {
+  creditNoteCreatePayload,
+  creditNoteUpdatePayload,
+  invoiceCreatePayload,
+  invoiceUpdatePayload,
+  offerCreatePayload,
+  offerUpdatePayload,
+  orderCreatePayload,
+  orderUpdatePayload,
+  overdueNoticeCreatePayload,
+  overdueNoticeUpdatePayload,
+} from "@/schemas/orders";
+
+import { ToolConfig, assertFound, clientId, id, orderId } from "./tool";
+
+// The tools follow the forms of the web interface: a new record starts with the same values,
+// and what a form requires is required here too, also where the API accepts more.
+// The schemas of the API check everything once more, but cannot describe all fields to an assistant.
+
+type AddWriteTool = <Input extends z.ZodRawShape>(
+  name: `create_${string}` | `update_${string}`,
+  config: ToolConfig<Input> & { permission: UserPermissions },
+  /** Returns the record as it is stored now. */
+  write: (input: z.output<z.ZodObject<Input>>) => Promise<{ id: string | number }>,
+) => void;
+
+const text = z.string().trim().min(1);
+const optionalText = text.nullable().optional();
+const date = z.iso.date().describe("A calendar date, YYYY-MM-DD");
+const numericId = z.number().int().positive();
+
+/** Makes the fields of a create tool optional for an update tool, which changes only what it is given. */
+const toUpdate = <Shape extends z.ZodRawShape>(shape: Shape) => z.object(shape).partial().shape;
+
+function toPayload<Schema extends z.ZodType>(schema: Schema, value: unknown): Payload<Schema> {
+  const { data, error } = parsePayload(schema, value, "arguments");
+  if (error) throw error;
+  return data as Payload<Schema>;
+}
+
+function reject(detail: string): never {
+  throw new ApiError(ErrorCode.INVALID_PAYLOAD, 400, detail);
+}
+
+function assertChanges(changes: object) {
+  if (Object.values(changes).every((value) => value === undefined)) {
+    reject("There is nothing to change: pass at least one field besides the id");
+  }
+}
+
+async function assertClient(id: string) {
+  assertFound(await findClient(id), `There is no client ${id}`);
+}
+
+async function assertOrder(id: string) {
+  assertFound(await findOrder(id, { withSubOrders: false }), `There is no order ${id}`);
+}
+
+/** A stored offer, invoice, credit note or overdue notice with what belongs to it. */
+async function findSubOrder<Entity extends { id: number }>(
+  entity: EntityTarget<Entity>,
+  id: number,
+  relations: FindOptionsRelations<Entity>,
+): Promise<Entity> {
+  const where = { id } as FindOptionsWhere<Entity>;
+  return assertFound(await getAppDataSource().manager.findOne(entity, { where, relations }));
+}
+
+const clientFields = {
+  salutation: z.enum(ClientSalutation).exclude(["empty"]).nullable().optional(),
+  first_name: optionalText,
+  last_name: optionalText,
+  company_name: optionalText,
+  street_and_number: optionalText,
+  postal_code: optionalText,
+  city: optionalText,
+  country: z.enum(["DE", "AT"]).optional().describe("Germany or Austria, by default DE"),
+  email: optionalText,
+  landline_phone: optionalText,
+  mobile_phone: optionalText,
+  birthday: date.nullable().optional(),
+  reverse_vat: z
+    .boolean()
+    .optional()
+    .describe("Whether the client owes the VAT itself (reverse charge), which needs a vat_id"),
+  vat_id: optionalText,
+  comment: optionalText.describe("Internal, not printed on documents"),
+};
+
+function assertClientName(client: Payload<typeof clientPayload>) {
+  if (!client.first_name && !client.last_name && !client.company_name) {
+    reject("A client needs a first name, last name or company name");
+  }
+}
+
+const articleFields = {
+  kind: z.enum(ArticleKind).describe("Artikel = billable, Hinweis = only a text"),
+  title: text,
+  description: text,
+  unit: z
+    .enum(ITEM_UNITS)
+    .nullable()
+    .optional()
+    .describe("Required for an Artikel, not allowed for a Hinweis"),
+  price: z
+    .number()
+    .nullable()
+    .optional()
+    .describe("Net in euros per unit, not allowed for a Hinweis"),
+};
+
+const orderFields = {
+  client_id: clientId,
+  title: text,
+  description: optionalText,
+  status: z.enum(OrderStatus),
+  can_have_cash_discount: z
+    .boolean()
+    .describe("Whether the client gets a discount (Skonto) for paying early"),
+  discount_duration: z.literal([3, 7, 14]).describe("Days to pay with the discount"),
+  discount_percentage: z.number().min(0).max(100),
+};
+
+const headingItem = z.strictObject({
+  kind: z.literal(ArticleKind.heading),
+  title: text,
+  description: text,
+});
+const billableItem = z.strictObject({
+  kind: z.literal(ArticleKind.item),
+  title: text,
+  description: text,
+  unit: z.enum(ITEM_UNITS),
+  price: z.number().describe("Net in euros per unit"),
+  amount: z
+    .number()
+    .refine((amount) => amount !== 0, "must not be 0")
+    .describe("How many units"),
+});
+const items = z
+  .array(z.discriminatedUnion("kind", [billableItem, headingItem]))
+  .min(1)
+  .describe(
+    "The positions in the order they are printed: Artikel = billable, Hinweis = only a text. Take title, description, unit and price from search_articles where an article fits.",
+  );
+type Items = z.output<typeof items>;
+const REPLACES_ITEMS =
+  "The items are replaced as a whole: to change one, read them with get_order and pass all of them, also the unchanged ones and the texts, without their ids.";
+const KEEPS_DOCUMENTS = "A document that was issued already stays as it is.";
+
+const rentalNote = z
+  .boolean()
+  .default(true)
+  .describe(
+    `Whether to add the text "${RENTAL_NOTE_TITLE}" about the rent after four weeks as the last item, like the app does`,
+  );
+
+/** Items that were copied from another offer or invoice can have a note for the net sum of that one. */
+function addRentalNote(items: Items): Items {
+  const others = items.filter(
+    ({ kind, title }) => kind !== ArticleKind.heading || title !== RENTAL_NOTE_TITLE,
+  );
+  return [
+    ...others,
+    { ...getAutomaticRentalNote(getInvoiceNetSum(others)), kind: ArticleKind.heading },
+  ];
+}
+
+const offerFields = {
+  description: optionalText,
+  offer_date: date,
+  offer_valid_until: date,
+  status: z.enum(OfferStatus),
+  items,
+};
+
+const invoiceFields = {
+  description: optionalText,
+  service_dates: z.array(date).min(1).describe("The days on which the work was done"),
+  invoice_date: date,
+  payment_target: date.describe("Until when the client should pay, YYYY-MM-DD"),
+  status: z.enum(PaymentStatus),
+  items,
+};
+
+const issuedInvoiceIds = z
+  .array(text)
+  .min(1)
+  .describe('The numbers of issued invoices of the same order, e.g. "2026-12-03"');
+
+const creditNoteFields = {
+  description: optionalText,
+  referenced_invoice_document_ids: issuedInvoiceIds,
+  credit_date: date,
+  status: z.enum(PaymentStatus),
+  items: items.describe(
+    `${items.description} The prices are what the client gets back; they are stored as negative.`,
+  ),
+};
+
+/** The client gets the prices back, so they are negative, whichever sign the assistant used. */
+const negatePrices = (items: Items) =>
+  items.map((item) =>
+    item.kind === ArticleKind.item && item.price !== 0
+      ? { ...item, price: -Math.abs(item.price) }
+      : item,
+  );
+
+const overdueNoticeFields = {
+  description: optionalText,
+  invoice_documents: issuedInvoiceIds,
+  notice_date: date,
+  payments_until: date.describe("Payments until this day are taken into account, YYYY-MM-DD"),
+  payment_target: date.describe("Until when the client should pay, YYYY-MM-DD"),
+  notice_level: z.enum(OverdueNoticeLevel),
+  payment_status: z.enum(OverdueNoticePaymentStatus),
+  notice_costs: z.number().min(0).describe("In euros"),
+  default_interest: z.number().min(0).nullable().optional().describe("In euros"),
+};
+
+/** The tools for users that allowed the assistant to change data. */
+export function addWriteTools(addTool: AddWriteTool) {
+  addTool(
+    "create_client",
+    {
+      title: "Kunde anlegen",
+      description:
+        "Creates a client, who needs a first name, last name or company name. Look with search_clients first whether the client exists already.",
+      input: clientFields,
+      permission: UserPermissions.CLIENTS_EDIT,
+    },
+    async (input) => {
+      const payload = toPayload(clientPayload, input);
+      assertClientName(payload);
+      return createClient(payload);
+    },
+  );
+  addTool(
+    "update_client",
+    {
+      title: "Kunde ändern",
+      description: `Changes the given fields of a client; null clears a field. ${KEEPS_DOCUMENTS}`,
+      input: { id: clientId, ...clientFields },
+      permission: UserPermissions.CLIENTS_EDIT,
+    },
+    async ({ id, ...changes }) => {
+      assertChanges(changes);
+      const payload = toPayload(clientPayload, changes);
+      const stored = assertFound(await findClient(id), `There is no client ${id}`);
+      assertClientName({ ...stored, ...payload } as Payload<typeof clientPayload>);
+      return updateClient(id, payload);
+    },
+  );
+  addTool(
+    "create_article",
+    {
+      title: "Artikel anlegen",
+      description:
+        "Creates an article of the price list, the template for the items of offers and invoices. Look with search_articles first whether it exists already.",
+      input: articleFields,
+      permission: UserPermissions.ARTICLES_EDIT,
+    },
+    (input) => createArticle(toPayload(articleCreatePayload, input)),
+  );
+  addTool(
+    "update_article",
+    {
+      title: "Artikel ändern",
+      description:
+        "Changes the given fields of an article of the price list. The items of existing offers and invoices are copies, so they do not change.",
+      input: { id: id.describe('The id of the article, e.g. "Art12"'), ...toUpdate(articleFields) },
+      permission: UserPermissions.ARTICLES_EDIT,
+    },
+    async ({ id, ...changes }) => {
+      assertChanges(changes);
+      return updateArticle(id, toPayload(articleUpdatePayload, changes));
+    },
+  );
+  addTool(
+    "create_order",
+    {
+      title: "Auftrag anlegen",
+      description:
+        "Creates an order of an existing client. Its offers, invoices, credit notes and overdue notices are created with their own tools.",
+      input: {
+        ...orderFields,
+        status: orderFields.status.default(OrderStatus.offer),
+        can_have_cash_discount: orderFields.can_have_cash_discount.default(false),
+        discount_duration: orderFields.discount_duration.default(7),
+        discount_percentage: orderFields.discount_percentage.default(0),
+      },
+      permission: UserPermissions.ORDERS_CREATE_DELETE,
+    },
+    async (input) => {
+      await assertClient(input.client_id);
+      return createOrder(toPayload(orderCreatePayload, input));
+    },
+  );
+  addTool(
+    "update_order",
+    {
+      title: "Auftrag ändern",
+      description: `Changes the given fields of an order, e.g. its status. ${KEEPS_DOCUMENTS}`,
+      input: { id: orderId, ...toUpdate(orderFields) },
+      permission: UserPermissions.ORDERS_UPDATE,
+    },
+    async ({ id, ...changes }) => {
+      assertChanges(changes);
+      if (changes.client_id !== undefined) await assertClient(changes.client_id);
+      await updateOrder(id, toPayload(orderUpdatePayload, changes));
+      return assertFound(await findOrder(id, { withSubOrders: false }));
+    },
+  );
+  addTool(
+    "create_offer",
+    {
+      title: "Angebot anlegen",
+      description:
+        "Creates an offer of an order, which can still be edited. It does not issue the document for the client: the user does that in the app.",
+      input: {
+        order_id: orderId,
+        ...offerFields,
+        offer_date: date.optional().describe("YYYY-MM-DD, by default today"),
+        offer_valid_until: date
+          .optional()
+          .describe("YYYY-MM-DD, by default 14 days after the offer_date"),
+        status: offerFields.status.default(OfferStatus.initial),
+        rental_note: rentalNote,
+      },
+      permission: UserPermissions.SUB_ORDERS_EDIT,
+    },
+    async ({ rental_note, items, offer_date = getBusinessDate(), ...input }) => {
+      await assertOrder(input.order_id);
+      const offer = await createOffer(
+        toPayload(offerCreatePayload, {
+          ...input,
+          offer_date,
+          offer_valid_until: input.offer_valid_until ?? addDays(offer_date, 14),
+          items: rental_note ? addRentalNote(items) : items,
+        }),
+      );
+      return findSubOrder(Offer, offer.id, { items: true });
+    },
+  );
+  addTool(
+    "update_offer",
+    {
+      title: "Angebot ändern",
+      description: `Changes the given fields of an offer. ${REPLACES_ITEMS} ${KEEPS_DOCUMENTS}`,
+      input: {
+        id: numericId.describe("The id of the offer in get_order, not the number of its document"),
+        ...toUpdate(offerFields),
+      },
+      permission: UserPermissions.SUB_ORDERS_EDIT,
+    },
+    async ({ id, ...changes }) => {
+      assertChanges(changes);
+      await updateOffer(id, toPayload(offerUpdatePayload, changes));
+      return findSubOrder(Offer, id, { items: true });
+    },
+  );
+  addTool(
+    "create_invoice",
+    {
+      title: "Rechnung anlegen",
+      description:
+        "Creates an invoice of an order, which can still be edited. It does not issue the document for the client: the user does that in the app.",
+      input: {
+        order_id: orderId,
+        ...invoiceFields,
+        invoice_date: date.optional().describe("YYYY-MM-DD, by default today"),
+        payment_target: date
+          .optional()
+          .describe(
+            "Until when the client should pay, YYYY-MM-DD, by default 7 days after the invoice_date",
+          ),
+        status: invoiceFields.status.default(PaymentStatus.initial),
+        rental_note: rentalNote,
+      },
+      permission: UserPermissions.SUB_ORDERS_EDIT,
+    },
+    async ({ rental_note, items, invoice_date = getBusinessDate(), ...input }) => {
+      await assertOrder(input.order_id);
+      const invoice = await createInvoice(
+        toPayload(invoiceCreatePayload, {
+          ...input,
+          invoice_date,
+          payment_target: input.payment_target ?? addDays(invoice_date, 7),
+          items: rental_note ? addRentalNote(items) : items,
+        }),
+      );
+      return findSubOrder(Invoice, invoice.id, { items: true });
+    },
+  );
+  addTool(
+    "update_invoice",
+    {
+      title: "Rechnung ändern",
+      description: `Changes the given fields of an invoice, e.g. its status when it was paid. ${REPLACES_ITEMS} ${KEEPS_DOCUMENTS}`,
+      input: {
+        id: numericId.describe(
+          "The id of the invoice in get_order, not the number of its document",
+        ),
+        ...toUpdate(invoiceFields),
+      },
+      permission: UserPermissions.SUB_ORDERS_EDIT,
+    },
+    async ({ id, ...changes }) => {
+      assertChanges(changes);
+      await updateInvoice(id, toPayload(invoiceUpdatePayload, changes));
+      return findSubOrder(Invoice, id, { items: true });
+    },
+  );
+  addTool(
+    "create_credit_note",
+    {
+      title: "Gutschrift anlegen",
+      description:
+        "Creates a credit note for issued invoices of an order, which can still be edited. It does not issue the document for the client: the user does that in the app.",
+      input: {
+        order_id: orderId,
+        ...creditNoteFields,
+        credit_date: date.optional().describe("YYYY-MM-DD, by default today"),
+        status: creditNoteFields.status.default(PaymentStatus.initial),
+      },
+      permission: UserPermissions.SUB_ORDERS_EDIT,
+    },
+    async ({ credit_date = getBusinessDate(), ...input }) => {
+      await assertOrder(input.order_id);
+      const creditNote = await createCreditNote(
+        toPayload(creditNoteCreatePayload, {
+          ...input,
+          credit_date,
+          items: negatePrices(input.items),
+        }),
+      );
+      return findSubOrder(CreditNote, creditNote.id, { items: true });
+    },
+  );
+  addTool(
+    "update_credit_note",
+    {
+      title: "Gutschrift ändern",
+      description: `Changes the given fields of a credit note. ${REPLACES_ITEMS} ${KEEPS_DOCUMENTS}`,
+      input: {
+        id: numericId.describe(
+          "The id of the credit note in get_order, not the number of its document",
+        ),
+        ...toUpdate(creditNoteFields),
+      },
+      permission: UserPermissions.SUB_ORDERS_EDIT,
+    },
+    async ({ id, ...changes }) => {
+      assertChanges(changes);
+      await updateCreditNote(
+        id,
+        toPayload(creditNoteUpdatePayload, {
+          ...changes,
+          items: changes.items && negatePrices(changes.items),
+        }),
+      );
+      return findSubOrder(CreditNote, id, { items: true });
+    },
+  );
+  addTool(
+    "create_overdue_notice",
+    {
+      title: "Mahnung anlegen",
+      description:
+        "Creates an overdue notice for issued, unpaid invoices of an order, which can still be edited. It neither issues the document for the client nor changes the status of the invoices.",
+      input: {
+        order_id: orderId,
+        ...overdueNoticeFields,
+        notice_date: date.optional().describe("YYYY-MM-DD, by default today"),
+        payments_until: date
+          .optional()
+          .describe(
+            "Payments until this day are taken into account, YYYY-MM-DD, by default the notice_date",
+          ),
+        payment_target: date
+          .optional()
+          .describe(
+            "Until when the client should pay, YYYY-MM-DD, by default 7 days after the notice_date",
+          ),
+        notice_level: overdueNoticeFields.notice_level.default(OverdueNoticeLevel.first),
+        payment_status: overdueNoticeFields.payment_status.default(
+          OverdueNoticePaymentStatus.initial,
+        ),
+        notice_costs: overdueNoticeFields.notice_costs.default(0),
+        default_interest: z.number().min(0).default(0).describe("In euros"),
+      },
+      permission: UserPermissions.SUB_ORDERS_EDIT,
+    },
+    async ({ notice_date = getBusinessDate(), ...input }) => {
+      await assertOrder(input.order_id);
+      const overdueNotice = await createOverdueNotice(
+        toPayload(overdueNoticeCreatePayload, {
+          ...input,
+          notice_date,
+          payments_until: input.payments_until ?? notice_date,
+          payment_target: input.payment_target ?? addDays(notice_date, 7),
+        }),
+      );
+      return findSubOrder(OverdueNotice, overdueNotice.id, { invoice_documents: true });
+    },
+  );
+  addTool(
+    "update_overdue_notice",
+    {
+      title: "Mahnung ändern",
+      description: `Changes the given fields of an overdue notice; invoice_documents replaces the whole list. ${KEEPS_DOCUMENTS}`,
+      input: {
+        id: numericId.describe(
+          "The id of the overdue notice in get_order, not the number of its document",
+        ),
+        ...toUpdate(overdueNoticeFields),
+      },
+      permission: UserPermissions.SUB_ORDERS_EDIT,
+    },
+    async ({ id, ...changes }) => {
+      assertChanges(changes);
+      return updateOverdueNotice(id, toPayload(overdueNoticeUpdatePayload, changes));
+    },
+  );
+}

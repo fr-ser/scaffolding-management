@@ -8,6 +8,7 @@ import {
   StreamableHTTPClientTransport,
   UnauthorizedError,
 } from "@modelcontextprotocol/client";
+import { In } from "typeorm";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { signToken } from "@/assistants/signedToken";
@@ -22,7 +23,10 @@ import {
 } from "@/config";
 import { Article } from "@/db/entities/article";
 import { AssistantConnection } from "@/db/entities/assistant_connection";
+import { Client } from "@/db/entities/client";
+import { Offer } from "@/db/entities/offer";
 import { ArticleKind, DocumentKind, PaymentStatus } from "@/global/types/appTypes";
+import { getBusinessDate } from "@/helpers/dates";
 import { TestApp, getBaseUrl, useTestApp } from "@/tests/api-utils";
 import {
   getClient,
@@ -86,8 +90,8 @@ function getAssistant(app: TestApp) {
       body: { ...getAuthorizationRequest(clientId), ...changes },
     });
   /** The user allows the access; returns the code that the assistant gets. */
-  async function getCode(clientId: string, userName?: string) {
-    const { body } = await authorize(clientId, {}, userName);
+  async function getCode(clientId: string, userName?: string, canWrite?: boolean) {
+    const { body } = await authorize(clientId, { allow_write: canWrite }, userName);
     return new URL(body.redirectTo).searchParams.get("code")!;
   }
 
@@ -106,9 +110,9 @@ function getAssistant(app: TestApp) {
   const refresh = (clientId: string, refreshToken: string) =>
     requestToken({ grant_type: "refresh_token", client_id: clientId, refresh_token: refreshToken });
 
-  async function connect(userName?: string) {
+  async function connect(userName?: string, canWrite?: boolean) {
     const clientId = await getClientId();
-    const code = await getCode(clientId, userName);
+    const code = await getCode(clientId, userName, canWrite);
     const { body: tokens } = await exchange(clientId, code);
     return { clientId, code, tokens };
   }
@@ -142,7 +146,7 @@ function getAssistant(app: TestApp) {
 }
 
 /** Goes through the whole login the way an assistant does: discovery, registration, consent and tokens. */
-async function connectMcpClient(app: TestApp, userName = USER_ADMIN_NAME) {
+async function connectMcpClient(app: TestApp, userName = USER_ADMIN_NAME, canWrite = false) {
   let clientInformation: StoredOAuthClientInformation | undefined;
   let tokens: StoredOAuthTokens | undefined;
   let codeVerifier = "";
@@ -186,7 +190,7 @@ async function connectMcpClient(app: TestApp, userName = USER_ADMIN_NAME) {
   const { body } = await app.send("api/oauth/authorization", {
     method: "POST",
     userName,
-    body: Object.fromEntries(authorizationUrl!.searchParams),
+    body: { ...Object.fromEntries(authorizationUrl!.searchParams), allow_write: canWrite },
   });
   await transport.finishAuth(new URL(body.redirectTo).searchParams);
 
@@ -385,6 +389,284 @@ describe("tools of AI assistants", () => {
   });
 });
 
+describe("tools of AI assistants that change data", () => {
+  const app = useTestApp();
+  const connectWriter = (userName = USER_ADMIN_NAME) => connectMcpClient(app, userName, true);
+  const item = {
+    kind: ArticleKind.item,
+    title: "Work",
+    description: "Set up",
+    unit: "m²",
+    price: 10,
+    amount: 50,
+  };
+  const heading = { kind: ArticleKind.heading, title: "Note", description: "Text" };
+
+  const SUB_ORDER_TOOLS = ["offer", "invoice", "credit_note", "overdue_notice"].flatMap((name) => [
+    `create_${name}`,
+    `update_${name}`,
+  ]);
+  const ALL_TOOLS = [
+    ...SUB_ORDER_TOOLS,
+    "create_article",
+    "create_client",
+    "create_order",
+    "update_article",
+    "update_client",
+    "update_order",
+  ];
+
+  test.each([
+    [USER_ADMIN_NAME, ALL_TOOLS],
+    [USER_PARTNER_NAME, ALL_TOOLS],
+    [SYSADMIN_USER!.name, ALL_TOOLS],
+    // may neither create orders nor edit clients and articles
+    [USER_INVOICING_NAME, [...SUB_ORDER_TOOLS, "update_order"]],
+  ])("exist only as far as %s may change the data", async (userName, expectedTools) => {
+    const { client } = await connectWriter(userName);
+    const { tools } = await client.listTools();
+    const writeTools = tools.filter(({ annotations }) => !annotations?.readOnlyHint);
+    expect(writeTools.map(({ name }) => name).sort()).toEqual([...expectedTools].sort());
+    for (const tool of writeTools) {
+      expect(tool.inputSchema, tool.name).toMatchObject({ additionalProperties: false });
+      expect(tool.annotations?.destructiveHint, tool.name).toBe(tool.name.startsWith("update_"));
+    }
+    expect(client.getInstructions()).toContain("allowed to create and change data");
+    await client.close();
+  });
+
+  test("do not work for an assistant that may only read", async () => {
+    const { client } = await connectMcpClient(app);
+    expect(client.getInstructions()).toContain("allowed only to read");
+    await expect(
+      client.callTool({ name: "create_client", arguments: { last_name: "Reader" } }),
+    ).rejects.toThrow("create_client");
+    expect(await app.dataSource.getRepository(Client).countBy({ last_name: "Reader" })).toBe(0);
+    await client.close();
+  });
+
+  test("create and change clients, articles and orders", async () => {
+    const { client, call } = await connectWriter();
+
+    const owner = await call("create_client", { first_name: "Ada", last_name: " Miller " });
+    expect(owner).toMatchObject({ id: expect.stringMatching(/^K\d+$/), last_name: "Miller" });
+    expect(await call("update_client", { id: owner.id, first_name: null, city: "Ulm" })).toEqual({
+      ...(await call("get_client", { id: owner.id })),
+      first_name: null,
+      last_name: "Miller",
+      city: "Ulm",
+    });
+
+    const article = await call("create_article", { ...heading, title: "Rent" });
+    expect(
+      await call("update_article", { id: article.id, kind: "Artikel", unit: "KW", price: 5 }),
+    ).toMatchObject({ title: "Rent", kind: "Artikel", unit: "KW", price: 5 });
+
+    const order = await call("create_order", { client_id: owner.id, title: "Roof" });
+    // like a new order in the web interface
+    expect(order).toMatchObject({
+      id: expect.stringMatching(/^A\d+$/),
+      status: "Angebot",
+      can_have_cash_discount: false,
+      discount_duration: 7,
+      discount_percentage: 0,
+    });
+    expect(await call("update_order", { id: order.id, status: "Fertig" })).toMatchObject({
+      status: "Fertig",
+      title: "Roof",
+      client: { id: owner.id },
+    });
+    await client.close();
+  });
+
+  test("run one after another when they come in one request", async () => {
+    const order = await getOrder({}, app.dataSource);
+    const { connect, request } = getAssistant(app);
+    const { tokens } = await connect(USER_ADMIN_NAME, true);
+    const calls = [
+      ["create_client", { last_name: "One" }],
+      ["create_offer", { order_id: order.id, items: [item] }],
+      ["update_offer", { id: 99999, items: [item] }], // fails
+      ["create_client", { last_name: "Two" }],
+      ["create_offer", { order_id: order.id, items: [item] }],
+    ];
+    const { body } = await request("/api/mcp", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${tokens.access_token}`,
+        Accept: "application/json, text/event-stream",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(
+        calls.map(([name, args], id) => ({
+          jsonrpc: "2.0",
+          id,
+          method: "tools/call",
+          params: { name, arguments: args },
+        })),
+      ),
+    });
+
+    expect(body.match(/"isError":true/g)).toHaveLength(1);
+    const { manager } = app.dataSource;
+    expect(await manager.countBy(Client, { last_name: In(["One", "Two"]) })).toBe(2);
+    expect(await manager.countBy(Offer, { order_id: order.id })).toBe(2);
+  });
+
+  test("create and change offers and invoices like the forms of the web interface", async () => {
+    const order = await getOrder({}, app.dataSource);
+    const { client, call } = await connectWriter(USER_INVOICING_NAME);
+
+    const offer = await call("create_offer", {
+      order_id: order.id,
+      offer_date: "2026-12-20",
+      items: [heading, item],
+    });
+    expect(offer).toMatchObject({ status: "-", offer_valid_until: "2027-01-03" });
+    expect(offer.items).toMatchObject([
+      heading,
+      item,
+      { title: "Hinweis Standmiete", description: expect.stringContaining("10%") },
+    ]);
+
+    // the note of the copied items is replaced by the one for the new net sum
+    const [, , { title, description }] = offer.items;
+    const invoice = await call("create_invoice", {
+      order_id: order.id,
+      invoice_date: "2026-12-30",
+      service_dates: ["2026-12-01"],
+      items: [
+        { ...item, amount: 500 },
+        { kind: "Hinweis", title, description },
+      ],
+    });
+    expect(invoice).toMatchObject({ status: "-", payment_target: "2027-01-06" });
+    expect(invoice.items).toMatchObject([
+      { amount: 500 },
+      { title: "Hinweis Standmiete", description: expect.stringContaining(" 5%") },
+    ]);
+
+    // the items stay without new ones, and are replaced as a whole with them
+    const paid = await call("update_invoice", { id: invoice.id, status: "Bezahlt" });
+    expect(paid).toMatchObject({ status: "Bezahlt", items: invoice.items });
+    const changed = await call("update_offer", { id: offer.id, items: [heading] });
+    expect(changed.items).toHaveLength(1);
+    expect(changed.items).toMatchObject([heading]);
+
+    const withoutNote = await call("create_offer", {
+      order_id: order.id,
+      items: [item],
+      rental_note: false,
+    });
+    expect(withoutNote).toMatchObject({ offer_date: getBusinessDate() });
+    expect(withoutNote.items).toHaveLength(1);
+    await client.close();
+  });
+
+  test("create and change credit notes and overdue notices of issued invoices", async () => {
+    const order = await getOrder({}, app.dataSource);
+    const invoice = await getInvoice({ order_id: order.id }, app.dataSource);
+    const issued = await saveEInvoiceDocument(app.dataSource, {
+      id: "2024-05-01",
+      order_id: order.id,
+      invoice_id: invoice.id,
+    });
+    const { client, call } = await connectWriter();
+
+    const creditNote = await call("create_credit_note", {
+      order_id: order.id,
+      referenced_invoice_document_ids: [issued.id],
+      items: [item],
+    });
+    // stored as negative, like by the form
+    expect(creditNote).toMatchObject({ status: "-", items: [{ price: -10, amount: 50 }] });
+    expect(
+      await call("update_credit_note", { id: creditNote.id, items: [{ ...item, price: -20 }] }),
+    ).toMatchObject({ items: [{ price: -20 }], referenced_invoice_document_ids: [issued.id] });
+
+    const notice = await call("create_overdue_notice", {
+      order_id: order.id,
+      notice_date: "2026-12-30",
+      invoice_documents: [issued.id],
+    });
+    expect(notice).toMatchObject({
+      payments_until: "2026-12-30",
+      payment_target: "2027-01-06",
+      notice_level: "1. Mahnung",
+      payment_status: "-",
+      notice_costs: 0,
+      invoice_documents: [{ id: issued.id }],
+    });
+    expect(
+      await call("update_overdue_notice", { id: notice.id, payment_status: "Bezahlt" }),
+    ).toMatchObject({ payment_status: "Bezahlt", invoice_documents: [{ id: issued.id }] });
+
+    const elsewhere = await getOrder({}, app.dataSource);
+    expect(
+      await call("create_overdue_notice", {
+        order_id: elsewhere.id,
+        invoice_documents: [issued.id],
+      }),
+    ).toBe("Referenced invoices must exist on the same order.");
+    await client.close();
+  });
+
+  test.each([
+    ["an unknown client", "create_order", { client_id: "K99999", title: "Roof" }, "client K99999"],
+    ["an unknown order", "create_offer", { order_id: "A99999", items: [item] }, "order A99999"],
+    ["an unknown record", "update_offer", { id: 99999, status: "Bestätigt" }, "Record not found"],
+    ["an unknown order to change", "update_order", { id: "A99999", title: "X" }, "not found"],
+    ["no change", "update_client", { id: "K1" }, "nothing to change"],
+    ["a client without a name", "create_client", { city: "Ulm" }, "needs a first name"],
+    [
+      "reverse charge without a VAT id",
+      "create_client",
+      { last_name: "Miller", reverse_vat: true },
+      "REVERSE_CHARGE_VAT_ID_REQUIRED",
+    ],
+    ["an Artikel without a unit", "create_article", { ...heading, kind: "Artikel" }, "unit"],
+    ["a blank title", "create_order", { client_id: "K1", title: " " }, "title"],
+    ["no items", "create_offer", { order_id: "A1", items: [] }, "items"],
+    [
+      "an item without a price",
+      "create_offer",
+      { order_id: "A1", items: [{ ...item, price: undefined }] },
+      "price",
+    ],
+    [
+      "a date that does not exist",
+      "create_offer",
+      { order_id: "A1", items: [item], offer_date: "2026-02-30" },
+      "offer_date",
+    ],
+  ])("reject %s and say why", async (_, name, args, reason) => {
+    const { client, call } = await connectWriter();
+    expect(await call(name, args)).toContain(reason);
+    await client.close();
+  });
+
+  test("keep the name that a client needs", async () => {
+    const { client, call } = await connectWriter();
+    const { id } = await call("create_client", { last_name: "Miller" });
+    expect(await call("update_client", { id, last_name: null })).toContain("needs a first name");
+    expect(await call("get_client", { id })).toMatchObject({ last_name: "Miller" });
+    await client.close();
+  });
+
+  test("are logged with the record they saved", async () => {
+    const lines: string[] = [];
+    const { client, call } = await connectWriter();
+    vi.spyOn(console, "log").mockImplementation((line) => lines.push(String(line)));
+    const { id } = await call("create_client", { last_name: "Secret" });
+    const log = lines.join("\n");
+    expect(log).toMatch(
+      new RegExp(`Tool create_client for ${USER_ADMIN_NAME} via "Test assistant" .* saved ${id}`),
+    );
+    expect(log).not.toContain("Secret");
+    await client.close();
+  });
+});
+
 describe("login of AI assistants", () => {
   const app = useTestApp();
   const assistant = getAssistant(app);
@@ -409,7 +691,7 @@ describe("login of AI assistants", () => {
       const response = await request("/api/mcp", { method: "POST", body: "{}" });
       expect(response.status).toBe(401);
       expect(response.headers.get("www-authenticate")).toBe(
-        `Bearer resource_metadata="${BASE_URL}/.well-known/oauth-protected-resource/api/mcp", scope="read"`,
+        `Bearer resource_metadata="${BASE_URL}/.well-known/oauth-protected-resource/api/mcp", scope="read write"`,
       );
     });
 
@@ -431,6 +713,7 @@ describe("login of AI assistants", () => {
           authorization_endpoint: `${BASE_URL}/oauth/authorize`,
           code_challenge_methods_supported: ["S256"],
           token_endpoint_auth_methods_supported: ["none"],
+          scopes_supported: ["read", "write"],
         },
       });
     });
@@ -498,6 +781,28 @@ describe("login of AI assistants", () => {
           userName: USER_ADMIN_NAME,
         },
       });
+    });
+
+    test.each([
+      ["only allows to read by default", undefined, "read"],
+      ["only allows to read if the user chose so", false, "read"],
+      ["allows to write if the user chose so", true, "read write"],
+    ])("%s, whatever the assistant asks for", async (_, canWrite, scope) => {
+      const clientId = await getClientId();
+      const { body } = await authorize(clientId, { scope: "read write", allow_write: canWrite });
+      const code = new URL(body.redirectTo).searchParams.get("code")!;
+      const { body: tokens } = await exchange(clientId, code);
+      expect(tokens.scope).toBe(scope);
+
+      const { body: renewed } = await refresh(clientId, tokens.refresh_token);
+      expect(renewed.scope).toBe(scope);
+      expect(await getConnections().find()).toMatchObject([{ can_write: canWrite ?? false }]);
+      const { body: tools } = await listTools(renewed.access_token);
+      expect(tools.includes("create_client")).toBe(canWrite ?? false);
+    });
+
+    test("cannot be chosen with a parameter of the assistant, which is a string", async () => {
+      expect((await authorize(await getClientId(), { allow_write: "true" })).status).toBe(400);
     });
 
     test("needs a login", async () => {
@@ -704,6 +1009,7 @@ describe("login of AI assistants", () => {
             shortId: id.slice(0, 8),
             clientName: "Claude",
             userName: USER_PARTNER_NAME,
+            canWrite: false,
             createdAt: expect.any(Number),
             lastUse: expect.any(Number),
           },

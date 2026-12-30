@@ -9,7 +9,7 @@ import type {
 export enum UserPermissions {
   ARTICLES_EDIT = "ARTICLES_EDIT",
   ARTICLES_VIEW = "ARTICLES_VIEW",
-  /** Connect an AI assistant, which can then read what the user may see. */
+  /** Connect an AI assistant, which can then read what the user may see and, if allowed, change what they may change. */
   ASSISTANTS_CONNECT = "ASSISTANTS_CONNECT",
   /** List and disconnect the AI assistants of all users. */
   ASSISTANTS_MANAGE = "ASSISTANTS_MANAGE",
@@ -165,6 +165,8 @@ export interface AssistantConnectionEntry {
   shortId: string;
   clientName: string;
   userName: string;
+  /** Whether it may also create and change data. */
+  canWrite: boolean;
   /** Unix seconds */
   createdAt: number;
   /** Unix seconds */

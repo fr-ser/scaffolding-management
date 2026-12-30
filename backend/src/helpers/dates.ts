@@ -8,3 +8,10 @@ export function getBusinessDate(instant: Date = new Date()): string {
   // The "en-CA" locale formats dates as YYYY-MM-DD
   return new Intl.DateTimeFormat("en-CA", { timeZone: BUSINESS_TIME_ZONE }).format(instant);
 }
+
+/** Adds calendar days to a business date ("YYYY-MM-DD"). */
+export function addDays(date: string, days: number): string {
+  const result = new Date(`${date}T00:00:00Z`);
+  result.setUTCDate(result.getUTCDate() + days);
+  return result.toISOString().slice(0, 10);
+}

@@ -5,9 +5,9 @@ import { useI18n } from "vue-i18n";
 
 import SubOrderItem from "@/components/orders/SubOrderItem.vue";
 import useNotifications from "@/composables/useNotifications";
-import { getAutomaticRentalNote } from "@/composables/useOrderLogic";
 import { formatNumber, getVatRate } from "@/global/helpers";
 import { getInvoiceNetSum, getInvoiceTotals } from "@/global/invoiceCalculations";
+import { getAutomaticRentalNote } from "@/global/rentalNote";
 import { ArticleKind } from "@/global/types/appTypes";
 import type { InvoiceItemCreate, OfferItemCreate } from "@/global/types/dataEditTypes";
 import { formatDateToIsoString, getScrollableParent } from "@/helpers/utils";
