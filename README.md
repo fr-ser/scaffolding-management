@@ -62,24 +62,34 @@ See [Configuration](DEVELOPMENT.md#configuration) for the login variables and [d
 
 Users can connect Claude and other assistants that support MCP (Model Context Protocol) to the app, if it is [turned on](deployment/README.md#ai-assistants-over-mcp).
 The assistant can then answer questions about clients, orders, offers, invoices, credit notes, overdue notices and articles.
+The [diagnostics login](#roles) is something else: a technical login for investigating problems of the app.
+The reasons for the rules below are in [docs/decisions.md](docs/decisions.md).
+
+### Access
 
 - When connecting it, the user chooses whether it may only read, which is the default, or also create and change data and issue documents.
   To change the choice later, the user connects the assistant again.
-- With write access it can create and change clients, articles, orders, offers, invoices, credit notes and overdue notices.
-  It can also issue their documents, which get their [number](#document-numbers) from the app as usual.
-  It can never delete anything, also no wrong document, send an email or change attachments, and it sees neither attachments nor logs.
-- To remove an item of an offer, invoice or credit note it has to name it, so an item that it forgets is not lost.
-- It does not issue an offer or credit note a second time by accident, but only if it is told to; an invoice or overdue notice has only one document anyway.
 - It may read what the user who connected it may see and change what that user may change, so an assistant of Invoicing has no access to the article list and cannot create orders.
-- What it creates follows the forms of the app: the same dates and status to start with, the [automatic rental note](#automatic-rental-note), which it can leave out, and negative prices in credit notes.
 - Employee and the diagnostics login cannot connect an assistant.
-- The assistant decides whether it asks the user before each change; the app marks the tools that overwrite data or issue a document so that it can.
-- Everything the assistant reads goes to its provider, including the personal data of the clients.
-  The app says so before the user allows the access.
 - Only the system administrator sees and disconnects the connected assistants of all users, on the debug page.
 - An assistant loses its access when the password of the user changes, or when it has not been used for 30 days.
 
-The [diagnostics login](#roles) is something else: a technical login for investigating problems of the app.
+### What it can change
+
+- With write access it can create and change clients, articles, orders, offers, invoices, credit notes and overdue notices.
+  It can also issue their documents, which get their [number](#document-numbers) from the app as usual.
+- Changing includes clearing fields and removing items of an offer, invoice or credit note.
+  It has to name each item it removes, so an item that it forgets is not lost.
+- It cannot delete whole records or issued documents, send an email or change attachments.
+- It does not issue an offer or credit note a second time by accident, but only if it is told to; an invoice or overdue notice has only one document anyway.
+- What it creates follows the forms of the app: the same dates and status to start with, the [automatic rental note](#automatic-rental-note), which it can leave out, and negative prices in credit notes.
+- The assistant decides whether it asks the user before each change; the app marks the tools that overwrite data or issue a document so that it can.
+
+### Privacy
+
+- Everything the assistant reads goes to its provider, including the personal data of the clients.
+  The app says so before the user allows the access.
+- It sees neither attachments nor logs.
 
 ## Business rules
 
@@ -128,3 +138,4 @@ The next empty form of the same type offers the draft to be continued or discard
 - [backend/README.md](backend/README.md): scheduled tasks, Dropbox, e-invoices, scripts and database migrations
 - [frontend/README.md](frontend/README.md): frontend notes, including the translations, the forms and why PrimeVue stays on version 4
 - [deployment/README.md](deployment/README.md): server, deployment, UAT and operations
+- [docs/decisions.md](docs/decisions.md): architecture decisions and their reasons
