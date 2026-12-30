@@ -1,4 +1,4 @@
-import { type OrderReportType, ReportType } from "./types";
+import { ReportType } from "./types";
 import axios from "axios";
 import type { LocationQuery } from "vue-router";
 
@@ -9,11 +9,11 @@ import type {
   AssistantConnections,
   ClientDevice,
   DatabaseOverviewEntry,
+  DocumentListEntry,
   DropboxFile,
   ErrorCode,
   Fail2banStatus,
   LastPageLoadEntry,
-  OpenInvoice,
   PaginationResponse,
   SaveDocumentsAsPdfPayload,
   SendDocumentsAsEMail,
@@ -124,8 +124,9 @@ export async function getOrders(
 }
 
 export async function getOrderReport(
-  reportType: OrderReportType,
+  reportType: ReportType,
   parameters = {} as {
+    search?: string;
     take?: number;
   },
 ): Promise<PaginationResponse<DetailedOrder>> {
@@ -138,15 +139,6 @@ export async function getOrderReport(
     neverFunction(reportType);
   }
   const response = await axiosInstance.get(url, { params: parameters });
-  return response.data;
-}
-
-export async function getOpenInvoices(
-  parameters = {} as { take?: number },
-): Promise<PaginationResponse<OpenInvoice>> {
-  const response = await axiosInstance.get("/api/orders/reports/open-invoices", {
-    params: parameters,
-  });
   return response.data;
 }
 
@@ -217,9 +209,7 @@ export async function updateOverdueNotice(
 
 export async function getDocuments(
   parameters = {} as { search?: string; take?: number },
-): Promise<
-  PaginationResponse<OfferDocument | OverdueNoticeDocument | InvoiceDocument | CreditNoteDocument>
-> {
+): Promise<PaginationResponse<DocumentListEntry>> {
   const response = await axiosInstance.get(`/api/documents`, { params: parameters });
   return response.data;
 }

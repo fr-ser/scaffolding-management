@@ -3,12 +3,11 @@ import { InvoiceDocumentItem } from "@/db/entities/document_items";
 import { InvoiceDocument } from "@/db/entities/documents";
 import { Invoice } from "@/db/entities/invoice";
 import { InvoiceItem } from "@/db/entities/order_items";
-import { DocumentKind, PaymentStatus } from "@/global/types/appTypes";
+import { DocumentKind } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { ApiError, isSQLiteConstraintErrorOnColumn } from "@/helpers/apiErrors";
 import { copyItems, copyOrderData, getNextDocumentId } from "@/helpers/documents";
 import { markOrderAsChanged } from "@/mutations/orders";
-import { onInvoicePaid } from "@/mutations/statuses";
 import { buildZugferdInvoiceData, validateZugferdInvoiceData } from "@/pdf/zugferd";
 import { InvoiceCreatePayload, InvoiceUpdatePayload } from "@/schemas/orders";
 
@@ -40,16 +39,12 @@ export async function updateInvoice(id: number, payload: InvoiceUpdatePayload): 
 
   await dataSource.transaction(async (transactionalEntityManager) => {
     // update() ignores a missing record instead of failing
-    const stored = await transactionalEntityManager.findOneBy(Invoice, { id });
-    if (!stored) {
+    if (!(await transactionalEntityManager.existsBy(Invoice, { id: invoiceWithoutItems.id }))) {
       throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
     }
     // unlike save(), update() also writes unchanged values, so that the trigger sets updated_at
     // when only the items change
     await transactionalEntityManager.update(Invoice, id, invoiceWithoutItems);
-    if (payload.status === PaymentStatus.paid && stored.status !== PaymentStatus.paid) {
-      await onInvoicePaid(transactionalEntityManager, id);
-    }
 
     if (payload.items == null) return;
 
@@ -104,9 +99,6 @@ export async function createInvoiceDocument(id: number): Promise<InvoiceDocument
         InvoiceDocumentItem,
         copyItems(invoice.items, { invoice_document_id: document.id }),
       );
-      if (invoice.status === PaymentStatus.initial) {
-        await transactionalEntityManager.update(Invoice, id, { status: PaymentStatus.open });
-      }
     });
 
     return document;

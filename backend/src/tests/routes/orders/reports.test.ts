@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { USER_EMPLOYEE_NAME } from "@/config";
 import {
   OfferStatus,
   OrderStatus,
@@ -12,10 +11,10 @@ import { clearDatabase } from "@/tests/db";
 import {
   getClient,
   getInvoice,
+  getInvoiceDocument,
   getOffer,
   getOrder,
   getOverdueNotice,
-  saveEInvoiceDocument,
 } from "@/tests/factories";
 
 const past = "2020-01-01";
@@ -57,23 +56,23 @@ describe("Order report routes", () => {
       });
     });
 
-    test.each([PaymentStatus.open, PaymentStatus.reminded])(
-      "get orders for invoices: %s",
-      async (status) => {
-        const toFind = await getInvoice({ status, payment_target: past }, app.dataSource);
-        // not due yet, not issued or already paid
-        await getInvoice({ status: PaymentStatus.open, payment_target: future }, app.dataSource);
-        await getInvoice({ status: PaymentStatus.initial }, app.dataSource);
-        await getInvoice({ status: PaymentStatus.paid }, app.dataSource);
+    test("get orders for invoices", async () => {
+      const toFind = await getInvoice(
+        { status: PaymentStatus.open, payment_target: past },
+        app.dataSource,
+      );
+      // not due yet, not issued or already paid
+      await getInvoice({ status: PaymentStatus.open, payment_target: future }, app.dataSource);
+      await getInvoice({ status: PaymentStatus.initial }, app.dataSource);
+      await getInvoice({ status: PaymentStatus.paid }, app.dataSource);
 
-        const response = await getOverdueOrders();
+      const response = await getOverdueOrders();
 
-        expect(response).toMatchObject({
-          status: 200,
-          body: { totalCount: 1, data: [{ id: toFind.order_id, invoices: [{ id: toFind.id }] }] },
-        });
-      },
-    );
+      expect(response).toMatchObject({
+        status: 200,
+        body: { totalCount: 1, data: [{ id: toFind.order_id, invoices: [{ id: toFind.id }] }] },
+      });
+    });
 
     test("get orders for offers", async () => {
       const offerToFind = await getOffer(
@@ -159,70 +158,6 @@ describe("Order report routes", () => {
     });
   });
 
-  describe("open invoices report", () => {
-    const getOpenInvoices = (params: Record<string, string> = {}) =>
-      app.send("api/orders/reports/open-invoices", { params });
-
-    test("lists the unpaid invoices with their amount, the longest overdue first", async () => {
-      vi.useFakeTimers({ toFake: ["Date"] });
-      vi.setSystemTime(new Date("2026-03-10T12:00:00Z"));
-      try {
-        const client = getClient({ company_name: "Building Company" });
-        const order = await getOrder({ client, title: "New Roof" }, app.dataSource);
-        const notDue = await getInvoice(
-          { status: PaymentStatus.open, payment_target: "2026-03-12" },
-          app.dataSource,
-        );
-        const reminded = await getInvoice(
-          { order, status: PaymentStatus.reminded, payment_target: "2026-02-08" },
-          app.dataSource,
-        );
-        await saveEInvoiceDocument(app.dataSource, {
-          id: "2026-02-01",
-          order_id: order.id,
-          invoice_id: reminded.id,
-        });
-        await getInvoice({ status: PaymentStatus.initial }, app.dataSource);
-        await getInvoice({ status: PaymentStatus.paid }, app.dataSource);
-
-        const response = await getOpenInvoices();
-
-        expect(response).toMatchObject({
-          status: 200,
-          body: {
-            totalCount: 2,
-            data: [
-              {
-                invoice_id: reminded.id,
-                document_id: "2026-02-01",
-                order_id: order.id,
-                order_title: "New Roof",
-                client_company_name: "Building Company",
-                status: PaymentStatus.reminded,
-                days_overdue: 30,
-                gross_amount: 23.8,
-              },
-              { invoice_id: notDue.id, document_id: null, days_overdue: -2, gross_amount: 0 },
-            ],
-          },
-        });
-        expect((await getOpenInvoices({ take: "1", skip: "1" })).body).toMatchObject({
-          totalCount: 2,
-          data: [{ invoice_id: notDue.id }],
-        });
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-
-    test("is not shown to users who may not see invoices", async () => {
-      const response = await app.send("api/orders/reports/open-invoices", {
-        userName: USER_EMPLOYEE_NAME,
-      });
-      expect(response.status).toBe(403);
-    });
-  });
-
   test("get prepared orders", async () => {
     const orderToFind = await getOrder({ status: OrderStatus.preparation }, app.dataSource);
     await getOrder({ status: OrderStatus.finished }, app.dataSource); // should not be found
@@ -233,5 +168,35 @@ describe("Order report routes", () => {
       status: 200,
       body: { totalCount: 1, data: [{ id: orderToFind.id, client: expect.anything() }] },
     });
+  });
+
+  test("the search of the reports only finds orders that belong to them", async () => {
+    const getIds = async (report: string, search: string) => {
+      const response = await app.send(`api/orders/reports/${report}`, { params: { search } });
+      expect(response.status).toBe(200);
+      return response.body.data.map(({ id }: { id: string }) => id);
+    };
+    const client = getClient({ company_name: "Roofs Ltd" });
+    const status = OrderStatus.preparation;
+    const [overdue, other] = [
+      await getOrder({ id: "A1", client, title: "Main Street 5", status }, app.dataSource),
+      await getOrder({ id: "A2", title: "Main Street 7", status }, app.dataSource),
+    ];
+    // the client and title match, but nothing is overdue and the scaffolding is not set up
+    await getOrder(
+      { id: "A3", client, title: "Main Street 9", status: OrderStatus.finished },
+      app.dataSource,
+    );
+    for (const order of [overdue, other]) {
+      await getInvoice({ order, status: PaymentStatus.open, payment_target: past }, app.dataSource);
+    }
+    await getInvoiceDocument({ id: "2026-12-01", order_id: "A1" }, app.dataSource);
+
+    for (const report of ["overdue-orders", "prepared-orders"]) {
+      expect(await getIds(report, "roofs main")).toEqual(["A1"]);
+      expect(await getIds(report, "2026-12-01")).toEqual(["A1"]);
+      expect((await getIds(report, "main street")).sort()).toEqual(["A1", "A2"]);
+      expect(await getIds(report, "unknown")).toEqual([]);
+    }
   });
 });

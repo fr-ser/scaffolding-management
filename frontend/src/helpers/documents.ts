@@ -21,3 +21,24 @@ export function getDocumentType(doc: AnyDocument) {
     return DocumentKind.creditNote;
   } else return neverFunction(doc);
 }
+
+/** The date printed on the document. */
+export function getDocumentDate(doc: AnyDocument) {
+  if ("offer_id" in doc) {
+    return doc.offer_date;
+  } else if ("overdue_notice_id" in doc) {
+    return doc.notice_date;
+  } else if ("invoice_id" in doc) {
+    return doc.invoice_date;
+  } else if ("credit_note_id" in doc) {
+    return doc.credit_date;
+  } else return neverFunction(doc);
+}
+
+/** The company or, for a private client, the name. */
+export function getDocumentClientName(doc: AnyDocument) {
+  return (
+    doc.client_company_name ||
+    [doc.client_first_name, doc.client_last_name].filter(Boolean).join(" ")
+  );
+}

@@ -1,4 +1,4 @@
-import { type Ref, ref, watch } from "vue";
+import { type Ref, ref } from "vue";
 
 import { deleteSubOrder, isAppErrorCode } from "@/backendClient";
 import useConfirmations from "@/composables/useConfirmations";
@@ -34,15 +34,10 @@ export default function useSubOrderForm<
   SubOrder extends { id: number; documents?: unknown[] },
   Payload,
   Values extends object,
-  Status,
 >(options: {
   kind: DocumentKind;
   order: Order;
   existingSubOrder: SubOrder | undefined;
-  /** The status in the form. */
-  status: Ref<Status>;
-  /** The status of the existing sub-order, also after its order was loaded again. */
-  getStoredStatus: () => Status | undefined;
   /** The values of the form, for its draft and to notice changes. */
   getValues: () => Values;
   /** Fills the form with the values of a draft. */
@@ -107,25 +102,12 @@ export default function useSubOrderForm<
     getLabel: (values) => getSubOrderDraftLabel(values, options.order),
     restore: options.restore,
   });
-  const { hasUnsavedChanges, markSaved } = useUnsavedChanges({
+  const { markSaved } = useUnsavedChanges({
     getValues: options.getValues,
     isSaving,
     isTracked: mayEdit,
     draft,
   });
-
-  // The server changes statuses too, e.g. when a document is issued (see "Statuses" in the README of the repository).
-  // Without this, saving the form later would set the old one again.
-  watch(options.getStoredStatus, (newStatus, oldStatus) => {
-    if (newStatus === undefined || options.status.value !== oldStatus) return;
-    const isUnsaved = hasUnsavedChanges.value;
-    options.status.value = newStatus;
-    if (!isUnsaved) markSaved();
-  });
-
-  function onIssued() {
-    options.onSaved(savedSubOrder.value!.id);
-  }
 
   async function remove() {
     if (!(await confirm.showConfirmation(t(`${messages}.deleteConfirmation`)))) return;
@@ -146,5 +128,5 @@ export default function useSubOrderForm<
     options.onDeleted();
   }
 
-  return { kind: options.kind, savedSubOrder, isSaving, save, remove, onIssued, draft };
+  return { kind: options.kind, savedSubOrder, isSaving, save, remove, draft };
 }

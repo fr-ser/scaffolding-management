@@ -1,4 +1,4 @@
-import type { DocumentKind, PaymentStatus } from "./appTypes";
+import type { DocumentKind } from "./appTypes";
 import type {
   CreditNoteDocument,
   InvoiceDocument,
@@ -28,27 +28,15 @@ export enum UserPermissions {
   LOGS_VIEW = "LOGS_VIEW",
 }
 
+/** A document in the list of documents, without its items. */
+export type DocumentListEntry = AnyDocument["document"] & {
+  /** The total amount including the VAT, and for an overdue notice its costs. */
+  gross_amount: number;
+};
+
 export interface PaginationResponse<T> {
   data: T[];
   totalCount: number;
-}
-
-/** An unpaid invoice in the report of open invoices. */
-export interface OpenInvoice {
-  invoice_id: number;
-  /** The number the client knows, null for an invoice that was not issued yet. */
-  document_id: string | null;
-  order_id: string;
-  order_title: string;
-  client_company_name: string | null;
-  client_first_name: string | null;
-  client_last_name: string | null;
-  status: PaymentStatus;
-  invoice_date: string;
-  payment_target: string;
-  /** Negative as long as the payment target is ahead. */
-  days_overdue: number;
-  gross_amount: number;
 }
 
 export enum ErrorCode {

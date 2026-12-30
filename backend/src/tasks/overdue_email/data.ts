@@ -4,9 +4,13 @@ import { Invoice } from "@/db/entities/invoice";
 import { Offer } from "@/db/entities/offer";
 import { Order } from "@/db/entities/order";
 import { OverdueNotice } from "@/db/entities/overdue_notice";
-import { OfferStatus, OrderStatus, OverdueNoticePaymentStatus } from "@/global/types/appTypes";
+import {
+  OfferStatus,
+  OrderStatus,
+  OverdueNoticePaymentStatus,
+  PaymentStatus,
+} from "@/global/types/appTypes";
 import { getBusinessDate } from "@/helpers/dates";
-import { UNPAID_STATUSES } from "@/queries/invoices";
 
 export async function getBlockedOrders(dataSource: DataSource) {
   return await dataSource.manager.find(Order, { where: { status: OrderStatus.blocked } });
@@ -26,7 +30,7 @@ export async function getOverdueInvoices(dataSource: DataSource) {
   return await dataSource.manager.find(Invoice, {
     relations: { order: true },
     where: {
-      status: In(UNPAID_STATUSES),
+      status: PaymentStatus.open,
       payment_target: LessThan(getBusinessDate()),
     },
   });

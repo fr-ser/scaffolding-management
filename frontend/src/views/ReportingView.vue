@@ -4,7 +4,6 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
-import OpenInvoicesReport from "@/components/reports/OpenInvoicesReport.vue";
 import OrderReport from "@/components/reports/OrderReport.vue";
 import { ReportType } from "@/types";
 
@@ -12,12 +11,13 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 
-// in the URL, so that the report is still shown when the user opens an entry and comes back
+// in the URL, so that the report is still shown when the user opens an entry and comes back;
+// the search applies to every report
 const reportType = computed({
   get: () =>
     Object.values(ReportType).find((type) => type === route.query.report) ??
     ReportType.overdueOrders,
-  set: (report) => router.replace({ query: { report } }),
+  set: (report) => router.replace({ query: { report, search: route.query.search } }),
 });
 </script>
 
@@ -39,6 +39,5 @@ const reportType = computed({
       </div>
     </div>
   </div>
-  <OpenInvoicesReport v-if="reportType === ReportType.openInvoices" />
-  <OrderReport v-else :key="reportType" :type="reportType" />
+  <OrderReport :key="reportType" :type="reportType" />
 </template>

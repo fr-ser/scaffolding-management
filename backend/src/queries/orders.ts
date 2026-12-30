@@ -1,17 +1,57 @@
-import { FindOptionsOrder, FindOptionsRelations } from "typeorm";
+import {
+  EntityTarget,
+  FindOptionsOrder,
+  FindOptionsRelations,
+  ObjectLiteral,
+  SelectQueryBuilder,
+} from "typeorm";
 
 import { getAppDataSource } from "@/db";
 import { Order } from "@/db/entities/order";
-import { OfferStatus, OrderStatus, OverdueNoticePaymentStatus } from "@/global/types/appTypes";
+import {
+  OfferStatus,
+  OrderStatus,
+  OverdueNoticePaymentStatus,
+  PaymentStatus,
+} from "@/global/types/appTypes";
 import { PaginationResponse } from "@/global/types/backendTypes";
 import { getBusinessDate } from "@/helpers/dates";
-import { OrderListQuery, ReportQuery } from "@/schemas/orders";
+import { documentTables } from "@/helpers/documents";
+import { ListQuery } from "@/schemas/common";
+import { OrderListQuery } from "@/schemas/orders";
 
-import { UNPAID_STATUSES } from "./invoices";
-import { clientNameContains, contains, getSearchPattern } from "./search";
+import { contains, everyWordContained, getClientNameColumns, getSearchPattern } from "./search";
 
 // Shared by the API and the tools of the AI assistants.
 // The callers check whether the user may see the sub-orders (`SUB_ORDERS_VIEW`).
+
+/**
+ * The number of a document or its start, e.g. "2026-12-0" or "A2026-12-03".
+ * Other texts are not searched for in the numbers, as e.g. "12" is in all numbers of December.
+ */
+const DOCUMENT_NUMBER = /^[a-z]?\d+-\d/i;
+
+/** Limits the orders to those that match the search; the query must have joined the "client". */
+function addSearch(query: SelectQueryBuilder<Order>, search: string) {
+  const words = everyWordContained(["order.title", ...getClientNameColumns("client")], search);
+  const conditions = [contains("order.id"), words.condition];
+  if (DOCUMENT_NUMBER.test(search.trim())) {
+    conditions.push(
+      ...Object.values(documentTables).map(({ entity }) => {
+        const documents = query
+          .subQuery()
+          .select("document.order_id")
+          .from(entity as EntityTarget<ObjectLiteral>, "document")
+          .where(contains("document.id"));
+        return `order.id IN ${documents.getQuery()}`;
+      }),
+    );
+  }
+  query.andWhere(`(${conditions.join(" OR ")})`, {
+    search: getSearchPattern(search),
+    ...words.parameters,
+  });
+}
 
 /** `detailed` adds the client and the sub-orders without their items. */
 export async function findOrders({
@@ -40,13 +80,7 @@ export async function findOrders({
     databaseQuery = databaseQuery.leftJoin("order.client", "client");
   }
 
-  if (search) {
-    const clientName = clientNameContains("client", search);
-    databaseQuery = databaseQuery.andWhere(
-      `(${contains("order.id")} OR ${contains("order.title")} OR ${clientName.condition})`,
-      { search: getSearchPattern(search), ...clientName.parameters },
-    );
-  }
+  if (search) addSearch(databaseQuery, search);
 
   if (clientId) {
     databaseQuery = databaseQuery.andWhere("order.client_id = :clientId", { clientId });
@@ -86,7 +120,8 @@ export function findOrder(
 export async function findOverdueOrders({
   skip,
   take,
-}: ReportQuery): Promise<PaginationResponse<Order>> {
+  search,
+}: ListQuery): Promise<PaginationResponse<Order>> {
   // business dates refer to German local time, while SQLite's date('now') is UTC
   const today = getBusinessDate();
 
@@ -125,15 +160,16 @@ export async function findOverdueOrders({
   databaseQuery = databaseQuery.leftJoinAndSelect(
     "order.invoices",
     "invoices",
-    "(invoices.status in(:...overdueInvoiceStatus) and :today > invoices.payment_target)",
+    "(invoices.status = :overdueInvoiceStatus and :today > invoices.payment_target)",
     {
       today,
-      overdueInvoiceStatus: UNPAID_STATUSES,
+      overdueInvoiceStatus: PaymentStatus.open,
     },
   );
   databaseQuery = databaseQuery.andWhere(
-    "invoices.id is not null or overdue_notices.id is not null or offers.id is not null",
+    "(invoices.id is not null or overdue_notices.id is not null or offers.id is not null)",
   );
+  if (search) addSearch(databaseQuery, search);
 
   const [data, totalCount] = await databaseQuery.getManyAndCount();
   return { data, totalCount };
@@ -143,7 +179,8 @@ export async function findOverdueOrders({
 export async function findPreparedOrders({
   skip,
   take,
-}: ReportQuery): Promise<PaginationResponse<Order>> {
+  search,
+}: ListQuery): Promise<PaginationResponse<Order>> {
   const dataSource = getAppDataSource();
 
   const databaseQuery = dataSource
@@ -154,6 +191,7 @@ export async function findPreparedOrders({
     .orderBy("order.created_at", "DESC")
     .take(take)
     .skip(skip);
+  if (search) addSearch(databaseQuery, search);
 
   const [data, totalCount] = await databaseQuery.getManyAndCount();
   return { data, totalCount };

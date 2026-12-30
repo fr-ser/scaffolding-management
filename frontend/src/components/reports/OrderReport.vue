@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import Button from "primevue/button";
 import Card from "primevue/card";
+import IconField from "primevue/iconfield";
+import InputIcon from "primevue/inputicon";
+import InputText from "primevue/inputtext";
 import { onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 
@@ -8,25 +11,42 @@ import { getOrderReport } from "@/backendClient";
 import usePaginatedList from "@/composables/usePaginatedList";
 import { formatIsoDateString } from "@/global/helpers";
 import { DocumentKind } from "@/global/types/appTypes";
+import type { Client } from "@/global/types/entities";
 import { getOrderEditPath } from "@/helpers/routes";
 import { getEnumLabel } from "@/i18n/enums";
-import type { OrderReportType } from "@/types";
+import type { ReportType } from "@/types";
 
-const props = defineProps<{ type: OrderReportType }>();
+const props = defineProps<{ type: ReportType }>();
 
 const { t } = useI18n();
 
 const {
   items: ordersList,
+  search,
   hasMore,
   load,
   loadMore,
-} = usePaginatedList(({ take }) => getOrderReport(props.type, { take }), { isKeptInUrl: true });
+} = usePaginatedList((parameters) => getOrderReport(props.type, parameters), { isKeptInUrl: true });
+
+function getClientName({ first_name, last_name, company_name }: Client) {
+  return [[first_name, last_name].filter(Boolean).join(" "), company_name]
+    .filter(Boolean)
+    .join(" - ");
+}
 
 onMounted(load);
 </script>
 
 <template>
+  <IconField>
+    <InputIcon class="pi pi-search" />
+    <InputText
+      v-model="search"
+      :placeholder="t('orders.searchPlaceholder')"
+      class="pl-10 w-full"
+      data-testid="report-search-input"
+    />
+  </IconField>
   <div v-for="order in ordersList" :key="order.id">
     <Card class="my-2">
       <template #content>
@@ -36,7 +56,7 @@ onMounted(load);
               <span class="font-bold">{{ t("reports.order") }}</span>
               {{ order.title }}
               <span class="font-bold"> - {{ t("reports.client") }}</span
-              >{{ ` ${order.client.first_name} ${order.client.last_name}` }}
+              >{{ ` ${getClientName(order.client)}` }}
               <i class="pi pi-external-link ml-1"></i>
             </router-link>
             <ul class="list-disc pl-6 underline mt-3">

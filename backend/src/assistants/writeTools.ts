@@ -22,6 +22,7 @@ import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { ITEM_UNITS } from "@/global/units";
 import { ApiError } from "@/helpers/apiErrors";
 import { addDays, getBusinessDate } from "@/helpers/dates";
+import { getDocumentTotals } from "@/helpers/documentTotals";
 import { findDocuments } from "@/helpers/documents";
 import { parsePayload } from "@/helpers/validateRequest";
 import { createArticle, updateArticle } from "@/mutations/articles";
@@ -57,7 +58,6 @@ import {
   overdueNoticeUpdatePayload,
 } from "@/schemas/orders";
 
-import { getDocumentTotals } from "./documentTotals";
 import { CHANGES_ITEMS, Items, itemChanges, items, mergeItems } from "./items";
 import { ToolConfig, assertFound, clientId, documentKind, id, orderId, reject, text } from "./tool";
 
@@ -466,7 +466,7 @@ export function addWriteTools(addTool: AddWriteTool) {
     "update_invoice",
     {
       title: "Rechnung ändern",
-      description: `Changes the given fields of an invoice, e.g. its status when it was paid, which also settles its overdue notices without other unpaid invoices. ${CHANGES_ITEMS} ${KEEPS_RENTAL_NOTE} ${KEEPS_DOCUMENTS}`,
+      description: `Changes the given fields of an invoice, e.g. its status when it was paid. ${CHANGES_ITEMS} ${KEEPS_RENTAL_NOTE} ${KEEPS_DOCUMENTS}`,
       input: {
         id: numericId.describe(
           "The id of the invoice in get_order, not the number of its document",
@@ -542,7 +542,7 @@ export function addWriteTools(addTool: AddWriteTool) {
     {
       title: "Mahnung anlegen",
       description:
-        "Creates an overdue notice for issued, unpaid invoices of an order, which can still be edited. It neither issues the document for the client, which issue_document does, nor changes the status of the invoices, which issuing it does.",
+        "Creates an overdue notice for issued, unpaid invoices of an order, which can still be edited. It neither issues the document for the client, which issue_document does, nor changes the status of the invoices.",
       input: {
         order_id: orderId,
         ...overdueNoticeFields,
@@ -584,7 +584,7 @@ export function addWriteTools(addTool: AddWriteTool) {
     "update_overdue_notice",
     {
       title: "Mahnung ändern",
-      description: `Changes the given fields of an overdue notice; invoice_documents replaces the whole list. The payment_status "Bezahlt" also sets its invoices to "Bezahlt". ${KEEPS_DOCUMENTS}`,
+      description: `Changes the given fields of an overdue notice; invoice_documents replaces the whole list. ${KEEPS_DOCUMENTS}`,
       input: {
         id: numericId.describe(
           "The id of the overdue notice in get_order, not the number of its document",
@@ -604,7 +604,7 @@ export function addWriteTools(addTool: AddWriteTool) {
     {
       title: "Dokument erstellen",
       description:
-        'Issues an offer, invoice, credit note or overdue notice: creates its document, which the client receives and which stays as it is now, and returns it with its number and totals. The app assigns the number. Save all changes first and use it only when the user asks for it. It sends no email. An offer, invoice or overdue notice with the status "-" gets the status of an issued one, and the unpaid invoices of an overdue notice become "Gemahnt".',
+        "Issues an offer, invoice, credit note or overdue notice: creates its document, which the client receives and which stays as it is now, and returns it with its number and totals. The app assigns the number. Save all changes first and use it only when the user asks for it. It sends no email and does not change the status.",
       input: {
         kind: documentKind,
         id: numericId.describe(

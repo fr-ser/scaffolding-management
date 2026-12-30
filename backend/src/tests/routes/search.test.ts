@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { Article } from "@/db/entities/article";
 import { ArticleKind } from "@/global/types/appTypes";
 import { useTestApp } from "@/tests/api-utils";
-import { getClient, getOfferDocument, getOrder } from "@/tests/factories";
+import { getClient, getInvoiceDocument, getOfferDocument, getOrder } from "@/tests/factories";
 
 /** Every list with a search uses the helpers of `queries/search.ts`. */
 describe.each(["clients", "orders", "documents", "articles"])("search for %s", (path) => {
@@ -53,29 +53,78 @@ describe.each(["clients", "orders", "documents", "articles"])("search for %s", (
   });
 });
 
-describe.each(["clients", "orders"])("search for %s by the name of the client", (path) => {
+describe.each(["clients", "orders", "documents"])(
+  "search for %s by the name of the client",
+  (path) => {
+    const app = useTestApp();
+
+    beforeAll(async () => {
+      let count = 0;
+      for (const [first_name, last_name, company_name] of [
+        ["Max", "Müstermann", undefined],
+        [undefined, "Müstermann", "Roofs Ltd"],
+        ["Max", "Miller", undefined],
+      ]) {
+        const client = getClient({ first_name, last_name, company_name });
+        const order = await getOrder({ client, title: "Work" }, app.dataSource);
+        await getOfferDocument(
+          {
+            id: `A2026-12-0${++count}`,
+            order_id: order.id,
+            order_title: order.title,
+            client_first_name: first_name,
+            client_last_name: last_name,
+            client_company_name: company_name,
+          },
+          app.dataSource,
+        );
+      }
+    });
+
+    test.each([
+      ["Max Müstermann", 1],
+      ["MÜSTERMANN max", 1],
+      ["müst", 2],
+      ["roofs müstermann", 1],
+      ["Max Roofs", 0],
+    ])("%s", async (search, count) => {
+      const response = await app.send(`api/${path}`, { params: { search } });
+      expect(response).toMatchObject({ status: 200, body: { totalCount: count } });
+      expect(response.body.data).toHaveLength(count);
+    });
+  },
+);
+
+describe("search across the title of an order, its client and its documents", () => {
   const app = useTestApp();
+  const getIds = async (path: string, search: string) => {
+    const response = await app.send(`api/${path}`, { params: { search } });
+    expect(response.status).toBe(200);
+    return response.body.data.map(({ id }: { id: string }) => id).sort();
+  };
 
   beforeAll(async () => {
-    for (const [first_name, last_name, company_name] of [
-      ["Max", "Müstermann", undefined],
-      [undefined, "Müstermann", "Roofs Ltd"],
-      ["Max", "Miller", undefined],
-    ]) {
-      const client = getClient({ first_name, last_name, company_name });
-      await getOrder({ client, title: "Work" }, app.dataSource);
-    }
+    const client = getClient({ company_name: "Roofs Ltd" });
+    const order = await getOrder({ id: "A1", client, title: "Main Street 5" }, app.dataSource);
+    const documentData = {
+      order_id: order.id,
+      order_title: order.title,
+      client_company_name: "Roofs Ltd",
+    };
+    await getOfferDocument({ ...documentData, id: "A2026-12-01" }, app.dataSource);
+    await getInvoiceDocument({ ...documentData, id: "2026-12-01" }, app.dataSource);
+    await getOrder({ id: "A2", title: "Main Street 7" }, app.dataSource);
   });
 
   test.each([
-    ["Max Müstermann", 1],
-    ["MÜSTERMANN max", 1],
-    ["müst", 2],
-    ["roofs müstermann", 1],
-    ["Max Roofs", 0],
-  ])("%s", async (search, count) => {
-    const response = await app.send(`api/${path}`, { params: { search } });
-    expect(response).toMatchObject({ status: 200, body: { totalCount: count } });
-    expect(response.body.data).toHaveLength(count);
+    ["words of the title and the client", "main roofs", ["A1"], ["2026-12-01", "A2026-12-01"]],
+    ["the number of an invoice", "2026-12-01", ["A1"], ["2026-12-01", "A2026-12-01"]],
+    ["the number of an offer in lower case", "a2026-12-01", ["A1"], ["A2026-12-01"]],
+    ["the start of a number", "2026-12", ["A1"], ["2026-12-01", "A2026-12-01"]],
+    // in numbers of documents too, but does not look like one
+    ["a part that many numbers have", "26", [], ["2026-12-01", "A2026-12-01"]],
+  ])("%s", async (_, search, orderIds, documentIds) => {
+    expect(await getIds("orders", search)).toEqual(orderIds);
+    expect(await getIds("documents", search)).toEqual(documentIds);
   });
 });

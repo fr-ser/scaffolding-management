@@ -14,8 +14,14 @@ import useConfirmations from "@/composables/useConfirmations";
 import useNotifications from "@/composables/useNotifications";
 import usePaginatedList from "@/composables/usePaginatedList";
 import { getDocumentPdfFilename, isZugferdCreditNote } from "@/global/documentFilename";
-import { ErrorCode } from "@/global/types/backendTypes";
-import { type AnyDocument, getDocumentType } from "@/helpers/documents";
+import { formatIsoDateString, formatNumber } from "@/global/helpers";
+import { type DocumentListEntry, ErrorCode } from "@/global/types/backendTypes";
+import {
+  type AnyDocument,
+  getDocumentClientName,
+  getDocumentDate,
+  getDocumentType,
+} from "@/helpers/documents";
 import { getEInvoiceValidationMessage } from "@/helpers/eInvoiceValidation";
 import { getDocumentViewPath } from "@/helpers/routes";
 import { getEnumLabel } from "@/i18n/enums";
@@ -39,6 +45,16 @@ function getDocumentTypeById(id: string) {
     if (document.id === id) return getDocumentType(document);
   }
   throw new Error(`No document found for ID: ${id}`);
+}
+
+function getDocumentDetails(document: DocumentListEntry) {
+  return [
+    getDocumentClientName(document),
+    formatIsoDateString(getDocumentDate(document)),
+    formatNumber(document.gross_amount, { currency: true }),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 async function removeDocument(doc: AnyDocument) {
@@ -111,7 +127,11 @@ onMounted(load);
 
       <IconField class="grow min-w-0">
         <InputIcon class="pi pi-search" />
-        <InputText v-model="search" :placeholder="t('common.search')" class="pl-10 w-full" />
+        <InputText
+          v-model="search"
+          :placeholder="t('documents.searchPlaceholder')"
+          class="pl-10 w-full"
+        />
       </IconField>
       <Button
         @click="onClickCreatePdf"
@@ -122,17 +142,27 @@ onMounted(load);
       />
     </div>
     <div class="grow overflow-auto">
-      <Card class="mt-2" v-for="document in documentsList" :key="document.id">
+      <Card
+        class="mt-2"
+        v-for="document in documentsList"
+        :key="document.id"
+        data-testid="document-card"
+      >
         <template #content>
           <!-- on phones the buttons get their own row: beside a long title they would shrink, wrap and not line up -->
           <div class="flex flex-col sm:flex-row gap-2 sm:justify-between sm:items-center">
             <!-- a title that wraps stays beside the checkbox -->
             <div class="flex items-center">
               <Checkbox class="mr-5 shrink-0" v-model="documentSelection" :value="document.id" />
-              <span>
-                {{ getEnumLabel("documentKind", getDocumentType(document)) }} - {{ document.id }} -
-                {{ document.order_title }}
-              </span>
+              <div class="min-w-0 wrap-anywhere">
+                <div>
+                  {{ getEnumLabel("documentKind", getDocumentType(document)) }} -
+                  {{ document.id }} - {{ document.order_title }}
+                </div>
+                <div class="text-sm text-slate-600">
+                  {{ getDocumentDetails(document) }}
+                </div>
+              </div>
             </div>
             <div class="flex flex-row gap-2 shrink-0 self-end sm:self-auto">
               <div>

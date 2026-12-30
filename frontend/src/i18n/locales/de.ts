@@ -158,7 +158,7 @@ export default {
     loadMoreOrders: "Weitere Aufträge laden",
   },
   orders: {
-    searchPlaceholder: "Suche (ID, Bauvorhaben oder Kunde)",
+    searchPlaceholder: "Suche (ID, Bauvorhaben, Kunde oder Dokumentnummer)",
     create: "Auftrag anlegen",
     createAriaLabel: "Neuen Auftrag anlegen",
     loadMore: "Weitere Aufträge laden",
@@ -365,7 +365,6 @@ export default {
     types: {
       overdueOrders: "Überfällige Unteraufträge",
       preparedOrders: "Aufgebaute Aufträge",
-      openInvoices: "Offene Rechnungen",
     },
     order: "Auftrag:",
     client: "Kunde:",
@@ -375,20 +374,9 @@ export default {
     overdueNoticeFrom: "Mahnung vom: {date}",
     paymentStatus: "Zahlungsstatus: {status}",
     loadMore: "Weitere Aufträge laden",
-    openInvoices: {
-      invoice: "Rechnung",
-      client: "Kunde",
-      amount: "Betrag (brutto)",
-      due: "Fälligkeit",
-      withoutDocument: "Ohne Dokument",
-      daysOverdue: "1 Tag überfällig | {count} Tage überfällig",
-      dueToday: "Heute fällig",
-      dueOn: "Fällig am {date}",
-      none: "Es gibt keine offenen Rechnungen.",
-      loadMore: "Weitere Rechnungen laden",
-    },
   },
   documents: {
+    searchPlaceholder: "Suche (Nummer, Bauvorhaben oder Kunde)",
     saveEInvoice: "E-Rechnung speichern",
     savePdf: "PDF speichern",
     showOrder: "Auftrag anzeigen",

@@ -24,9 +24,6 @@ import {
   text,
 } from "./common";
 
-export const reportQuery = listQuery.omit({ search: true });
-export type ReportQuery = Payload<typeof reportQuery>;
-
 export const orderListQuery = listQuery.extend({
   detailed: queryBoolean.optional(),
   clientId: z.string().optional(),

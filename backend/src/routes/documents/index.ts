@@ -10,7 +10,7 @@ import { getAppDataSource } from "@/db";
 import { getDocumentPdfFilename, isZugferdCreditNote } from "@/global/documentFilename";
 import { DocumentKind } from "@/global/types/appTypes";
 import {
-  AnyDocument,
+  DocumentListEntry,
   ErrorCode,
   PaginationResponse,
   UserPermissions,
@@ -49,9 +49,9 @@ documentsRouter.get(
   ) => {
     const { data, totalCount } = await searchDocuments(req.query);
     res.json({
-      data: data.map(({ document }) => document),
+      data: data.map(({ document, gross_amount }) => ({ ...document, gross_amount })),
       totalCount,
-    } as PaginationResponse<AnyDocument["document"]>);
+    } as PaginationResponse<DocumentListEntry>);
   },
 );
 

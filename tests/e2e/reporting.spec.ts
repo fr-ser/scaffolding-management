@@ -33,19 +33,10 @@ test("an overdue invoice is listed in the report until it is paid", async ({ pag
   // The report of overdue sub-orders lists the invoice and links to it
   await page.goto(getReportingPath());
   await expect(page.getByLabel("Überfällige Unteraufträge")).toBeChecked();
+  await page.getByTestId("report-search-input").fill(title);
+  await expect(page.locator(".p-card")).toHaveCount(1);
   const reportCard = page.locator(".p-card").filter({ hasText: title });
-  await expect(reportCard).toHaveCount(1);
   await expect(reportCard).toContainText("Zahlungsstatus: Ausstehend");
-
-  // The report of open invoices lists it too, with the longest overdue ones first
-  await page.getByLabel("Offene Rechnungen").check();
-  const openInvoice = page.getByTestId("open-invoice").filter({ hasText: "Ohne Dokument" }).first();
-  await expect(openInvoice).toContainText(/\d+ Tage überfällig/);
-  await expect(page).toHaveURL(/report=openInvoices/);
-  await page.reload();
-  await expect(page.getByLabel("Offene Rechnungen")).toBeChecked();
-
-  await page.getByLabel("Überfällige Unteraufträge").check();
   await reportCard.getByRole("link", { name: /Rechnung vom/ }).click();
   await page.waitForURL(/\/orders\/.+\/edit\?kind=\w+&subOrderId=\d+$/);
 
