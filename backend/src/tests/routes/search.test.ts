@@ -15,6 +15,7 @@ describe.each(["clients", "orders", "documents", "articles"])("search for %s", (
       "50 days off season",
       "C:\\roof",
       "Dachgerüst",
+      "Überdachung",
     ].entries()) {
       const client = getClient({ company_name: title });
       const order = await getOrder({ client, title }, app.dataSource);
@@ -37,6 +38,7 @@ describe.each(["clients", "orders", "documents", "articles"])("search for %s", (
     ["finds an underscore, not any character", "off_season", 1],
     ["finds a backslash", "C:\\r", 1],
     ["ignores the case of umlauts", "GERÜST", 1],
+    ["ignores the case of a stored capital umlaut", "überdachung", 1],
     ["does not take an umlaut for its vowel", "gerust", 0],
     ["finds nothing for an unknown text", "unknown", 0],
   ])("%s", async (_, search, count) => {
