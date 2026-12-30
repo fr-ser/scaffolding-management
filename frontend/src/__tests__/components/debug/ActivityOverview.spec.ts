@@ -41,6 +41,7 @@ const iPhone: LastPageLoadEntry = {
   pixel_ratio: 2,
   touch_points: 5,
   user_agent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X)",
+  last_assistant_use: null,
 };
 
 describe("ActivityOverview", () => {
@@ -70,6 +71,8 @@ describe("ActivityOverview", () => {
         pixel_ratio: 1.100000023841858,
         touch_points: 0,
         user_agent: null,
+        // two hours ago
+        last_assistant_use: { client_name: "Claude", last_use: (NOW - 2 * 3600_000) / 1000 },
       },
     ]);
   });
@@ -78,7 +81,7 @@ describe("ActivityOverview", () => {
     vi.useRealTimers();
   });
 
-  it("shows the latest page load of each user in German time", async () => {
+  it("shows the latest page load and assistant use of each user in German time", async () => {
     const wrapper = mountComponent();
     await flushPromises();
 
@@ -87,6 +90,7 @@ describe("ActivityOverview", () => {
     expect(users.findAll("th").map((cell) => cell.text())).toEqual([
       "Benutzer",
       "Letzter Seitenaufruf",
+      "Letzte KI-Nutzung",
       "Gerät",
       "Fenster",
       "Bildschirm",
@@ -95,6 +99,7 @@ describe("ActivityOverview", () => {
       [
         "employee",
         "16.12.2026, 12:50 (vor 10 Minuten)",
+        "Letzte KI-Nutzung: –",
         "Handy, iOS 26.0, Safari 26.0",
         "Fenster: 375×548",
         "Bildschirm: 375×667, 2x",
@@ -103,6 +108,7 @@ describe("ActivityOverview", () => {
       [
         "admin",
         "13.12.2026, 13:00 (vor 3 Tagen)",
+        "Letzte KI-Nutzung: 16.12.2026, 11:00 (vor 2 Stunden), Claude",
         "Unbekannt",
         "Fenster: 1903×959",
         "Bildschirm: 1920×1080, 1,1x",

@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, test } from "vitest";
 
 import { READONLY_USER, SYSADMIN_USER, USER_ADMIN_NAME, USER_EMPLOYEE_NAME } from "@/config";
+import { AssistantConnection } from "@/db/entities/assistant_connection";
 import { Client } from "@/db/entities/client";
 import { LastPageLoad } from "@/db/entities/last_page_load";
 import { Order } from "@/db/entities/order";
@@ -223,6 +224,30 @@ describe("Last page loads route", () => {
       browser: null,
       user_agent: null,
     });
+
+    const connection = {
+      user_name: USER_ADMIN_NAME,
+      client_id: "client",
+      credentials_hash: "credentials",
+      last_refresh: 1_700_000_000,
+      valid_until: 1_900_000_000,
+    };
+    await app.dataSource.getRepository(AssistantConnection).insert([
+      {
+        ...connection,
+        id: "1",
+        client_name: "Last used",
+        refresh_token_hash: "1",
+        last_use: 1_750_000_000.5,
+      },
+      {
+        ...connection,
+        id: "2",
+        client_name: "Used before",
+        refresh_token_hash: "2",
+        last_use: 1_740_000_000,
+      },
+    ]);
   });
 
   test("is allowed only for the system administrator and the read-only user", async () => {
@@ -234,7 +259,7 @@ describe("Last page loads route", () => {
     }
   });
 
-  test("returns the latest page load of each user, the most recent first", async () => {
+  test("returns the latest page load and assistant use of each user, the latest page load first", async () => {
     const response = await getLastPageLoads();
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
@@ -248,12 +273,14 @@ describe("Last page loads route", () => {
         os: null,
         browser: null,
         user_agent: null,
+        last_assistant_use: null,
       },
       {
         ...pageLoad,
         user_name: USER_ADMIN_NAME,
         created_at: 1_600_000_000,
         updated_at: 1_700_000_000,
+        last_assistant_use: { client_name: "Last used", last_use: 1_750_000_000.5 },
       },
     ]);
   });

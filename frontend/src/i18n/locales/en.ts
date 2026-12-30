@@ -489,7 +489,7 @@ const en: MessageSchema = {
     },
     activity: {
       loadFailed: "The activity could not be loaded: {error}",
-      users: "Latest page load per user",
+      users: "Latest activity per user",
       noPageLoads: "No user has opened the app yet.",
       database: "Database",
       unknown: "Unknown",
@@ -502,6 +502,7 @@ const en: MessageSchema = {
       columns: {
         user: "User",
         lastPageLoad: "Latest page load",
+        lastAssistantUse: "Latest AI use",
         device: "Device",
         window: "Window",
         screen: "Screen",
