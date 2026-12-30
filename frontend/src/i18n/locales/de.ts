@@ -518,9 +518,9 @@ export default {
         data: "Daten",
         table: "Tabelle",
         count: "Anzahl",
-        lastCreated: "Zuletzt erstellt",
+        lastUpdated: "Zuletzt geändert",
       },
-      lastCreated: "Zuletzt erstellt:",
+      lastUpdated: "Zuletzt geändert:",
       tables: {
         client: "Kunden",
         article: "Artikel",

@@ -507,9 +507,9 @@ const en: MessageSchema = {
         data: "Data",
         table: "Table",
         count: "Count",
-        lastCreated: "Last created",
+        lastUpdated: "Last changed",
       },
-      lastCreated: "Last created:",
+      lastUpdated: "Last changed:",
       tables: {
         client: "Clients",
         article: "Articles",

@@ -34,10 +34,10 @@ const loadedAt = ref(0);
 const errorMessage = ref<string>();
 const isLoading = ref(false);
 
-/** The most recently created first, empty tables (without a timestamp) last. */
+/** The most recently changed first, empty tables (without a timestamp) last. */
 const sortedEntries = computed(() =>
   entries.value
-    ? [...entries.value].sort((a, b) => (b.last_created_at ?? 0) - (a.last_created_at ?? 0))
+    ? [...entries.value].sort((a, b) => (b.last_updated_at ?? 0) - (a.last_updated_at ?? 0))
     : undefined,
 );
 
@@ -130,7 +130,7 @@ onMounted(load);
               <th>{{ t("debug.activity.columns.data") }}</th>
               <th>{{ t("debug.activity.columns.table") }}</th>
               <th class="number">{{ t("debug.activity.columns.count") }}</th>
-              <th>{{ t("debug.activity.columns.lastCreated") }}</th>
+              <th>{{ t("debug.activity.columns.lastUpdated") }}</th>
             </tr>
           </thead>
           <tbody>
@@ -138,17 +138,17 @@ onMounted(load);
               <td>{{ getTableLabel(entry.table) }}</td>
               <td class="table-name font-mono">{{ entry.table }}</td>
               <td class="number">{{ entry.count.toLocaleString("de-DE") }}</td>
-              <td class="created">
+              <td class="updated">
                 <!-- on small screens the header is hidden and this cell gets its own line -->
                 <!-- the space is part of the expression: Vue drops a space between it and the end tag -->
                 <span class="sm:hidden text-gray-500">{{
-                  `${t("debug.activity.lastCreated")} `
+                  `${t("debug.activity.lastUpdated")} `
                 }}</span>
-                <span v-if="entry.last_created_at === null" class="text-gray-400">–</span>
+                <span v-if="entry.last_updated_at === null" class="text-gray-400">–</span>
                 <template v-else>
-                  {{ formatTimestamp(entry.last_created_at) }}
+                  {{ formatTimestamp(entry.last_updated_at) }}
                   <span class="text-gray-500"
-                    >({{ formatRelativeTime(entry.last_created_at, loadedAt) }})</span
+                    >({{ formatRelativeTime(entry.last_updated_at, loadedAt) }})</span
                   >
                 </template>
               </td>
@@ -227,7 +227,7 @@ onMounted(load);
     color: var(--p-surface-500);
   }
 
-  .database .created {
+  .database .updated {
     grid-column: 1 / -1;
     white-space: normal;
   }

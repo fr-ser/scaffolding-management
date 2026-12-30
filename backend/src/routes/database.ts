@@ -40,7 +40,7 @@ const OVERVIEW_ENTITIES: EntityTarget<ObjectLiteral>[] = [
 
 export const databaseRouter = express.Router();
 
-/** Shows when the newest row of each major entity was created, e.g. to check that the app is in use. */
+/** Shows when a row of each major entity was last created or changed, e.g. to check that the app is in use. */
 databaseRouter.get(
   "/overview",
   checkPermissionMiddleware(UserPermissions.DATABASE_QUERY),
@@ -52,12 +52,12 @@ databaseRouter.get(
         const result = await repository
           .createQueryBuilder("entity")
           .select("COUNT(*)", "count")
-          .addSelect("MAX(entity.created_at)", "last_created_at")
-          .getRawOne<{ count: number; last_created_at: number | null }>();
+          .addSelect("MAX(entity.updated_at)", "last_updated_at")
+          .getRawOne<Omit<DatabaseOverviewEntry, "table">>();
         return {
           table: repository.metadata.tableName,
           count: result!.count,
-          last_created_at: result!.last_created_at,
+          last_updated_at: result!.last_updated_at,
         };
       }),
     );

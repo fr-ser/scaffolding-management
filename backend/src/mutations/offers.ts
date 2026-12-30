@@ -35,11 +35,13 @@ export async function updateOffer(id: number, payload: OfferUpdatePayload): Prom
   const payloadWithoutItems = { ...payload, items: undefined, id };
 
   await dataSource.transaction(async (transactionalEntityManager) => {
-    // save() would insert a missing record instead of failing
+    // update() ignores a missing record instead of failing
     if (!(await transactionalEntityManager.existsBy(Offer, { id: payloadWithoutItems.id }))) {
       throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
     }
-    await transactionalEntityManager.save(Offer, payloadWithoutItems);
+    // unlike save(), update() also writes unchanged values, so that the trigger sets updated_at
+    // when only the items change
+    await transactionalEntityManager.update(Offer, id, payloadWithoutItems);
 
     if (payload.items == null) return;
 

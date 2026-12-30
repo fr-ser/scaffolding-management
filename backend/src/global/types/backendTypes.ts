@@ -102,12 +102,12 @@ export interface SqlQueryResult {
   truncated: boolean;
 }
 
-/** How many rows a table of a major entity has and when its newest row was created. */
+/** How many rows a table of a major entity has and when a row was last created or changed. */
 export interface DatabaseOverviewEntry {
   table: string;
   count: number;
-  /** Unix seconds; null for an empty table. */
-  last_created_at: number | null;
+  /** The latest creation or edit in Unix seconds; null for an empty table. */
+  last_updated_at: number | null;
 }
 
 /** The device of the latest page load of a user (see the `/api/users/device` route). */

@@ -86,9 +86,9 @@ export async function updateOverdueNotice(
       );
     }
 
-    if (Object.keys(payloadWithoutDocuments).length > 0) {
-      await transactionalEntityManager.update(OverdueNotice, id, payloadWithoutDocuments);
-    }
+    // with the id there is always a value to write, so that the trigger sets updated_at when only the
+    // invoice documents change
+    await transactionalEntityManager.update(OverdueNotice, id, { ...payloadWithoutDocuments, id });
     if (invoiceDocuments !== undefined) {
       await transactionalEntityManager
         .createQueryBuilder()
