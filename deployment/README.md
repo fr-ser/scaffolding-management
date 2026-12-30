@@ -261,7 +261,7 @@ So the uploads, which bring the configuration, and `make start-production` creat
 ## Logs and Data Without SSH
 
 The production logs and data can be read through the app itself, e.g. from a phone or a Claude Code cloud session.
-Only the system administrator and the read-only user may do so (see [Roles](../README.md#roles)); both can read every table, including all client data.
+Only the system administrator and the diagnostics login may do so (see [Roles](../README.md#roles)); both can read every table, including all client data.
 
 The app uses HTTP Basic Auth, so `curl` sends the login with every request.
 `-u` without a password asks for it instead of leaving it in the shell history.

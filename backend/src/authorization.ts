@@ -34,13 +34,13 @@ const adminPermissions = [
 interface User {
   password: string;
   permissions: UserPermissions[];
-  /** A read-only user may only use GET and HEAD, see `readOnlyGuard`. */
+  /** The user may only use GET and HEAD, like the diagnostics login; see `readOnlyGuard`. */
   readOnly?: boolean;
 }
 
 /**
  * The roles are documented in the README; keep it in step.
- * Only the system administrator and the read-only user may use the debug endpoints
+ * Only the system administrator and the diagnostics login may use the debug endpoints
  * (`LOGS_VIEW`, `DATABASE_QUERY`), and only the system administrator sees the debug page.
  */
 export const USERS: Record<string, User> = {
@@ -80,7 +80,7 @@ export const USERS: Record<string, User> = {
       ],
     },
   }),
-  // an API login for AI assistants and developers, without the debug page
+  // the diagnostics login: for investigating problems through the API, without the debug page
   ...(READONLY_USER && {
     [READONLY_USER.name]: {
       password: READONLY_USER.password,
@@ -114,7 +114,7 @@ export function checkPermissionMiddleware(requiredPermission: UserPermissions) {
 const READ_ONLY_METHODS = ["GET", "HEAD"];
 
 /**
- * Endpoints with another method than GET that only read data, so the read-only user may use them.
+ * Endpoints with another method than GET that only read data, so the diagnostics login may use them.
  * Express has no handler metadata, so this list is the counterpart of an `@AllowReadOnly()` decorator.
  * Each entry is the full path, and its handler carries a comment pointing here.
  */
@@ -133,7 +133,7 @@ function isReadOnlyAllowed(req: express.Request) {
 }
 
 /**
- * Allows the read-only user only GET and HEAD requests and the `READ_ONLY_ALLOWED_ENDPOINTS`.
+ * Allows the diagnostics login only GET and HEAD requests and the `READ_ONLY_ALLOWED_ENDPOINTS`.
  * It runs after the basic auth, which sets the user; requests without a user pass through.
  */
 export function readOnlyGuard(

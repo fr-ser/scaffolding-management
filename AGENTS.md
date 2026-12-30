@@ -95,7 +95,7 @@ Every user logs in with HTTP Basic Auth; users and passwords are configured via 
 The roles and what they may do are documented in "Roles" in `README.md`: update it when permissions change.
 The debug tools (logs, database queries, debug page) are for running the app, not for the business, so the business roles do not get their permissions.
 
-The optional read-only user is an API login for AI assistants and developers to read production data, logs and the database.
+The optional diagnostics login (`READONLY_*`) is a technical API login for developers and coding agents to read production data, logs and the database.
 The global `readOnlyGuard` (`authorization.ts`) allows it only GET and HEAD requests and the endpoints in `READ_ONLY_ALLOWED_ENDPOINTS`.
 Rules for every endpoint:
 
@@ -109,7 +109,7 @@ No tool may delete records or send emails, so these stay with the user; issuing 
 Queries that the API and the tools share are in `backend/src/queries/`, changes in `backend/src/mutations/`.
 A default or rule of a form in the web interface must hold for the tool that creates the same record too.
 
-Read-only credentials belong in `.env.development` and `.env.test` (the backend tests use them), never in production env files.
+The credentials of the diagnostics login belong in `.env.development` and `.env.test` (the backend tests use them), never in production env files.
 
 Security is layered around Basic Auth, so check the comments in `helpers/middleware.ts` before changing requests, responses or the request log:
 

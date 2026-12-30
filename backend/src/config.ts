@@ -73,7 +73,7 @@ export const SYSADMIN_USER = parseOptionalUser(
   REQUIRED_USER_NAMES,
 );
 /**
- * The optional read-only user: an API login for AI assistants and developers
+ * The optional diagnostics login: a technical API login for investigating problems
  * that reads data, logs and the database but changes nothing (see `readOnlyGuard`).
  */
 export const READONLY_USER = parseOptionalUser(
