@@ -11,6 +11,7 @@ import { RENTAL_NOTE_TITLE, getAutomaticRentalNote } from "@/global/rentalNote";
 import {
   ArticleKind,
   ClientSalutation,
+  DocumentKind,
   OfferStatus,
   OrderStatus,
   OverdueNoticeLevel,
@@ -21,14 +22,23 @@ import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { ITEM_UNITS } from "@/global/units";
 import { ApiError } from "@/helpers/apiErrors";
 import { addDays, getBusinessDate } from "@/helpers/dates";
+import { findDocuments } from "@/helpers/documents";
 import { parsePayload } from "@/helpers/validateRequest";
 import { createArticle, updateArticle } from "@/mutations/articles";
 import { createClient, updateClient } from "@/mutations/clients";
-import { createCreditNote, updateCreditNote } from "@/mutations/creditNotes";
-import { createInvoice, updateInvoice } from "@/mutations/invoices";
-import { createOffer, updateOffer } from "@/mutations/offers";
+import {
+  createCreditNote,
+  createCreditNoteDocument,
+  updateCreditNote,
+} from "@/mutations/creditNotes";
+import { createInvoice, createInvoiceDocument, updateInvoice } from "@/mutations/invoices";
+import { createOffer, createOfferDocument, updateOffer } from "@/mutations/offers";
 import { createOrder, updateOrder } from "@/mutations/orders";
-import { createOverdueNotice, updateOverdueNotice } from "@/mutations/overdueNotices";
+import {
+  createOverdueNotice,
+  createOverdueNoticeDocument,
+  updateOverdueNotice,
+} from "@/mutations/overdueNotices";
 import { findClient } from "@/queries/clients";
 import { findOrder } from "@/queries/orders";
 import { articleCreatePayload, articleUpdatePayload } from "@/schemas/articles";
@@ -47,16 +57,19 @@ import {
   overdueNoticeUpdatePayload,
 } from "@/schemas/orders";
 
-import { ToolConfig, assertFound, clientId, id, orderId } from "./tool";
+import { getDocumentTotals } from "./documentTotals";
+import { ToolConfig, assertFound, clientId, documentKind, id, orderId } from "./tool";
 
 // The tools follow the forms of the web interface: a new record starts with the same values,
 // and what a form requires is required here too, also where the API accepts more.
 // The schemas of the API check everything once more, but cannot describe all fields to an assistant.
 
+export type Change = "create" | "update" | "issue";
 type AddWriteTool = <Input extends z.ZodRawShape>(
-  name: `create_${string}` | `update_${string}`,
+  change: Change,
+  name: string,
   config: ToolConfig<Input> & { permission: UserPermissions },
-  /** Returns the record as it is stored now. */
+  /** Returns the record as it is stored now; its id is logged. */
   write: (input: z.output<z.ZodObject<Input>>) => Promise<{ id: string | number }>,
 ) => void;
 
@@ -182,6 +195,43 @@ const items = z
 type Items = z.output<typeof items>;
 const REPLACES_ITEMS =
   "The items are replaced as a whole: to change one, read them with get_order and pass all of them, also the unchanged ones and the texts, without their ids.";
+
+const createDocument = {
+  [DocumentKind.offer]: createOfferDocument,
+  [DocumentKind.invoice]: createInvoiceDocument,
+  [DocumentKind.creditNote]: createCreditNoteDocument,
+  [DocumentKind.overdueNotice]: createOverdueNoticeDocument,
+};
+
+const documentForeignKeys = {
+  [DocumentKind.offer]: "offer_id",
+  [DocumentKind.invoice]: "invoice_id",
+  [DocumentKind.creditNote]: "credit_note_id",
+  [DocumentKind.overdueNotice]: "overdue_notice_id",
+};
+
+/**
+ * An assistant can repeat a call, e.g. when it did not get the answer, and the client must not get two credit notes.
+ * The app allows several documents of an offer or credit note, so for these the assistant can insist.
+ */
+async function assertNotIssued(kind: DocumentKind, id: number, issueAgain: boolean) {
+  const mayHaveSeveral = kind === DocumentKind.offer || kind === DocumentKind.creditNote;
+  if (issueAgain && mayHaveSeveral) return;
+  const documents = await findDocuments(getAppDataSource(), kind, {
+    [documentForeignKeys[kind]]: id,
+  });
+  if (documents.length === 0) return;
+  const numbers = documents.map(({ document }) => document.id).join(", ");
+  throw new ApiError(
+    ErrorCode.DUPLICATE_DOCUMENT,
+    409,
+    `It was issued already: ${numbers}. ` +
+      (mayHaveSeveral
+        ? "Pass issue_again only if the user wants another document."
+        : "To issue it again, the user first deletes that document in the app."),
+  );
+}
+
 const KEEPS_DOCUMENTS = "A document that was issued already stays as it is.";
 
 const rentalNote = z
@@ -257,6 +307,7 @@ const overdueNoticeFields = {
 /** The tools for users that allowed the assistant to change data. */
 export function addWriteTools(addTool: AddWriteTool) {
   addTool(
+    "create",
     "create_client",
     {
       title: "Kunde anlegen",
@@ -272,6 +323,7 @@ export function addWriteTools(addTool: AddWriteTool) {
     },
   );
   addTool(
+    "update",
     "update_client",
     {
       title: "Kunde ändern",
@@ -288,6 +340,7 @@ export function addWriteTools(addTool: AddWriteTool) {
     },
   );
   addTool(
+    "create",
     "create_article",
     {
       title: "Artikel anlegen",
@@ -299,6 +352,7 @@ export function addWriteTools(addTool: AddWriteTool) {
     (input) => createArticle(toPayload(articleCreatePayload, input)),
   );
   addTool(
+    "update",
     "update_article",
     {
       title: "Artikel ändern",
@@ -313,6 +367,7 @@ export function addWriteTools(addTool: AddWriteTool) {
     },
   );
   addTool(
+    "create",
     "create_order",
     {
       title: "Auftrag anlegen",
@@ -333,6 +388,7 @@ export function addWriteTools(addTool: AddWriteTool) {
     },
   );
   addTool(
+    "update",
     "update_order",
     {
       title: "Auftrag ändern",
@@ -348,11 +404,12 @@ export function addWriteTools(addTool: AddWriteTool) {
     },
   );
   addTool(
+    "create",
     "create_offer",
     {
       title: "Angebot anlegen",
       description:
-        "Creates an offer of an order, which can still be edited. It does not issue the document for the client: the user does that in the app.",
+        "Creates an offer of an order, which can still be edited. It does not issue the document for the client, which issue_document does.",
       input: {
         order_id: orderId,
         ...offerFields,
@@ -379,6 +436,7 @@ export function addWriteTools(addTool: AddWriteTool) {
     },
   );
   addTool(
+    "update",
     "update_offer",
     {
       title: "Angebot ändern",
@@ -396,11 +454,12 @@ export function addWriteTools(addTool: AddWriteTool) {
     },
   );
   addTool(
+    "create",
     "create_invoice",
     {
       title: "Rechnung anlegen",
       description:
-        "Creates an invoice of an order, which can still be edited. It does not issue the document for the client: the user does that in the app.",
+        "Creates an invoice of an order, which can still be edited. It does not issue the document for the client, which issue_document does.",
       input: {
         order_id: orderId,
         ...invoiceFields,
@@ -429,6 +488,7 @@ export function addWriteTools(addTool: AddWriteTool) {
     },
   );
   addTool(
+    "update",
     "update_invoice",
     {
       title: "Rechnung ändern",
@@ -448,11 +508,12 @@ export function addWriteTools(addTool: AddWriteTool) {
     },
   );
   addTool(
+    "create",
     "create_credit_note",
     {
       title: "Gutschrift anlegen",
       description:
-        "Creates a credit note for issued invoices of an order, which can still be edited. It does not issue the document for the client: the user does that in the app.",
+        "Creates a credit note for issued invoices of an order, which can still be edited. It does not issue the document for the client, which issue_document does.",
       input: {
         order_id: orderId,
         ...creditNoteFields,
@@ -474,6 +535,7 @@ export function addWriteTools(addTool: AddWriteTool) {
     },
   );
   addTool(
+    "update",
     "update_credit_note",
     {
       title: "Gutschrift ändern",
@@ -499,11 +561,12 @@ export function addWriteTools(addTool: AddWriteTool) {
     },
   );
   addTool(
+    "create",
     "create_overdue_notice",
     {
       title: "Mahnung anlegen",
       description:
-        "Creates an overdue notice for issued, unpaid invoices of an order, which can still be edited. It neither issues the document for the client nor changes the status of the invoices.",
+        "Creates an overdue notice for issued, unpaid invoices of an order, which can still be edited. It neither issues the document for the client, which issue_document does, nor changes the status of the invoices.",
       input: {
         order_id: orderId,
         ...overdueNoticeFields,
@@ -541,6 +604,7 @@ export function addWriteTools(addTool: AddWriteTool) {
     },
   );
   addTool(
+    "update",
     "update_overdue_notice",
     {
       title: "Mahnung ändern",
@@ -556,6 +620,35 @@ export function addWriteTools(addTool: AddWriteTool) {
     async ({ id, ...changes }) => {
       assertChanges(changes);
       return updateOverdueNotice(id, toPayload(overdueNoticeUpdatePayload, changes));
+    },
+  );
+  addTool(
+    "issue",
+    "issue_document",
+    {
+      title: "Dokument erstellen",
+      description:
+        "Issues an offer, invoice, credit note or overdue notice: creates its document, which the client receives and which stays as it is now, and returns it with its number and totals. The app assigns the number. Save all changes first and use it only when the user asks for it. It sends no email and does not change the status.",
+      input: {
+        kind: documentKind,
+        id: numericId.describe(
+          "The id of the offer, invoice, credit note or overdue notice in get_order",
+        ),
+        issue_again: z
+          .boolean()
+          .default(false)
+          .describe(
+            "Issues another document of an offer or credit note that has one already. An invoice or overdue notice can have only one.",
+          ),
+      },
+      permission: UserPermissions.DOCUMENTS_EDIT,
+    },
+    async ({ kind, id, issue_again }) => {
+      await assertNotIssued(kind, id, issue_again);
+      const document = await createDocument[kind](id);
+      const where = { id: document.id };
+      const issued = assertFound((await findDocuments(getAppDataSource(), kind, where))[0]);
+      return { id: document.id, ...issued, totals: getDocumentTotals(issued) };
     },
   );
 }

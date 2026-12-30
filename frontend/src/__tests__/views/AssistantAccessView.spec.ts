@@ -70,6 +70,7 @@ describe("AssistantAccessView", () => {
     await wrapper.get("input[type=checkbox]").setValue(true);
     expect(wrapper.text()).toContain("anlegen und ändern, soweit Sie das dürfen");
     expect(wrapper.text()).not.toContain("Darf nichts ändern");
+    expect(wrapper.text()).toContain("Dokumente für die Kunden erstellen");
     expect(wrapper.text()).toContain("Darf nichts löschen oder versenden");
     await clickButton(wrapper, "Erlauben");
     expect(allowAssistantAccess).toHaveBeenCalledExactlyOnceWith(query, true);

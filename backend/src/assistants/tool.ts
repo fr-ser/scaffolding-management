@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { DocumentKind } from "@/global/types/appTypes";
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
 
@@ -18,6 +19,11 @@ export interface ToolConfig<Input extends z.ZodRawShape> {
 export const id = z.string().trim().min(1);
 export const clientId = id.describe('The id of the client, e.g. "K12"');
 export const orderId = id.describe('The id of the order, e.g. "A12"');
+export const documentKind = z
+  .enum(DocumentKind)
+  .describe(
+    "Angebot = offer, Rechnung = invoice, Mahnung = overdue notice, Gutschrift = credit note",
+  );
 
 export function assertFound<Entity>(entity: Entity | null | undefined, detail?: string): Entity {
   if (!entity) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND, 400, detail);

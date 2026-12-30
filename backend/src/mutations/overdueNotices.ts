@@ -1,10 +1,12 @@
 import { EntityManager, In } from "typeorm";
 
 import { getAppDataSource } from "@/db";
-import { InvoiceDocument } from "@/db/entities/documents";
+import { InvoiceDocument, OverdueNoticeDocument } from "@/db/entities/documents";
 import { OverdueNotice } from "@/db/entities/overdue_notice";
+import { DocumentKind } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
-import { ApiError } from "@/helpers/apiErrors";
+import { ApiError, isSQLiteConstraintErrorOnColumn } from "@/helpers/apiErrors";
+import { copyOrderData, getNextDocumentId } from "@/helpers/documents";
 import { OverdueNoticeCreatePayload, OverdueNoticeUpdatePayload } from "@/schemas/orders";
 
 // Shared by the API and the tools of the AI assistants.
@@ -105,4 +107,51 @@ export async function updateOverdueNotice(
 
   if (overdueNotice == null) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
   return overdueNotice;
+}
+
+/** Issues the overdue notice: its document is what the client receives. */
+export async function createOverdueNoticeDocument(id: number): Promise<OverdueNoticeDocument> {
+  const dataSource = getAppDataSource();
+  const overdueNotice = await dataSource.manager.findOne(OverdueNotice, {
+    where: { id },
+    relations: { order: { client: true } },
+    loadRelationIds: { relations: ["invoice_documents"] },
+  });
+  if (!overdueNotice) {
+    throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+  }
+
+  const document = dataSource.manager.create(OverdueNoticeDocument, {
+    ...copyOrderData(overdueNotice.order),
+    id: await getNextDocumentId(
+      dataSource.manager,
+      DocumentKind.overdueNotice,
+      overdueNotice.notice_date,
+    ),
+    overdue_notice_id: overdueNotice.id,
+    notice_level: overdueNotice.notice_level,
+    notice_date: overdueNotice.notice_date,
+    payments_until: overdueNotice.payments_until,
+    payment_target: overdueNotice.payment_target,
+    notice_costs: overdueNotice.notice_costs,
+    default_interest: overdueNotice.default_interest,
+  });
+
+  try {
+    await dataSource.transaction(async (transactionalEntityManager) => {
+      await transactionalEntityManager.insert(OverdueNoticeDocument, document);
+      await transactionalEntityManager
+        .createQueryBuilder()
+        .relation(OverdueNoticeDocument, "invoice_documents")
+        .of(document)
+        .add(overdueNotice.invoice_documents);
+    });
+
+    return document;
+  } catch (error) {
+    if (isSQLiteConstraintErrorOnColumn(error, "overdue_notice_document.overdue_notice_id")) {
+      throw new ApiError(ErrorCode.DUPLICATE_DOCUMENT, 409);
+    }
+    throw error;
+  }
 }

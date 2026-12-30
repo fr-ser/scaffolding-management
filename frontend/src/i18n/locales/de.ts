@@ -445,8 +445,10 @@ export default {
     canWrite:
       "Darf Kunden, Artikel, Aufträge, Angebote, Rechnungen, Gutschriften und Mahnungen anlegen und ändern, soweit Sie das dürfen",
     cannotChange: "Darf nichts ändern, löschen oder versenden",
-    cannotDelete: "Darf nichts löschen oder versenden und keine Dokumente erstellen",
-    allowWrite: "Auch das Anlegen und Ändern von Daten erlauben",
+    canIssue:
+      "Darf daraus die Dokumente für die Kunden erstellen, z.B. eine Rechnung mit Rechnungsnummer",
+    cannotDelete: "Darf nichts löschen oder versenden",
+    allowWrite: "Auch das Anlegen und Ändern von Daten und das Erstellen von Dokumenten erlauben",
     recipient:
       "Die gelesenen Daten, auch die der Kunden, gehen an {host}. Erlauben Sie das nur, wenn Sie den Assistenten gerade selbst verbinden.",
     recipientLocal:

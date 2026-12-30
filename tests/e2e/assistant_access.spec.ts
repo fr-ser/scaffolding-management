@@ -53,7 +53,7 @@ test("connects an assistant, which the system administrator can disconnect", asy
   await expect(page.getByText(`„${name}“`)).toBeVisible();
   await expect(page.getByText("Verwendet Ihre Anmeldung: admin")).toBeVisible();
   await expect(page.getByText("Darf nichts ändern")).toBeVisible();
-  await page.getByLabel("Auch das Anlegen und Ändern von Daten erlauben").check();
+  await page.getByLabel(/^Auch das Anlegen und Ändern von Daten/).check();
   await expect(page.getByText("Darf nichts ändern")).toHaveCount(0);
   await page.getByRole("button", { name: "Erlauben" }).click();
   await expect(page).toHaveURL(/^http:\/\/localhost:3118\/callback\?code=/);
@@ -140,7 +140,7 @@ for (const width of [320, 375]) {
     await page.goto((await getAuthorizationUrl(page)).url);
     await expect(page.getByRole("button", { name: "Erlauben" })).toBeVisible();
     expect(await getOverflow(page)).toBeLessThanOrEqual(0);
-    await page.getByLabel("Auch das Anlegen und Ändern von Daten erlauben").check();
+    await page.getByLabel(/^Auch das Anlegen und Ändern von Daten/).check();
     expect(await getOverflow(page)).toBeLessThanOrEqual(0);
   });
 }

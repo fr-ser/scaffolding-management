@@ -411,6 +411,7 @@ describe("tools of AI assistants that change data", () => {
     "create_article",
     "create_client",
     "create_order",
+    "issue_document",
     "update_article",
     "update_client",
     "update_order",
@@ -421,7 +422,7 @@ describe("tools of AI assistants that change data", () => {
     [USER_PARTNER_NAME, ALL_TOOLS],
     [SYSADMIN_USER!.name, ALL_TOOLS],
     // may neither create orders nor edit clients and articles
-    [USER_INVOICING_NAME, [...SUB_ORDER_TOOLS, "update_order"]],
+    [USER_INVOICING_NAME, [...SUB_ORDER_TOOLS, "issue_document", "update_order"]],
   ])("exist only as far as %s may change the data", async (userName, expectedTools) => {
     const { client } = await connectWriter(userName);
     const { tools } = await client.listTools();
@@ -429,7 +430,7 @@ describe("tools of AI assistants that change data", () => {
     expect(writeTools.map(({ name }) => name).sort()).toEqual([...expectedTools].sort());
     for (const tool of writeTools) {
       expect(tool.inputSchema, tool.name).toMatchObject({ additionalProperties: false });
-      expect(tool.annotations?.destructiveHint, tool.name).toBe(tool.name.startsWith("update_"));
+      expect(tool.annotations?.destructiveHint, tool.name).toBe(!tool.name.startsWith("create_"));
     }
     expect(client.getInstructions()).toContain("allowed to create and change data");
     await client.close();
@@ -611,7 +612,95 @@ describe("tools of AI assistants that change data", () => {
     await client.close();
   });
 
+  test("issue documents, which get their number from the app", async () => {
+    const client_id = (await getOrder({}, app.dataSource)).client_id;
+    const { client, call } = await connectWriter(USER_INVOICING_NAME);
+    const { client: adminClient, call: callAsAdmin } = await connectWriter();
+    const order = await callAsAdmin("create_order", { client_id, title: "Roof" });
+    const issue = (kind: DocumentKind, id: number, args = {}) =>
+      call("issue_document", { kind, id, ...args });
+
+    const offer = await call("create_offer", {
+      order_id: order.id,
+      offer_date: "2031-03-01",
+      items: [item],
+    });
+    expect(await issue(DocumentKind.offer, offer.id)).toMatchObject({
+      id: "A2031-03-01",
+      document: { order_title: "Roof", items: [item, { title: "Hinweis Standmiete" }] },
+      totals: { net: 500 },
+    });
+    // a repeated call does not issue a second one, unless it is meant
+    expect(await issue(DocumentKind.offer, offer.id)).toContain("issued already: A2031-03-01");
+    expect(await issue(DocumentKind.offer, offer.id, { issue_again: true })).toMatchObject({
+      id: "A2031-03-02",
+    });
+
+    const invoice = await call("create_invoice", {
+      order_id: order.id,
+      invoice_date: "2031-03-02",
+      service_dates: ["2031-03-01"],
+      items: [item],
+    });
+    const issuedInvoice = await issue(DocumentKind.invoice, invoice.id);
+    expect(issuedInvoice).toMatchObject({ id: "2031-03-01", totals: { net: 500, gross: 595 } });
+    expect(await call("get_document", { kind: "Rechnung", id: "2031-03-01" })).toEqual({
+      kind: "Rechnung",
+      document: issuedInvoice.document,
+      totals: issuedInvoice.totals,
+    });
+    // an invoice has only one, also if the assistant insists
+    expect(await issue(DocumentKind.invoice, invoice.id, { issue_again: true })).toContain(
+      "issued already: 2031-03-01",
+    );
+
+    const creditNote = await call("create_credit_note", {
+      order_id: order.id,
+      credit_date: "2031-03-03",
+      referenced_invoice_document_ids: ["2031-03-01"],
+      items: [{ ...item, amount: 1 }],
+    });
+    expect(await issue(DocumentKind.creditNote, creditNote.id)).toMatchObject({
+      id: "G2031-03-01",
+      totals: { net: -10 },
+    });
+    expect(await issue(DocumentKind.creditNote, creditNote.id)).toContain("issued already");
+
+    const notice = await call("create_overdue_notice", {
+      order_id: order.id,
+      notice_date: "2031-03-20",
+      invoice_documents: ["2031-03-01"],
+      notice_costs: 5,
+    });
+    expect(await issue(DocumentKind.overdueNotice, notice.id)).toMatchObject({
+      id: "M2031-03-01",
+      document: { invoice_documents: [{ id: "2031-03-01" }] },
+      totals: { amountDue: 600 },
+    });
+    await Promise.all([client.close(), adminClient.close()]);
+  });
+
+  test("say why an invoice cannot be issued", async () => {
+    const order = await getOrder({}, app.dataSource);
+    const { client, call } = await connectWriter();
+    const { id } = await call("create_invoice", {
+      order_id: order.id,
+      service_dates: ["2031-04-01"],
+      items: [heading],
+    });
+    expect(await call("issue_document", { kind: "Rechnung", id })).toBe(
+      "At least one invoice item is required.",
+    );
+    await client.close();
+  });
+
   test.each([
+    [
+      "an unknown record to issue",
+      "issue_document",
+      { kind: "Rechnung", id: 99999 },
+      "Record not found",
+    ],
     ["an unknown client", "create_order", { client_id: "K99999", title: "Roof" }, "client K99999"],
     ["an unknown order", "create_offer", { order_id: "A99999", items: [item] }, "order A99999"],
     ["an unknown record", "update_offer", { id: 99999, status: "Bestätigt" }, "Record not found"],

@@ -70,6 +70,10 @@ const { isRunning: isAllowing, run: allow } = useExclusiveAction(async () => {
           <i class="pi pi-check text-green-600" aria-hidden="true"></i>
           <span>{{ t("assistantAccess.canWrite") }}</span>
         </li>
+        <li v-if="canWrite" class="flex gap-2 items-baseline">
+          <i class="pi pi-check text-green-600" aria-hidden="true"></i>
+          <span>{{ t("assistantAccess.canIssue") }}</span>
+        </li>
         <li class="flex gap-2 items-baseline">
           <i class="pi pi-ban text-gray-500" aria-hidden="true"></i>
           <span>{{

@@ -63,14 +63,16 @@ See [Configuration](DEVELOPMENT.md#configuration) for the login variables and [d
 Users can connect Claude and other assistants that support MCP (Model Context Protocol) to the app, if it is [turned on](deployment/README.md#ai-assistants-over-mcp).
 The assistant can then answer questions about clients, orders, offers, invoices, credit notes, overdue notices and articles.
 
-- When connecting it, the user chooses whether it may only read, which is the default, or also create and change data.
+- When connecting it, the user chooses whether it may only read, which is the default, or also create and change data and issue documents.
   To change the choice later, the user connects the assistant again.
 - With write access it can create and change clients, articles, orders, offers, invoices, credit notes and overdue notices.
-  It can never delete anything, issue a document, send an email or change attachments, and it sees neither attachments nor logs.
+  It can also issue their documents, which get their [number](#document-numbers) from the app as usual.
+  It can never delete anything, also no wrong document, send an email or change attachments, and it sees neither attachments nor logs.
+- It does not issue an offer or credit note a second time by accident, but only if it is told to; an invoice or overdue notice has only one document anyway.
 - It may read what the user who connected it may see and change what that user may change, so an assistant of Invoicing has no access to the article list and cannot create orders.
 - What it creates follows the forms of the app: the same dates and status to start with, the [automatic rental note](#automatic-rental-note), which it can leave out, and negative prices in credit notes.
 - Employee and the read-only login cannot connect an assistant.
-- The assistant decides whether it asks the user before each change; the app marks the tools that overwrite data so that it can.
+- The assistant decides whether it asks the user before each change; the app marks the tools that overwrite data or issue a document so that it can.
 - Everything the assistant reads goes to its provider, including the personal data of the clients.
   The app says so before the user allows the access.
 - Only the system administrator sees and disconnects the connected assistants of all users, on the debug page.

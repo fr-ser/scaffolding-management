@@ -476,7 +476,7 @@ To connect an assistant:
 - Claude Code: `claude mcp add --transport http scaffolding https://<domain>/api/mcp`, then log in with `/mcp`.
 - Other assistants: add a remote MCP server with the same address and OAuth as the login; they need to support dynamic client registration.
 
-The page that asks for the access also asks whether the assistant may change data.
+The page that asks for the access also asks whether the assistant may change data and issue documents.
 Assistants that were connected before this choice existed can only read, until they are connected again.
 
 The "KI-Assistenten" tab of the [debug page](#debug-page) lists the connected assistants of all users with their last use and whether they may change data, and disconnects them.
