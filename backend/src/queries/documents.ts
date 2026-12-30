@@ -19,6 +19,8 @@ interface DocumentSearch {
   search?: string;
   clientId?: string;
   kinds?: DocumentKind[];
+  /** Only the documents of these orders. */
+  orderIds?: string[];
 }
 
 /**
@@ -31,6 +33,7 @@ export async function searchDocuments({
   search,
   clientId,
   kinds = documentKinds,
+  orderIds,
 }: DocumentSearch): Promise<PaginationResponse<FoundDocument>> {
   const results = await Promise.all(
     kinds.map(async (kind) => {
@@ -50,6 +53,7 @@ export async function searchDocuments({
         });
       }
       if (clientId) query.andWhere("client_id = :clientId", { clientId });
+      if (orderIds) query.andWhere("order_id IN (:...orderIds)", { orderIds });
 
       const [documents, count] = await query.getManyAndCount();
       return { count, data: documents.map((document) => ({ kind, document }) as AnyDocument) };

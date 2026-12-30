@@ -5,6 +5,8 @@ import { getAppDataSource } from "@/db";
 import { CreditNote } from "@/db/entities/credit_note";
 import { Invoice } from "@/db/entities/invoice";
 import { Offer } from "@/db/entities/offer";
+import { Order } from "@/db/entities/order";
+import { OrderItem } from "@/db/entities/order_items";
 import { OverdueNotice } from "@/db/entities/overdue_notice";
 import { getInvoiceNetSum } from "@/global/invoiceCalculations";
 import { RENTAL_NOTE_TITLE, getAutomaticRentalNote } from "@/global/rentalNote";
@@ -22,7 +24,7 @@ import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { ITEM_UNITS } from "@/global/units";
 import { ApiError } from "@/helpers/apiErrors";
 import { addDays, getBusinessDate } from "@/helpers/dates";
-import { getDocumentTotals } from "@/helpers/documentTotals";
+import { getDocumentTotals, getSubOrderTotals, getVatDate } from "@/helpers/documentTotals";
 import { findDocuments } from "@/helpers/documents";
 import { parsePayload } from "@/helpers/validateRequest";
 import { createArticle, updateArticle } from "@/mutations/articles";
@@ -41,6 +43,7 @@ import {
   updateOverdueNotice,
 } from "@/mutations/overdueNotices";
 import { findClient } from "@/queries/clients";
+import { findDuplicateClients, findDuplicateOrders } from "@/queries/duplicates";
 import { findOrder } from "@/queries/orders";
 import { articleCreatePayload, articleUpdatePayload } from "@/schemas/articles";
 import { clientPayload } from "@/schemas/clients";
@@ -59,7 +62,18 @@ import {
 } from "@/schemas/orders";
 
 import { CHANGES_ITEMS, Items, itemChanges, items, mergeItems } from "./items";
-import { ToolConfig, assertFound, clientId, documentKind, id, orderId, reject, text } from "./tool";
+import { Links } from "./links";
+import {
+  PossibleDuplicateError,
+  ToolConfig,
+  assertFound,
+  clientId,
+  documentKind,
+  id,
+  orderId,
+  reject,
+  text,
+} from "./tool";
 
 // The tools follow the forms of the web interface: a new record starts with the same values,
 // and what a form requires is required here too, also where the API accepts more.
@@ -101,6 +115,12 @@ async function assertOrder(id: string) {
   assertFound(await findOrder(id, { withSubOrders: false }), `There is no order ${id}`);
 }
 
+interface SubOrderWithItems {
+  id: number;
+  order: Order;
+  items: OrderItem[];
+}
+
 /** A stored offer, invoice, credit note or overdue notice with what belongs to it, in the order it was saved. */
 async function findSubOrder<Entity extends { id: number }>(
   entity: EntityTarget<Entity>,
@@ -113,6 +133,14 @@ async function findSubOrder<Entity extends { id: number }>(
   ) as FindOptionsOrder<Entity>;
   return assertFound(await getAppDataSource().manager.findOne(entity, { where, relations, order }));
 }
+
+/** Only for tools that create a record: without it, they refuse a possible duplicate. */
+const confirmedNew = z
+  .boolean()
+  .optional()
+  .describe(
+    "Leave it out at first. Only true if this tool refused because of a possible duplicate and the user, whom you showed the existing ones, said that this is another one.",
+  );
 
 const clientFields = {
   salutation: z.enum(ClientSalutation).exclude(["empty"]).nullable().optional(),
@@ -277,20 +305,53 @@ const overdueNoticeFields = {
 };
 
 /** The tools for users that allowed the assistant to change data. */
-export function addWriteTools(addTool: AddWriteTool) {
+export function addWriteTools(addTool: AddWriteTool, links: Links) {
+  /** The offer, invoice or credit note as it is stored now, with its total amounts and its page in the app. */
+  async function describeSubOrder<Entity extends SubOrderWithItems>(
+    entity: EntityTarget<Entity>,
+    id: number,
+    kind: DocumentKind,
+    getDate: (subOrder: Entity) => string,
+  ) {
+    const stored = await findSubOrder(entity, id, {
+      items: true,
+      order: { client: true },
+    } as FindOptionsRelations<Entity>);
+    const { order, ...fields } = stored;
+    return {
+      ...fields,
+      id,
+      totals: getSubOrderTotals(stored.items, order.client, getDate(stored)),
+      url: links.toSubOrder(order.id, kind, id),
+    };
+  }
+  const describeOffer = (id: number) =>
+    describeSubOrder(Offer, id, DocumentKind.offer, getVatDate.offer);
+  const describeInvoice = (id: number) =>
+    describeSubOrder(Invoice, id, DocumentKind.invoice, getVatDate.invoice);
+  const describeCreditNote = (id: number) =>
+    describeSubOrder(CreditNote, id, DocumentKind.creditNote, getVatDate.creditNote);
+
   addTool(
     "create",
     "create_client",
     {
       title: "Kunde anlegen",
       description:
-        "Creates a client, who needs a first name, last name or company name. Look with search_clients first whether the client exists already.",
-      input: clientFields,
+        "Creates a client, who needs a first name, last name or company name. Look with search_clients first whether the client exists already. The address is printed on the documents, so ask for it too, and read the spelling of the name back to the user.",
+      input: { ...clientFields, confirmed_new: confirmedNew },
       permission: UserPermissions.CLIENTS_EDIT,
     },
-    async (input) => {
+    async ({ confirmed_new, ...input }) => {
       const payload = toPayload(clientPayload, input);
       assertClientName(payload);
+      const existing = confirmed_new ? [] : await findDuplicateClients(payload);
+      if (existing.length > 0) {
+        throw new PossibleDuplicateError(
+          "There are clients with the same name, company or phone number. If the user means one of them, use it instead, and correct it with update_client if needed.",
+          existing,
+        );
+      }
       return createClient(payload);
     },
   );
@@ -351,12 +412,23 @@ export function addWriteTools(addTool: AddWriteTool) {
         can_have_cash_discount: orderFields.can_have_cash_discount.default(false),
         discount_duration: orderFields.discount_duration.default(7),
         discount_percentage: orderFields.discount_percentage.default(0),
+        confirmed_new: confirmedNew,
       },
       permission: UserPermissions.ORDERS_CREATE_DELETE,
     },
-    async (input) => {
+    async ({ confirmed_new, ...input }) => {
       await assertClient(input.client_id);
-      return createOrder(toPayload(orderCreatePayload, input));
+      const payload = toPayload(orderCreatePayload, input);
+      // also if an assistant repeats a call, e.g. when it did not get the answer
+      const existing = confirmed_new ? [] : await findDuplicateOrders(payload);
+      if (existing.length > 0) {
+        throw new PossibleDuplicateError(
+          "The client has orders with the same title. If the user means the same work, use that order instead.",
+          existing,
+        );
+      }
+      const order = await createOrder(payload);
+      return { ...order, url: links.toOrder(order.id) };
     },
   );
   addTool(
@@ -372,7 +444,8 @@ export function addWriteTools(addTool: AddWriteTool) {
       assertChanges(changes);
       if (changes.client_id !== undefined) await assertClient(changes.client_id);
       await updateOrder(id, toPayload(orderUpdatePayload, changes));
-      return assertFound(await findOrder(id, { withSubOrders: false }));
+      const order = assertFound(await findOrder(id, { withSubOrders: false }));
+      return { ...order, url: links.toOrder(id) };
     },
   );
   addTool(
@@ -381,7 +454,7 @@ export function addWriteTools(addTool: AddWriteTool) {
     {
       title: "Angebot anlegen",
       description:
-        "Creates an offer of an order, which can still be edited. It does not issue the document for the client, which issue_document does.",
+        "Creates an offer of an order, which can still be edited, and returns it with its totals. It does not issue the document for the client, which issue_document does.",
       input: {
         order_id: orderId,
         ...offerFields,
@@ -404,7 +477,7 @@ export function addWriteTools(addTool: AddWriteTool) {
           items: rental_note ? addRentalNote(items) : items,
         }),
       );
-      return findSubOrder(Offer, offer.id, { items: true });
+      return describeOffer(offer.id);
     },
   );
   addTool(
@@ -424,7 +497,7 @@ export function addWriteTools(addTool: AddWriteTool) {
       assertChanges(changes);
       const { items } = await findSubOrder(Offer, id, { items: true });
       await updateOffer(id, toPayload(offerUpdatePayload, mergeItems(items, changes)));
-      return findSubOrder(Offer, id, { items: true });
+      return describeOffer(id);
     },
   );
   addTool(
@@ -433,7 +506,7 @@ export function addWriteTools(addTool: AddWriteTool) {
     {
       title: "Rechnung anlegen",
       description:
-        "Creates an invoice of an order, which can still be edited. It does not issue the document for the client, which issue_document does.",
+        "Creates an invoice of an order, which can still be edited, and returns it with its totals. It does not issue the document for the client, which issue_document does.",
       input: {
         order_id: orderId,
         ...invoiceFields,
@@ -458,7 +531,7 @@ export function addWriteTools(addTool: AddWriteTool) {
           items: rental_note ? addRentalNote(items) : items,
         }),
       );
-      return findSubOrder(Invoice, invoice.id, { items: true });
+      return describeInvoice(invoice.id);
     },
   );
   addTool(
@@ -480,7 +553,7 @@ export function addWriteTools(addTool: AddWriteTool) {
       assertChanges(changes);
       const { items } = await findSubOrder(Invoice, id, { items: true });
       await updateInvoice(id, toPayload(invoiceUpdatePayload, mergeItems(items, changes)));
-      return findSubOrder(Invoice, id, { items: true });
+      return describeInvoice(id);
     },
   );
   addTool(
@@ -489,7 +562,7 @@ export function addWriteTools(addTool: AddWriteTool) {
     {
       title: "Gutschrift anlegen",
       description:
-        "Creates a credit note for issued invoices of an order, which can still be edited. It does not issue the document for the client, which issue_document does.",
+        "Creates a credit note for issued invoices of an order, which can still be edited, and returns it with its totals. It does not issue the document for the client, which issue_document does.",
       input: {
         order_id: orderId,
         ...creditNoteFields,
@@ -507,7 +580,7 @@ export function addWriteTools(addTool: AddWriteTool) {
           items: negatePrices(input.items),
         }),
       );
-      return findSubOrder(CreditNote, creditNote.id, { items: true });
+      return describeCreditNote(creditNote.id);
     },
   );
   addTool(
@@ -533,7 +606,7 @@ export function addWriteTools(addTool: AddWriteTool) {
         id,
         toPayload(creditNoteUpdatePayload, { ...fields, items: items && negatePrices(items) }),
       );
-      return findSubOrder(CreditNote, id, { items: true });
+      return describeCreditNote(id);
     },
   );
   addTool(
@@ -604,7 +677,7 @@ export function addWriteTools(addTool: AddWriteTool) {
     {
       title: "Dokument erstellen",
       description:
-        'Issues an offer, invoice, credit note or overdue notice: creates its document, which the client receives and which stays as it is now, and returns it with its number and totals. The app assigns the number. Save all changes first and use it only when the user asks for it. It sends no email. An offer with the status "-" becomes "Ausgestellt" and an invoice with the status "-" becomes "Ausstehend"; no other status changes.',
+        'Issues an offer, invoice, credit note or overdue notice: creates its document, which the client receives and which stays as it is now, and returns it with its number, totals and "url", where the user can see and print it. The app assigns the number. Save all changes first and use it only when the user asks for it. It sends no email. An offer with the status "-" becomes "Ausgestellt" and an invoice with the status "-" becomes "Ausstehend"; no other status changes.',
       input: {
         kind: documentKind,
         id: numericId.describe(
@@ -624,7 +697,12 @@ export function addWriteTools(addTool: AddWriteTool) {
       const document = await createDocument[kind](id);
       const where = { id: document.id };
       const issued = assertFound((await findDocuments(getAppDataSource(), kind, where))[0]);
-      return { id: document.id, ...issued, totals: getDocumentTotals(issued) };
+      return {
+        id: document.id,
+        ...issued,
+        totals: getDocumentTotals(issued),
+        url: links.toDocument(kind, document.id),
+      };
     },
   );
 }

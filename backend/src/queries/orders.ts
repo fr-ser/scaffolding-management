@@ -21,6 +21,7 @@ import { ListQuery } from "@/schemas/common";
 import { OrderListQuery } from "@/schemas/orders";
 
 import { contains, everyWordContained, getClientNameColumns, getSearchPattern } from "./search";
+import { createSimilarSearch } from "./similar";
 
 // Shared by the API and the tools of the AI assistants.
 // The callers check whether the user may see the sub-orders (`SUB_ORDERS_VIEW`).
@@ -30,6 +31,11 @@ import { contains, everyWordContained, getClientNameColumns, getSearchPattern } 
  * Other texts are not searched for in the numbers, as e.g. "12" is in all numbers of December.
  */
 const DOCUMENT_NUMBER = /^[a-z]?\d+-\d/i;
+
+interface OrderIds {
+  /** Only these orders, e.g. those that are like the search text. */
+  orderIds?: string[];
+}
 
 /** Limits the orders to those that match the search; the query must have joined the "client". */
 function addSearch(query: SelectQueryBuilder<Order>, search: string) {
@@ -53,6 +59,30 @@ function addSearch(query: SelectQueryBuilder<Order>, search: string) {
   });
 }
 
+/** The best matches for a search text, whose words are only spelled or sound like those of the title and the client. */
+export async function findSimilarOrderIds(
+  search: string,
+  limit: number,
+  clientId?: string,
+): Promise<string[]> {
+  // another number is another document, not a similar one
+  if (DOCUMENT_NUMBER.test(search.trim())) return [];
+  const orders = await getAppDataSource().manager.find(Order, {
+    select: {
+      id: true,
+      title: true,
+      client: { id: true, first_name: true, last_name: true, company_name: true },
+    },
+    relations: { client: true },
+    where: clientId ? { client_id: clientId } : {},
+    order: { created_at: "DESC" },
+  });
+  const find = createSimilarSearch(orders, ({ title, client }) =>
+    [title, client.first_name, client.last_name, client.company_name].join(" "),
+  );
+  return find(search, { limit }).map(({ id }) => id);
+}
+
 /** `detailed` adds the client and the sub-orders without their items. */
 export async function findOrders({
   skip,
@@ -60,7 +90,8 @@ export async function findOrders({
   search,
   detailed,
   clientId,
-}: OrderListQuery): Promise<PaginationResponse<Order>> {
+  orderIds,
+}: OrderListQuery & OrderIds): Promise<PaginationResponse<Order>> {
   let databaseQuery = getAppDataSource()
     .getRepository(Order)
     .createQueryBuilder("order")
@@ -85,6 +116,7 @@ export async function findOrders({
   if (clientId) {
     databaseQuery = databaseQuery.andWhere("order.client_id = :clientId", { clientId });
   }
+  if (orderIds) databaseQuery.andWhere("order.id IN (:...orderIds)", { orderIds });
 
   const [data, totalCount] = await databaseQuery.getManyAndCount();
   return { data, totalCount };
@@ -121,7 +153,8 @@ export async function findOverdueOrders({
   skip,
   take,
   search,
-}: ListQuery): Promise<PaginationResponse<Order>> {
+  orderIds,
+}: ListQuery & OrderIds): Promise<PaginationResponse<Order>> {
   // business dates refer to German local time, while SQLite's date('now') is UTC
   const today = getBusinessDate();
 
@@ -170,6 +203,7 @@ export async function findOverdueOrders({
     "(invoices.id is not null or overdue_notices.id is not null or offers.id is not null)",
   );
   if (search) addSearch(databaseQuery, search);
+  if (orderIds) databaseQuery.andWhere("order.id IN (:...orderIds)", { orderIds });
 
   const [data, totalCount] = await databaseQuery.getManyAndCount();
   return { data, totalCount };
@@ -180,7 +214,8 @@ export async function findPreparedOrders({
   skip,
   take,
   search,
-}: ListQuery): Promise<PaginationResponse<Order>> {
+  orderIds,
+}: ListQuery & OrderIds): Promise<PaginationResponse<Order>> {
   const dataSource = getAppDataSource();
 
   const databaseQuery = dataSource
@@ -192,6 +227,7 @@ export async function findPreparedOrders({
     .take(take)
     .skip(skip);
   if (search) addSearch(databaseQuery, search);
+  if (orderIds) databaseQuery.andWhere("order.id IN (:...orderIds)", { orderIds });
 
   const [data, totalCount] = await databaseQuery.getManyAndCount();
   return { data, totalCount };
