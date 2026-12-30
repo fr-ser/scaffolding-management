@@ -35,7 +35,7 @@ import useUnsavedChanges, {
 } from "@/composables/useUnsavedChanges";
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import type { ClientCreate, ClientUpdate } from "@/global/types/dataEditTypes";
-import { getClientListPath, getOrderEditPath } from "@/helpers/routes";
+import { getClientListPath, getOrderEditPath, getReturnPath } from "@/helpers/routes";
 import { findText, formatDateToIsoString } from "@/helpers/utils";
 import { getEnumOptions } from "@/i18n/enums";
 import { useUserStore } from "@/store";
@@ -73,7 +73,7 @@ async function onClickDelete() {
   try {
     await deleteClient(`${route.params.id}`);
     discardOpenForms();
-    router.push(getClientListPath());
+    router.push(getReturnPath(getClientListPath()));
     notifications.showNotification(t("clients.deleted"));
   } catch (error) {
     if (isAppErrorCode(error, ErrorCode.FK_CONSTRAINT_ORDER)) {
@@ -199,7 +199,7 @@ async function saveClient() {
 
 async function onClientList() {
   if (!(await confirmClosingForms())) return;
-  router.push(getClientListPath());
+  router.push(getReturnPath(getClientListPath()));
 }
 
 onMounted(async () => {

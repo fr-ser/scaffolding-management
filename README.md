@@ -8,7 +8,7 @@ It runs on a server under PM2, reachable through the browser, with a separate UA
 - Clients and their orders, from the offer to the dismantled scaffolding
 - Articles (price list) as templates for the positions of offers and invoices
 - Offers, invoices, credit notes and overdue notices as PDF, invoices and credit notes also as ZUGFeRD e-invoices
-- Reporting
+- [Reports](#reports) about overdue offers, invoices and overdue notices, open invoices and set-up scaffolding
 - Scheduled tasks: database and document backups to Dropbox, and emails about overdue invoices and prepared orders
 - [Roles](#roles) with different permissions, from full access to looking only at clients and orders
 - [AI assistants](#ai-assistants) such as Claude can read the data and, if the user allows it, create and change it (optional)
@@ -108,6 +108,27 @@ Stored values such as the order status or the units are German too: the web inte
 A new offer, invoice, credit note or overdue notice gets the first free number of its month, e.g. `2026-12-03`.
 So the number of a deleted document is used again by the next one.
 This is intended and agreed with the company: the numbers of a month then have no gaps.
+
+### Statuses
+
+The users set most statuses by hand, and the app sets those that follow from another step:
+
+- Issuing an offer sets it to "Ausgestellt", issuing an invoice or overdue notice to "Ausstehend", but only if its status is still "-".
+- Issuing an overdue notice sets its invoices to "Gemahnt", except those that are paid already.
+- When the last invoice of an overdue notice that is "Ausstehend" or "Teilweise bezahlt" is set to "Bezahlt", the overdue notice becomes "Bezahlt" too.
+- When an overdue notice is set to "Bezahlt", so are its invoices.
+
+An invoice with the status "Gemahnt" is still unpaid.
+The status of orders and credit notes is only set by hand, and deleting a document changes no status.
+
+### Reports
+
+- "Überfällige Unteraufträge" lists the orders with an unanswered offer, an unpaid invoice or an unpaid overdue notice whose date has passed.
+- "Aufgebaute Aufträge" lists the orders whose scaffolding is set up.
+- "Offene Rechnungen" lists every invoice with the status "Ausstehend" or "Gemahnt", also those not due yet, the longest overdue first.
+  The amount is the gross amount of the issued invoice, without cash discount, credit notes and the costs of overdue notices.
+
+The reminder email of the scheduled tasks lists the same overdue entries as the first report.
 
 ### Automatic rental note
 

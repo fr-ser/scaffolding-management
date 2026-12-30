@@ -50,7 +50,12 @@ import type {
   Order,
   OverdueNotice,
 } from "@/global/types/entities";
-import { NEW_SUB_ORDER_ID, getOrderEditPath, getOrderListPath } from "@/helpers/routes";
+import {
+  NEW_SUB_ORDER_ID,
+  getOrderEditPath,
+  getOrderListPath,
+  getReturnPath,
+} from "@/helpers/routes";
 import { debounce, findText } from "@/helpers/utils";
 import { getEnumOptions } from "@/i18n/enums";
 import { useUserStore } from "@/store";
@@ -237,12 +242,12 @@ async function onClickDeleteOrder() {
   const success = await deleteOrderWithConfirmation(orderId!);
   if (success) {
     discardOpenForms();
-    router.push(getOrderListPath());
+    router.push(getReturnPath(getOrderListPath()));
   }
 }
 
 async function onClickReturn() {
-  if (await confirmClosingForms()) router.push(getOrderListPath());
+  if (await confirmClosingForms()) router.push(getReturnPath(getOrderListPath()));
 }
 
 onMounted(async () => {

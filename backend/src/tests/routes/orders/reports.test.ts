@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
+import { USER_EMPLOYEE_NAME } from "@/config";
 import {
   OfferStatus,
   OrderStatus,
@@ -8,7 +9,14 @@ import {
 } from "@/global/types/appTypes";
 import { useTestApp } from "@/tests/api-utils";
 import { clearDatabase } from "@/tests/db";
-import { getInvoice, getOffer, getOrder, getOverdueNotice } from "@/tests/factories";
+import {
+  getClient,
+  getInvoice,
+  getOffer,
+  getOrder,
+  getOverdueNotice,
+  saveEInvoiceDocument,
+} from "@/tests/factories";
 
 const past = "2020-01-01";
 const future = "2999-01-01";
@@ -49,23 +57,23 @@ describe("Order report routes", () => {
       });
     });
 
-    test("get orders for invoices", async () => {
-      const toFind = await getInvoice(
-        { status: PaymentStatus.open, payment_target: past },
-        app.dataSource,
-      );
-      // not due yet, not issued or already paid
-      await getInvoice({ status: PaymentStatus.open, payment_target: future }, app.dataSource);
-      await getInvoice({ status: PaymentStatus.initial }, app.dataSource);
-      await getInvoice({ status: PaymentStatus.paid }, app.dataSource);
+    test.each([PaymentStatus.open, PaymentStatus.reminded])(
+      "get orders for invoices: %s",
+      async (status) => {
+        const toFind = await getInvoice({ status, payment_target: past }, app.dataSource);
+        // not due yet, not issued or already paid
+        await getInvoice({ status: PaymentStatus.open, payment_target: future }, app.dataSource);
+        await getInvoice({ status: PaymentStatus.initial }, app.dataSource);
+        await getInvoice({ status: PaymentStatus.paid }, app.dataSource);
 
-      const response = await getOverdueOrders();
+        const response = await getOverdueOrders();
 
-      expect(response).toMatchObject({
-        status: 200,
-        body: { totalCount: 1, data: [{ id: toFind.order_id, invoices: [{ id: toFind.id }] }] },
-      });
-    });
+        expect(response).toMatchObject({
+          status: 200,
+          body: { totalCount: 1, data: [{ id: toFind.order_id, invoices: [{ id: toFind.id }] }] },
+        });
+      },
+    );
 
     test("get orders for offers", async () => {
       const offerToFind = await getOffer(
@@ -148,6 +156,70 @@ describe("Order report routes", () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+  });
+
+  describe("open invoices report", () => {
+    const getOpenInvoices = (params: Record<string, string> = {}) =>
+      app.send("api/orders/reports/open-invoices", { params });
+
+    test("lists the unpaid invoices with their amount, the longest overdue first", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-03-10T12:00:00Z"));
+      try {
+        const client = getClient({ company_name: "Building Company" });
+        const order = await getOrder({ client, title: "New Roof" }, app.dataSource);
+        const notDue = await getInvoice(
+          { status: PaymentStatus.open, payment_target: "2026-03-12" },
+          app.dataSource,
+        );
+        const reminded = await getInvoice(
+          { order, status: PaymentStatus.reminded, payment_target: "2026-02-08" },
+          app.dataSource,
+        );
+        await saveEInvoiceDocument(app.dataSource, {
+          id: "2026-02-01",
+          order_id: order.id,
+          invoice_id: reminded.id,
+        });
+        await getInvoice({ status: PaymentStatus.initial }, app.dataSource);
+        await getInvoice({ status: PaymentStatus.paid }, app.dataSource);
+
+        const response = await getOpenInvoices();
+
+        expect(response).toMatchObject({
+          status: 200,
+          body: {
+            totalCount: 2,
+            data: [
+              {
+                invoice_id: reminded.id,
+                document_id: "2026-02-01",
+                order_id: order.id,
+                order_title: "New Roof",
+                client_company_name: "Building Company",
+                status: PaymentStatus.reminded,
+                days_overdue: 30,
+                gross_amount: 23.8,
+              },
+              { invoice_id: notDue.id, document_id: null, days_overdue: -2, gross_amount: 0 },
+            ],
+          },
+        });
+        expect((await getOpenInvoices({ take: "1", skip: "1" })).body).toMatchObject({
+          totalCount: 2,
+          data: [{ invoice_id: notDue.id }],
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    test("is not shown to users who may not see invoices", async () => {
+      const response = await app.send("api/orders/reports/open-invoices", {
+        userName: USER_EMPLOYEE_NAME,
+      });
+      expect(response.status).toBe(403);
     });
   });
 

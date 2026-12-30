@@ -24,7 +24,13 @@ const { t } = useI18n();
 const confirm = useConfirmations();
 const notifications = useNotifications();
 
-const { items: documentsList, search, hasMore, load, loadMore } = usePaginatedList(getDocuments);
+const {
+  items: documentsList,
+  search,
+  hasMore,
+  load,
+  loadMore,
+} = usePaginatedList(getDocuments, { isKeptInUrl: true });
 const documentSelection = ref<string[]>([]);
 const areAllDocumentsSelected = ref(false);
 

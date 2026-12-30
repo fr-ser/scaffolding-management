@@ -29,7 +29,7 @@ import type {
   OverdueNoticeDocument,
 } from "@/global/types/entities";
 import { getEInvoiceValidationMessage } from "@/helpers/eInvoiceValidation";
-import { getDocumentListPath, getOrderEditPath } from "@/helpers/routes";
+import { getDocumentListPath, getOrderEditPath, getReturnPath } from "@/helpers/routes";
 
 const { t } = useI18n();
 const notification = useNotifications();
@@ -39,6 +39,7 @@ const documentId = route.params.id as string;
 const kind = route.params.kind as DocumentKind;
 
 const result = ref<OfferDocument | OverdueNoticeDocument | InvoiceDocument | CreditNoteDocument>();
+const listPath = getReturnPath(getDocumentListPath());
 const isEmailDialogVisible = ref(false);
 const isEInvoice = computed(
   () =>
@@ -84,7 +85,7 @@ onMounted(async () => {
 <template>
   <div class="">
     <div class="flex flex-row justify-between items-start gap-2 mb-2">
-      <router-link :to="getDocumentListPath()">
+      <router-link :to="listPath">
         <Button icon="pi pi-arrow-left" size="small" severity="secondary" text raised />
       </router-link>
       <!-- on phones the buttons wrap onto a second row: wrapped labels gave them different heights -->

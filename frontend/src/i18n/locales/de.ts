@@ -365,6 +365,7 @@ export default {
     types: {
       overdueOrders: "Überfällige Unteraufträge",
       preparedOrders: "Aufgebaute Aufträge",
+      openInvoices: "Offene Rechnungen",
     },
     order: "Auftrag:",
     client: "Kunde:",
@@ -374,6 +375,18 @@ export default {
     overdueNoticeFrom: "Mahnung vom: {date}",
     paymentStatus: "Zahlungsstatus: {status}",
     loadMore: "Weitere Aufträge laden",
+    openInvoices: {
+      invoice: "Rechnung",
+      client: "Kunde",
+      amount: "Betrag (brutto)",
+      due: "Fälligkeit",
+      withoutDocument: "Ohne Dokument",
+      daysOverdue: "1 Tag überfällig | {count} Tage überfällig",
+      dueToday: "Heute fällig",
+      dueOn: "Fällig am {date}",
+      none: "Es gibt keine offenen Rechnungen.",
+      loadMore: "Weitere Rechnungen laden",
+    },
   },
   documents: {
     saveEInvoice: "E-Rechnung speichern",

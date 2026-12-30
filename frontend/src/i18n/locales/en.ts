@@ -357,6 +357,7 @@ const en: MessageSchema = {
     types: {
       overdueOrders: "Overdue sub-orders",
       preparedOrders: "Set-up orders",
+      openInvoices: "Open invoices",
     },
     order: "Order:",
     client: "Client:",
@@ -366,6 +367,18 @@ const en: MessageSchema = {
     overdueNoticeFrom: "Overdue notice from: {date}",
     paymentStatus: "Payment status: {status}",
     loadMore: "Load more orders",
+    openInvoices: {
+      invoice: "Invoice",
+      client: "Client",
+      amount: "Amount (gross)",
+      due: "Due",
+      withoutDocument: "Without document",
+      daysOverdue: "1 day overdue | {count} days overdue",
+      dueToday: "Due today",
+      dueOn: "Due on {date}",
+      none: "There are no open invoices.",
+      loadMore: "Load more invoices",
+    },
   },
   documents: {
     saveEInvoice: "Save e-invoice",

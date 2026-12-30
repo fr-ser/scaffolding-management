@@ -104,6 +104,8 @@ const form = useSubOrderForm({
   kind: DocumentKind.creditNote,
   order: props.order,
   existingSubOrder: props.existingCreditNote,
+  status: status,
+  getStoredStatus: () => props.existingCreditNote?.status,
   getValues: getFormValues,
   async restore(values) {
     await loadInvoiceDocuments();

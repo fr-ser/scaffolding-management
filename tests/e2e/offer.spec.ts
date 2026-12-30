@@ -27,7 +27,8 @@ test("create, issue document for, and delete an offer", async ({ page }) => {
   await page.getByRole("button", { name: "Angebot erstellen" }).click();
   await page.getByRole("tab", { name: "Neues Angebot" }).click();
   await page.getByRole("button", { name: "Angebot speichern" }).click();
-  await expect(page.getByText("Ein neues Angebot wurde erstellt.")).toBeVisible();
+  // the message about the first offer can still be there
+  await expect(page.getByText("Ein neues Angebot wurde erstellt.").last()).toBeVisible();
   await expect(page.getByRole("tab", { name: /Angebot / })).toHaveCount(2);
 
   await issueDocument(page);

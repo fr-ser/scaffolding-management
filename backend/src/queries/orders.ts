@@ -2,16 +2,12 @@ import { FindOptionsOrder, FindOptionsRelations } from "typeorm";
 
 import { getAppDataSource } from "@/db";
 import { Order } from "@/db/entities/order";
-import {
-  OfferStatus,
-  OrderStatus,
-  OverdueNoticePaymentStatus,
-  PaymentStatus,
-} from "@/global/types/appTypes";
+import { OfferStatus, OrderStatus, OverdueNoticePaymentStatus } from "@/global/types/appTypes";
 import { PaginationResponse } from "@/global/types/backendTypes";
 import { getBusinessDate } from "@/helpers/dates";
 import { OrderListQuery, ReportQuery } from "@/schemas/orders";
 
+import { UNPAID_STATUSES } from "./invoices";
 import { clientNameContains, contains, getSearchPattern } from "./search";
 
 // Shared by the API and the tools of the AI assistants.
@@ -129,10 +125,10 @@ export async function findOverdueOrders({
   databaseQuery = databaseQuery.leftJoinAndSelect(
     "order.invoices",
     "invoices",
-    "(invoices.status = :overdueInvoiceStatus and :today > invoices.payment_target)",
+    "(invoices.status in(:...overdueInvoiceStatus) and :today > invoices.payment_target)",
     {
       today,
-      overdueInvoiceStatus: PaymentStatus.open,
+      overdueInvoiceStatus: UNPAID_STATUSES,
     },
   );
   databaseQuery = databaseQuery.andWhere(

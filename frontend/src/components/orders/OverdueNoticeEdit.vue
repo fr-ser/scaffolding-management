@@ -154,6 +154,8 @@ const form = useSubOrderForm({
   kind: DocumentKind.overdueNotice,
   order: props.order,
   existingSubOrder: props.existingOverdueNotice,
+  status: paymentStatus,
+  getStoredStatus: () => props.existingOverdueNotice?.payment_status,
   getValues: getFormValues,
   async restore(values) {
     const unpaidInvoices = await loadUnpaidInvoiceDocuments();

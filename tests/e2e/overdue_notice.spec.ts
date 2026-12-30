@@ -36,6 +36,19 @@ test("create, issue document for, and delete an overdue notice", async ({ page }
 
   await issueDocument(page);
 
+  // Issuing it opened the notice and marked the invoice as reminded, also in the form that was open before
+  await expect(page.locator("[id$='payment-status']")).toContainText("Ausstehend");
+  await page.getByRole("tab", { name: /^Rechnung/ }).click();
+  await expect(page.locator("[id$='invoice-info-status']")).toContainText("Gemahnt");
+
+  // Once the invoice is paid, so is the notice
+  await page.locator("[id$='invoice-info-status']").click();
+  await page.getByRole("option", { name: "Bezahlt", exact: true }).click();
+  await page.getByRole("button", { name: "Rechnung speichern" }).click();
+  await expect(page.getByText("Die Rechnungsänderung wurde gespeichert.")).toBeVisible();
+  await page.getByRole("tab", { name: /^Mahnung/ }).click();
+  await expect(page.locator("[id$='payment-status']")).toContainText("Bezahlt");
+
   // Navigate to the document and verify it is accessible
   await page.getByRole("button", { name: "Link zum Dokument" }).last().click();
   await page.waitForURL("**/documents/**");

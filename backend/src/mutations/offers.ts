@@ -3,7 +3,7 @@ import { OfferDocumentItem } from "@/db/entities/document_items";
 import { OfferDocument } from "@/db/entities/documents";
 import { Offer } from "@/db/entities/offer";
 import { OfferItem } from "@/db/entities/order_items";
-import { DocumentKind } from "@/global/types/appTypes";
+import { DocumentKind, OfferStatus } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import { copyItems, copyOrderData, getNextDocumentId } from "@/helpers/documents";
@@ -91,6 +91,9 @@ export async function createOfferDocument(id: number): Promise<OfferDocument> {
       OfferDocumentItem,
       copyItems(offer.items, { offer_document_id: document.id }),
     );
+    if (offer.status === OfferStatus.initial) {
+      await transactionalEntityManager.update(Offer, id, { status: OfferStatus.created });
+    }
   });
 
   return document;

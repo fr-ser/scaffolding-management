@@ -2,4 +2,8 @@
 export enum ReportType {
   overdueOrders = "overdueOrders",
   preparedOrders = "preparedOrders",
+  openInvoices = "openInvoices",
 }
+
+/** The reports that list orders. */
+export type OrderReportType = ReportType.overdueOrders | ReportType.preparedOrders;

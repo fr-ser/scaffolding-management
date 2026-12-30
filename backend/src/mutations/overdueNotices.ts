@@ -3,11 +3,12 @@ import { EntityManager, In } from "typeorm";
 import { getAppDataSource } from "@/db";
 import { InvoiceDocument, OverdueNoticeDocument } from "@/db/entities/documents";
 import { OverdueNotice } from "@/db/entities/overdue_notice";
-import { DocumentKind } from "@/global/types/appTypes";
+import { DocumentKind, OverdueNoticePaymentStatus } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { ApiError, isSQLiteConstraintErrorOnColumn } from "@/helpers/apiErrors";
 import { copyOrderData, getNextDocumentId } from "@/helpers/documents";
 import { markOrderAsChanged } from "@/mutations/orders";
+import { markInvoicesAsReminded, onOverdueNoticePaid } from "@/mutations/statuses";
 import { OverdueNoticeCreatePayload, OverdueNoticeUpdatePayload } from "@/schemas/orders";
 
 // Shared by the API and the tools of the AI assistants.
@@ -101,6 +102,12 @@ export async function updateOverdueNotice(
           stored.invoice_documents,
         );
     }
+    if (
+      payload.payment_status === OverdueNoticePaymentStatus.paid &&
+      stored.payment_status !== OverdueNoticePaymentStatus.paid
+    ) {
+      await onOverdueNoticePaid(transactionalEntityManager, id);
+    }
     return transactionalEntityManager.findOne(OverdueNotice, {
       where: { id },
       relations: { invoice_documents: true },
@@ -147,6 +154,14 @@ export async function createOverdueNoticeDocument(id: number): Promise<OverdueNo
         .relation(OverdueNoticeDocument, "invoice_documents")
         .of(document)
         .add(overdueNotice.invoice_documents);
+      if (overdueNotice.payment_status === OverdueNoticePaymentStatus.initial) {
+        await transactionalEntityManager.update(OverdueNotice, id, {
+          payment_status: OverdueNoticePaymentStatus.open,
+        });
+      }
+      if (overdueNotice.payment_status !== OverdueNoticePaymentStatus.paid) {
+        await markInvoicesAsReminded(transactionalEntityManager, id);
+      }
     });
 
     return document;

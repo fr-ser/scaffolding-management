@@ -1,5 +1,14 @@
 import type { DocumentKind } from "@/global/types/appTypes";
 
+/** Leads back to a list with the search the user left it with, if they came from there. */
+export function getReturnPath(listPath: string): string {
+  // the previous page, which the router keeps in the state of the history
+  const previousPath: unknown = window.history.state?.back;
+  return typeof previousPath === "string" && previousPath.split("?")[0] === listPath
+    ? previousPath
+    : listPath;
+}
+
 export function getClientListPath() {
   return "/clients";
 }

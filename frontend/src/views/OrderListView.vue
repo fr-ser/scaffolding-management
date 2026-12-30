@@ -25,7 +25,13 @@ const editButtonText = computed(() => {
     : t("common.view");
 });
 
-const { items: ordersList, search, hasMore, load, loadMore } = usePaginatedList(getOrders);
+const {
+  items: ordersList,
+  search,
+  hasMore,
+  load,
+  loadMore,
+} = usePaginatedList(getOrders, { isKeptInUrl: true });
 
 async function onClickDeleteOrder(order: Order) {
   const success = await deleteOrderWithConfirmation(order.id);
