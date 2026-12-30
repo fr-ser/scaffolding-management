@@ -432,6 +432,24 @@ describe("tools of AI assistants", () => {
     await invoicing.client.close();
   });
 
+  test("return the titles first that were charged most often", async () => {
+    const charge = async (invoice_date: string, title: string) => {
+      const { id: invoice_id } = await getInvoice({ invoice_date }, app.dataSource);
+      const item = { kind: ArticleKind.item, title, description: "Description", invoice_id };
+      await app.dataSource.getRepository(InvoiceItem).save({ ...item, unit: "KW", price: 1 });
+    };
+    await charge("2026-10-01", "Standzeit");
+    await charge("2026-10-02", "Standzeit");
+    await charge("2026-12-01", "Standzeit Haus 13");
+    const { client, call } = await connectMcpClient(app);
+    const [{ items }] = await call("search_earlier_items", { searches: ["Standzeit"] });
+    expect(items).toMatchObject([
+      { title: "Standzeit", times_charged: 2 },
+      { title: "Standzeit Haus 13", times_charged: 1 },
+    ]);
+    await client.close();
+  });
+
   test("return the whole price list at once", async () => {
     const { client, call } = await connectMcpClient(app);
     const { data, totalCount } = await call("search_articles", { limit: 100 });
