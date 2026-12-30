@@ -12,6 +12,8 @@ import { PaginationResponse } from "@/global/types/backendTypes";
 import { getBusinessDate } from "@/helpers/dates";
 import { OrderListQuery, ReportQuery } from "@/schemas/orders";
 
+import { contains, getSearchPattern } from "./search";
+
 // Shared by the API and the tools of the AI assistants.
 // The callers check whether the user may see the sub-orders (`SUB_ORDERS_VIEW`).
 
@@ -42,11 +44,8 @@ export async function findOrders({
 
   if (search) {
     databaseQuery = databaseQuery.andWhere(
-      "(order.id LIKE CONCAT('%',:idSearch, '%') OR order.title LIKE CONCAT('%',:titleSearch, '%'))",
-      {
-        idSearch: search,
-        titleSearch: search,
-      },
+      `(${contains("order.id")} OR ${contains("order.title")})`,
+      { search: getSearchPattern(search) },
     );
   }
 

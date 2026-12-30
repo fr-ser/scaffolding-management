@@ -356,8 +356,31 @@ describe("tools of AI assistants", () => {
     expect(await call("get_order", { id: "A99999" })).toBe("Record not found");
     expect(await call("get_client", { id: "K99999" })).toBe("Record not found");
     expect(await call("get_document", { kind: "Mahnung", id: "X" })).toBe("Record not found");
-    const tooMany = await client.callTool({ name: "search_orders", arguments: { limit: 1000 } });
-    expect(tooMany.isError).toBe(true);
+    await client.close();
+  });
+
+  test.each([
+    ["a limit that is too large", "search_orders", { limit: 1000 }, "limit"],
+    // these returned the orders of all clients
+    ["a misspelled filter", "search_orders", { client_id: "K1" }, "client_id"],
+    ["a filter that does not exist", "search_orders", { status: "Gesperrt" }, "status"],
+    ["an empty filter", "search_orders", { clientId: " " }, "clientId"],
+    ["a filter of a tool without one", "list_overdue_orders", { clientId: "K1" }, "clientId"],
+    ["a search that is too long", "search_clients", { search: "x".repeat(201) }, "search"],
+  ])("reject %s and name it", async (_, name, args, field) => {
+    const { client, call } = await connectMcpClient(app);
+    const message = await call(name, args);
+    expect(message).toContain("Invalid arguments");
+    expect(message).toContain(field);
+    await client.close();
+  });
+
+  test("tell assistants that there are no other arguments", async () => {
+    const { client } = await connectMcpClient(app);
+    const { tools } = await client.listTools();
+    for (const tool of tools) {
+      expect(tool.inputSchema, tool.name).toMatchObject({ additionalProperties: false });
+    }
     await client.close();
   });
 });
