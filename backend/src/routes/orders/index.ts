@@ -19,6 +19,7 @@ import { DocumentKind, OverdueNoticePaymentStatus, PaymentStatus } from "@/globa
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { ApiError, isSQLiteConstraintError } from "@/helpers/apiErrors";
 import { validateParam, validateRequest } from "@/helpers/validateRequest";
+import { createOrder, updateOrder } from "@/mutations/orders";
 import { findOrder, findOrders } from "@/queries/orders";
 import { attachmentsRouter } from "@/routes/orders/attachments";
 import { creditNotesRouter } from "@/routes/orders/credit_notes";
@@ -61,17 +62,7 @@ ordersRouter.post(
     validateRequest({ body: orderCreatePayload }),
   ],
   async (req: express.Request, res: express.Response) => {
-    const dataSource = getAppDataSource();
-    const payload = req.body as OrderCreatePayload;
-    const maxId = await dataSource.manager.query(
-      `SELECT max(cast(substr(id,2) as integer)) as max_id from "order"`,
-    );
-    const order = dataSource.manager.create(Order, {
-      ...payload,
-      id: `A${maxId[0].max_id + 1}`,
-    });
-    const results = await dataSource.manager.save(Order, order);
-    res.json(results);
+    res.json(await createOrder(req.body as OrderCreatePayload));
   },
 );
 
@@ -93,14 +84,8 @@ ordersRouter.patch(
   ],
   async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
-    const dataSource = getAppDataSource();
-    const payload = req.body as OrderUpdatePayload;
-
-    if (Object.keys(payload).length > 0) await dataSource.manager.update(Order, id, payload);
-    const order = await findOrder(id, { withSubOrders: true });
-
-    if (order == null) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
-    res.json(order);
+    await updateOrder(id, req.body as OrderUpdatePayload);
+    res.json(await findOrder(id, { withSubOrders: true }));
   },
 );
 

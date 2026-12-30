@@ -412,12 +412,14 @@ const en: MessageSchema = {
     sent: "The email has been sent.",
   },
   assistants: {
-    hint: "These AI assistants may read what their user may see, but change nothing.",
+    hint: "These AI assistants may read what their user may see, and change data only if the user allowed it when connecting them.",
     address: "Address to connect an assistant with:",
     empty: "No assistant is connected.",
     turnedOff: "The access for AI assistants is turned off.",
     loadFailed: "The AI assistants could not be loaded: {error}",
     user: "User: {userName}",
+    canRead: "Access: read only",
+    canWrite: "Access: read and change",
     connected: "Connected: {date}",
     lastUse: "Last used: {date} ({relative})",
     disconnect: "Disconnect",
@@ -430,7 +432,12 @@ const en: MessageSchema = {
     request: "“{name}” would like to access the data of this app.",
     login: "Uses your login: {userName}",
     canRead: "May read clients, orders, documents and articles as far as you may see them",
+    canWrite:
+      "May create and change clients, articles, orders, offers, invoices, credit notes and overdue notices as far as you may do so",
     cannotChange: "May not change, delete or send anything",
+    canIssue: "May issue the documents for the clients from them, e.g. an invoice with its number",
+    cannotDelete: "May not delete or send anything",
+    allowWrite: "Also allow creating and changing data and issuing documents",
     recipient:
       "The data it reads, including that of the clients, goes to {host}. Only allow this if you are connecting the assistant yourself right now.",
     recipientLocal:

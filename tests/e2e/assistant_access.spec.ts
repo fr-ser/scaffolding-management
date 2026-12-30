@@ -52,6 +52,9 @@ test("connects an assistant, which the system administrator can disconnect", asy
   await page.goto(url);
   await expect(page.getByText(`„${name}“`)).toBeVisible();
   await expect(page.getByText("Verwendet Ihre Anmeldung: admin")).toBeVisible();
+  await expect(page.getByText("Darf nichts ändern")).toBeVisible();
+  await page.getByLabel(/^Auch das Anlegen und Ändern von Daten/).check();
+  await expect(page.getByText("Darf nichts ändern")).toHaveCount(0);
   await page.getByRole("button", { name: "Erlauben" }).click();
   await expect(page).toHaveURL(/^http:\/\/localhost:3118\/callback\?code=/);
   const answer = new URL(page.url()).searchParams;
@@ -66,7 +69,8 @@ test("connects an assistant, which the system administrator can disconnect", asy
       code_verifier: VERIFIER,
     },
   });
-  const { access_token } = await tokens.json();
+  const { access_token, scope } = await tokens.json();
+  expect(scope).toBe("read write");
   const requestStatus = async () => {
     // without the login of the config: the assistant only has its token
     const response = await fetch(`${baseURL}/api/mcp`, {
@@ -91,6 +95,7 @@ test("connects an assistant, which the system administrator can disconnect", asy
   await adminPage.getByRole("tab", { name: "KI-Assistenten" }).click();
   const connection = adminPage.getByTestId("assistant-connection").filter({ hasText: name });
   await expect(connection).toContainText("Benutzer: admin");
+  await expect(connection).toContainText("Zugriff: lesen und ändern");
   for (const width of [320, 375]) {
     await adminPage.setViewportSize({ width, height: 667 });
     await expect(connection.getByRole("button", { name: "Trennen" })).toBeVisible();
@@ -134,6 +139,8 @@ for (const width of [320, 375]) {
     await page.setViewportSize({ width, height: 667 });
     await page.goto((await getAuthorizationUrl(page)).url);
     await expect(page.getByRole("button", { name: "Erlauben" })).toBeVisible();
+    expect(await getOverflow(page)).toBeLessThanOrEqual(0);
+    await page.getByLabel(/^Auch das Anlegen und Ändern von Daten/).check();
     expect(await getOverflow(page)).toBeLessThanOrEqual(0);
   });
 }

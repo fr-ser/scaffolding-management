@@ -24,6 +24,10 @@ export class AssistantConnection {
   @Column({ type: "text" })
   declare client_name: string;
 
+  /** Whether the user also allowed the assistant to create and change data, not only to read it. */
+  @Column({ type: "boolean", default: false })
+  declare can_write: boolean;
+
   /** Of the user's name and password: a new password disconnects the assistant. */
   @Column({ type: "text" })
   declare credentials_hash: string;

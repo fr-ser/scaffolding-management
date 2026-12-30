@@ -16,7 +16,6 @@ vi.mock("@/composables/useConfirmations", () => ({
   default: () => ({ showConfirmation: vi.fn() }),
 }));
 vi.mock("@/composables/useOrderLogic", () => ({
-  getAutomaticRentalNote: () => ({ kind: "Hinweis" }),
   useInvoiceValidation: () => ({ validateAndCleanPayload: (data: unknown) => data }),
 }));
 

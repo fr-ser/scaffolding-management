@@ -15,6 +15,7 @@ import {
 import { ApiError } from "@/helpers/apiErrors";
 import { logInfo, logWarn } from "@/helpers/logging";
 import {
+  ApprovalPayload,
   AuthorizationPayload,
   CodePayload,
   RefreshPayload,
@@ -25,8 +26,10 @@ import {
 import { readToken, safeCompare, signToken } from "./signedToken";
 
 export const MCP_PATH = "/api/mcp";
-/** The only scope: the tools read data and change nothing. */
-export const READ_SCOPE = "read";
+const READ_SCOPE = "read";
+/** Every assistant is offered both; whether it gets to write is up to the user, not to what it asks for. */
+export const ALL_SCOPES = [READ_SCOPE, "write"];
+export const getScopes = (canWrite: boolean) => (canWrite ? ALL_SCOPES : [READ_SCOPE]);
 
 // all in seconds
 const ACCESS_TOKEN_LIFETIME = 60 * 60;
@@ -65,6 +68,7 @@ interface AuthorizationCode {
   redirectUri: string;
   codeChallenge: string;
   userName: string;
+  canWrite: boolean;
   validUntil: number;
 }
 
@@ -137,7 +141,7 @@ export class OAuthServer {
       token_endpoint_auth_method: "none",
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
-      scope: READ_SCOPE,
+      scope: ALL_SCOPES.join(" "),
     };
   }
 
@@ -153,7 +157,7 @@ export class OAuthServer {
   }
 
   /** The user allowed the access: returns the address that hands the assistant its authorization code. */
-  approve(payload: AuthorizationPayload, userName: string): string {
+  approve(payload: ApprovalPayload, userName: string): string {
     this.checkRequest(payload);
 
     const now = getNow();
@@ -166,6 +170,7 @@ export class OAuthServer {
       redirectUri: payload.redirect_uri,
       codeChallenge: payload.code_challenge,
       userName,
+      canWrite: payload.allow_write,
       validUntil: now + AUTHORIZATION_CODE_LIFETIME,
     });
     return this.getRedirectUrl(payload, { code });
@@ -196,11 +201,12 @@ export class OAuthServer {
       mcpUrl: this.mcpUrl,
       connections: connections
         .filter((connection) => this.isActive(connection))
-        .map(({ id, client_name, user_name, created_at, last_use }) => ({
+        .map(({ id, client_name, user_name, can_write, created_at, last_use }) => ({
           id,
           shortId: getShortId(id),
           clientName: client_name,
           userName: user_name,
+          canWrite: can_write,
           createdAt: created_at,
           lastUse: last_use,
         })),
@@ -247,6 +253,7 @@ export class OAuthServer {
       user_name: code.userName,
       client_id: payload.client_id,
       client_name: this.readClient(payload.client_id).client_name,
+      can_write: code.canWrite,
       credentials_hash: this.getCredentialsHash(code.userName),
       refresh_token_hash: getHash(refreshToken),
       last_refresh: now,
@@ -255,9 +262,10 @@ export class OAuthServer {
     });
     const host = new URL(code.redirectUri).hostname;
     logInfo(
-      `${code.userName} connected the assistant ${describeConnection(connection)}, which returned to ${host}`,
+      `${code.userName} connected the assistant ${describeConnection(connection)}, which returned to ${host}, ` +
+        (connection.can_write ? "to read and change data" : "to read data"),
     );
-    return this.getTokenResponse(connection.id, refreshToken);
+    return this.getTokenResponse(connection, refreshToken);
   }
 
   /** Every refresh replaces the refresh token, so a stolen one is noticed when both sides use it. */
@@ -298,19 +306,23 @@ export class OAuthServer {
     logInfo(
       `The assistant ${describeConnection(connection)} of ${connection.user_name} got new tokens`,
     );
-    return this.getTokenResponse(connection.id, newToken);
+    return this.getTokenResponse(connection, newToken);
   }
 
-  private getTokenResponse(connectionId: string, refreshToken: string): TokenResponse {
+  private getTokenResponse(
+    { id, can_write }: Pick<AssistantConnection, "id" | "can_write">,
+    refreshToken: string,
+  ): TokenResponse {
     return {
       access_token: signToken(
-        { connectionId, validUntil: getNow() + ACCESS_TOKEN_LIFETIME },
+        { connectionId: id, validUntil: getNow() + ACCESS_TOKEN_LIFETIME },
         this.getKey("access"),
       ),
       token_type: "Bearer",
       expires_in: ACCESS_TOKEN_LIFETIME,
       refresh_token: refreshToken,
-      scope: READ_SCOPE,
+      // tells the assistant when it got less than it asked for
+      scope: getScopes(can_write).join(" "),
     };
   }
 

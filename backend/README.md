@@ -26,6 +26,9 @@ The app needs all permissions listed there.
   A replaced refresh token that is used again later disconnects the assistant, as somebody may have copied it.
 - The table `assistant_connection` has one row per connected assistant, with hashes instead of tokens.
   Every request looks it up, so disconnecting works at once.
+- The user chooses on that page whether the assistant may also change data, and only that choice counts, not the scopes the assistant asks for.
+  It is stored in the row of the connection; without it, the tools that change data do not exist for the assistant.
+- The tools that change data are in `src/assistants/writeTools.ts` and share `src/mutations/` with the API.
 - The endpoints for assistants come before the Basic Auth in `src/main.ts`, and their tokens are not accepted anywhere else.
 
 `.env.development` turns it on, so a local assistant can be connected to the running app:

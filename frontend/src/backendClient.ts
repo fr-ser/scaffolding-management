@@ -395,8 +395,13 @@ export async function getAssistantAccessRequest(
 }
 
 /** Allows the access; returns the address that leads back to the assistant. */
-export async function allowAssistantAccess(query: LocationQuery): Promise<string> {
-  const response = await axiosInstance.post("/api/oauth/authorization", query);
+export async function allowAssistantAccess(
+  query: LocationQuery,
+  canWrite: boolean,
+): Promise<string> {
+  // the choice comes last, as the query is from the assistant
+  const payload = { ...query, allow_write: canWrite };
+  const response = await axiosInstance.post("/api/oauth/authorization", payload);
   return response.data.redirectTo;
 }
 
