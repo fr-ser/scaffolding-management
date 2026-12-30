@@ -59,6 +59,10 @@ describe("AssistantAccessView", () => {
   it("only allows to read unless the user chooses more", async () => {
     vi.mocked(allowAssistantAccess).mockRejectedValue(getAxiosError(500));
     const wrapper = await mountView();
+    expect(wrapper.findAll("label").map((label) => label.text())).toEqual([
+      "Nur lesen",
+      "Lesen und ändern",
+    ]);
     expect(wrapper.text()).toContain("Darf nichts ändern");
     await clickButton(wrapper, "Erlauben");
     expect(allowAssistantAccess).toHaveBeenLastCalledWith(query, false);
@@ -67,7 +71,7 @@ describe("AssistantAccessView", () => {
   it("lets the user allow changes and says what stays forbidden", async () => {
     vi.mocked(allowAssistantAccess).mockRejectedValue(getAxiosError(500));
     const wrapper = await mountView();
-    await wrapper.get("input[type=checkbox]").setValue(true);
+    await wrapper.get("#access-write").setValue();
     expect(wrapper.text()).toContain("anlegen und ändern, soweit Sie das dürfen");
     expect(wrapper.text()).not.toContain("Darf nichts ändern");
     expect(wrapper.text()).toContain("Dokumente für die Kunden erstellen");

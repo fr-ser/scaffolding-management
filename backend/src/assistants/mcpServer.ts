@@ -13,6 +13,7 @@ import { findArticles } from "@/queries/articles";
 import { findClient, findClients } from "@/queries/clients";
 import { searchDocuments } from "@/queries/documents";
 import { findOrder, findOrders, findOverdueOrders, findPreparedOrders } from "@/queries/orders";
+import { MAX_SEARCH_LENGTH } from "@/schemas/common";
 
 import { getDocumentTotals } from "./documentTotals";
 import { OAuthServer, describeConnection } from "./oauthServer";
@@ -55,11 +56,10 @@ const toListQuery = ({ page, limit }: { page: number; limit: number }) => ({
   skip: (page - 1) * limit,
   take: limit,
 });
-// far longer than any title; SQLite fails with an error for very long patterns
-const MAX_SEARCH_LENGTH = 200;
 const search = (fields: string) =>
   z
     .string()
+    .trim()
     .max(MAX_SEARCH_LENGTH)
     .optional()
     .describe(`Text contained in ${fields}, ignoring case`);
@@ -136,10 +136,18 @@ function createServer(oauthServer: OAuthServer, connection: AssistantConnection)
           await oauthServer.recordUse(connection);
           const runTool = () => run(input as z.output<z.ZodObject<Input>>);
           const result = await (change ? runInTurn(runTool) : runTool());
-          if (change) logInfo(`${usage} saved ${(result as { id: string | number }).id}`);
+          if (change) {
+            // only the names of the fields, as the values can be personal data
+            const fields = Object.keys(input).filter((field) => field !== "id");
+            const { id } = result as { id: string | number };
+            logInfo(`${usage} saved ${id} (${fields.join(", ")})`);
+          }
           return { content: [{ type: "text", text: toJson(result) }] };
         } catch (error) {
-          return { content: [{ type: "text", text: getErrorMessage(name, error) }], isError: true };
+          return {
+            content: [{ type: "text", text: getErrorMessage(usage, error) }],
+            isError: true,
+          };
         }
       },
     );
@@ -151,7 +159,7 @@ function createServer(oauthServer: OAuthServer, connection: AssistantConnection)
       title: "Kunden suchen",
       description: "Lists clients, the newest first.",
       input: {
-        search: search('the name ("first name last name") or company'),
+        search: search("the name or company"),
         ...pagination,
       },
     },
@@ -171,9 +179,9 @@ function createServer(oauthServer: OAuthServer, connection: AssistantConnection)
     {
       title: "Aufträge suchen",
       description:
-        "Lists orders, the newest first, with their client, offers, invoices, credit notes and overdue notices as far as the user may see them, but without the items. The search does not cover the names of clients: to find the orders of a client, get the id with search_clients and pass it as clientId.",
+        "Lists orders, the newest first, with their client, offers, invoices, credit notes and overdue notices as far as the user may see them, but without the items. To find all orders of one client, get the id with search_clients and pass it as clientId.",
       input: {
-        search: search("the id or title of the order"),
+        search: search("the id or title of the order, or the name or company of the client"),
         clientId: clientId.optional(),
         ...pagination,
       },
@@ -191,7 +199,7 @@ function createServer(oauthServer: OAuthServer, connection: AssistantConnection)
     {
       title: "Auftrag anzeigen",
       description:
-        "Returns one order with its client and, as far as the user may see them, its offers, invoices, credit notes and overdue notices with their items.",
+        "Returns one order with its client and, as far as the user may see them, its offers, invoices, credit notes and overdue notices with their items and the documents issued from them.",
       input: { id: orderId },
     },
     async ({ id }) => assertFound(await findOrder(id, { withSubOrders: canViewSubOrders })),
@@ -279,13 +287,13 @@ function createServer(oauthServer: OAuthServer, connection: AssistantConnection)
 }
 
 /** Details of unexpected errors only go to the log. */
-function getErrorMessage(tool: string, error: unknown): string {
+function getErrorMessage(usage: string, error: unknown): string {
   if (error instanceof ApiError && error.errorStatus < 500) {
-    logWarn(`Tool ${tool}: ${error.errorCode} - ${error.message}`);
+    logWarn(`${usage} rejected: ${error.errorCode} - ${error.message}`);
     if (error.detail) return error.detail;
     return error.errorCode === ErrorCode.ENTITY_NOT_FOUND ? "Record not found" : error.errorCode;
   }
-  logError(`Tool ${tool} failed`, error);
+  logError(`${usage} failed`, error);
   return "Internal error";
 }
 

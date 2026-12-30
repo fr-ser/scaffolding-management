@@ -1,4 +1,4 @@
-import { EntityTarget, FindOptionsRelations, FindOptionsWhere } from "typeorm";
+import { EntityTarget, FindOptionsOrder, FindOptionsRelations, FindOptionsWhere } from "typeorm";
 import { z } from "zod";
 
 import { getAppDataSource } from "@/db";
@@ -58,7 +58,8 @@ import {
 } from "@/schemas/orders";
 
 import { getDocumentTotals } from "./documentTotals";
-import { ToolConfig, assertFound, clientId, documentKind, id, orderId } from "./tool";
+import { CHANGES_ITEMS, Items, itemChanges, items, mergeItems } from "./items";
+import { ToolConfig, assertFound, clientId, documentKind, id, orderId, reject, text } from "./tool";
 
 // The tools follow the forms of the web interface: a new record starts with the same values,
 // and what a form requires is required here too, also where the API accepts more.
@@ -73,7 +74,6 @@ type AddWriteTool = <Input extends z.ZodRawShape>(
   write: (input: z.output<z.ZodObject<Input>>) => Promise<{ id: string | number }>,
 ) => void;
 
-const text = z.string().trim().min(1);
 const optionalText = text.nullable().optional();
 const date = z.iso.date().describe("A calendar date, YYYY-MM-DD");
 const numericId = z.number().int().positive();
@@ -85,10 +85,6 @@ function toPayload<Schema extends z.ZodType>(schema: Schema, value: unknown): Pa
   const { data, error } = parsePayload(schema, value, "arguments");
   if (error) throw error;
   return data as Payload<Schema>;
-}
-
-function reject(detail: string): never {
-  throw new ApiError(ErrorCode.INVALID_PAYLOAD, 400, detail);
 }
 
 function assertChanges(changes: object) {
@@ -105,14 +101,17 @@ async function assertOrder(id: string) {
   assertFound(await findOrder(id, { withSubOrders: false }), `There is no order ${id}`);
 }
 
-/** A stored offer, invoice, credit note or overdue notice with what belongs to it. */
+/** A stored offer, invoice, credit note or overdue notice with what belongs to it, in the order it was saved. */
 async function findSubOrder<Entity extends { id: number }>(
   entity: EntityTarget<Entity>,
   id: number,
   relations: FindOptionsRelations<Entity>,
 ): Promise<Entity> {
   const where = { id } as FindOptionsWhere<Entity>;
-  return assertFound(await getAppDataSource().manager.findOne(entity, { where, relations }));
+  const order = Object.fromEntries(
+    Object.keys(relations).map((relation) => [relation, { id: "ASC" }]),
+  ) as FindOptionsOrder<Entity>;
+  return assertFound(await getAppDataSource().manager.findOne(entity, { where, relations, order }));
 }
 
 const clientFields = {
@@ -169,32 +168,6 @@ const orderFields = {
   discount_duration: z.literal([3, 7, 14]).describe("Days to pay with the discount"),
   discount_percentage: z.number().min(0).max(100),
 };
-
-const headingItem = z.strictObject({
-  kind: z.literal(ArticleKind.heading),
-  title: text,
-  description: text,
-});
-const billableItem = z.strictObject({
-  kind: z.literal(ArticleKind.item),
-  title: text,
-  description: text,
-  unit: z.enum(ITEM_UNITS),
-  price: z.number().describe("Net in euros per unit"),
-  amount: z
-    .number()
-    .refine((amount) => amount !== 0, "must not be 0")
-    .describe("How many units"),
-});
-const items = z
-  .array(z.discriminatedUnion("kind", [billableItem, headingItem]))
-  .min(1)
-  .describe(
-    "The positions in the order they are printed: Artikel = billable, Hinweis = only a text. Take title, description, unit and price from search_articles where an article fits.",
-  );
-type Items = z.output<typeof items>;
-const REPLACES_ITEMS =
-  "The items are replaced as a whole: to change one, read them with get_order and pass all of them, also the unchanged ones and the texts, without their ids.";
 
 const createDocument = {
   [DocumentKind.offer]: createOfferDocument,
@@ -287,9 +260,7 @@ const creditNoteFields = {
 /** The client gets the prices back, so they are negative, whichever sign the assistant used. */
 const negatePrices = (items: Items) =>
   items.map((item) =>
-    item.kind === ArticleKind.item && item.price !== 0
-      ? { ...item, price: -Math.abs(item.price) }
-      : item,
+    item.kind === ArticleKind.item && item.price ? { ...item, price: -Math.abs(item.price) } : item,
   );
 
 const overdueNoticeFields = {
@@ -440,16 +411,18 @@ export function addWriteTools(addTool: AddWriteTool) {
     "update_offer",
     {
       title: "Angebot ändern",
-      description: `Changes the given fields of an offer. ${REPLACES_ITEMS} ${KEEPS_DOCUMENTS}`,
+      description: `Changes the given fields of an offer. ${CHANGES_ITEMS} ${KEEPS_DOCUMENTS}`,
       input: {
         id: numericId.describe("The id of the offer in get_order, not the number of its document"),
         ...toUpdate(offerFields),
+        ...itemChanges,
       },
       permission: UserPermissions.SUB_ORDERS_EDIT,
     },
     async ({ id, ...changes }) => {
       assertChanges(changes);
-      await updateOffer(id, toPayload(offerUpdatePayload, changes));
+      const { items } = await findSubOrder(Offer, id, { items: true });
+      await updateOffer(id, toPayload(offerUpdatePayload, mergeItems(items, changes)));
       return findSubOrder(Offer, id, { items: true });
     },
   );
@@ -492,18 +465,20 @@ export function addWriteTools(addTool: AddWriteTool) {
     "update_invoice",
     {
       title: "Rechnung ändern",
-      description: `Changes the given fields of an invoice, e.g. its status when it was paid. ${REPLACES_ITEMS} ${KEEPS_DOCUMENTS}`,
+      description: `Changes the given fields of an invoice, e.g. its status when it was paid. ${CHANGES_ITEMS} ${KEEPS_DOCUMENTS}`,
       input: {
         id: numericId.describe(
           "The id of the invoice in get_order, not the number of its document",
         ),
         ...toUpdate(invoiceFields),
+        ...itemChanges,
       },
       permission: UserPermissions.SUB_ORDERS_EDIT,
     },
     async ({ id, ...changes }) => {
       assertChanges(changes);
-      await updateInvoice(id, toPayload(invoiceUpdatePayload, changes));
+      const { items } = await findSubOrder(Invoice, id, { items: true });
+      await updateInvoice(id, toPayload(invoiceUpdatePayload, mergeItems(items, changes)));
       return findSubOrder(Invoice, id, { items: true });
     },
   );
@@ -539,23 +514,23 @@ export function addWriteTools(addTool: AddWriteTool) {
     "update_credit_note",
     {
       title: "Gutschrift ändern",
-      description: `Changes the given fields of a credit note. ${REPLACES_ITEMS} ${KEEPS_DOCUMENTS}`,
+      description: `Changes the given fields of a credit note. ${CHANGES_ITEMS} ${KEEPS_DOCUMENTS}`,
       input: {
         id: numericId.describe(
           "The id of the credit note in get_order, not the number of its document",
         ),
         ...toUpdate(creditNoteFields),
+        ...itemChanges,
       },
       permission: UserPermissions.SUB_ORDERS_EDIT,
     },
     async ({ id, ...changes }) => {
       assertChanges(changes);
+      const stored = await findSubOrder(CreditNote, id, { items: true });
+      const { items, ...fields } = mergeItems(stored.items, changes);
       await updateCreditNote(
         id,
-        toPayload(creditNoteUpdatePayload, {
-          ...changes,
-          items: changes.items && negatePrices(changes.items),
-        }),
+        toPayload(creditNoteUpdatePayload, { ...fields, items: items && negatePrices(items) }),
       );
       return findSubOrder(CreditNote, id, { items: true });
     },

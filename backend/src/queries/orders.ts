@@ -1,4 +1,4 @@
-import { FindOptionsRelations } from "typeorm";
+import { FindOptionsOrder, FindOptionsRelations } from "typeorm";
 
 import { getAppDataSource } from "@/db";
 import { Order } from "@/db/entities/order";
@@ -12,7 +12,7 @@ import { PaginationResponse } from "@/global/types/backendTypes";
 import { getBusinessDate } from "@/helpers/dates";
 import { OrderListQuery, ReportQuery } from "@/schemas/orders";
 
-import { contains, getSearchPattern } from "./search";
+import { clientNameContains, contains, getSearchPattern } from "./search";
 
 // Shared by the API and the tools of the AI assistants.
 // The callers check whether the user may see the sub-orders (`SUB_ORDERS_VIEW`).
@@ -40,12 +40,15 @@ export async function findOrders({
       .leftJoinAndSelect("order.overdue_notices", "overdue_notices")
       .leftJoinAndSelect("order.invoices", "invoices")
       .leftJoinAndSelect("order.credit_notes", "credit_notes");
+  } else if (search) {
+    databaseQuery = databaseQuery.leftJoin("order.client", "client");
   }
 
   if (search) {
+    const clientName = clientNameContains("client", search);
     databaseQuery = databaseQuery.andWhere(
-      `(${contains("order.id")} OR ${contains("order.title")})`,
-      { search: getSearchPattern(search) },
+      `(${contains("order.id")} OR ${contains("order.title")} OR ${clientName.condition})`,
+      { search: getSearchPattern(search), ...clientName.parameters },
     );
   }
 
@@ -63,14 +66,23 @@ export function findOrder(
   { withSubOrders }: { withSubOrders: boolean },
 ): Promise<Order | null> {
   const subOrders: FindOptionsRelations<Order> = {
-    offers: { items: true },
+    offers: { items: true, documents: true },
     overdue_notices: { invoice_documents: { items: true }, documents: true },
     invoices: { items: true, documents: true },
-    credit_notes: { items: true },
+    credit_notes: { items: true, documents: true },
+  };
+  // without this, SQLite returns the items in any order, but they are shown and printed in the order they were saved
+  const byId = { id: "ASC" } as const;
+  const inSavedOrder: FindOptionsOrder<Order> = {
+    offers: { ...byId, items: byId, documents: byId },
+    overdue_notices: { ...byId, invoice_documents: byId, documents: byId },
+    invoices: { ...byId, items: byId, documents: byId },
+    credit_notes: { ...byId, items: byId, documents: byId },
   };
   return getAppDataSource().manager.findOne(Order, {
     relations: { client: true, ...(withSubOrders && subOrders) },
     where: { id },
+    ...(withSubOrders && { order: inSavedOrder }),
   });
 }
 

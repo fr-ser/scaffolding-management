@@ -279,7 +279,9 @@ describe("tools of AI assistants", () => {
     expect(await call("search_orders", { clientId: owner.id })).toMatchObject(
       list({ title: "Roof repair", client: { id: owner.id }, invoices: [{ id: invoice.id }] }),
     );
-    expect(await call("search_orders", { search: "Roof" })).toMatchObject(list({ id: order.id }));
+    for (const search of ["Roof", "miller ADA"]) {
+      expect(await call("search_orders", { search })).toMatchObject(list({ id: order.id }));
+    }
     expect(await call("get_order", { id: order.id })).toMatchObject({
       client: { id: owner.id },
       invoices: [{ id: invoice.id, items: [] }],
@@ -547,13 +549,9 @@ describe("tools of AI assistants that change data", () => {
       { title: "Hinweis Standmiete", description: expect.stringContaining(" 5%") },
     ]);
 
-    // the items stay without new ones, and are replaced as a whole with them
+    // the items stay without new ones
     const paid = await call("update_invoice", { id: invoice.id, status: "Bezahlt" });
     expect(paid).toMatchObject({ status: "Bezahlt", items: invoice.items });
-    const changed = await call("update_offer", { id: offer.id, items: [heading] });
-    expect(changed.items).toHaveLength(1);
-    expect(changed.items).toMatchObject([heading]);
-
     const withoutNote = await call("create_offer", {
       order_id: order.id,
       items: [item],
@@ -561,6 +559,62 @@ describe("tools of AI assistants that change data", () => {
     });
     expect(withoutNote).toMatchObject({ offer_date: getBusinessDate() });
     expect(withoutNote.items).toHaveLength(1);
+    await client.close();
+  });
+
+  test("change items without losing one that the assistant forgot", async () => {
+    const order = await getOrder({}, app.dataSource);
+    const { client, call } = await connectWriter();
+    const offer = await call("create_offer", { order_id: order.id, items: [heading, item] });
+    const update = (args: object) => call("update_offer", { id: offer.id, ...args });
+    const getItems = async () => (await call("get_order", { id: order.id })).offers[0].items;
+    const [headingId, itemId, noteId] = offer.items.map(({ id }: { id: number }) => id);
+
+    for (const [args, reason] of [
+      [{ items: [heading, item] }, `the ids ${headingId}, ${itemId}, ${noteId} are missing`],
+      [{ items: [{ id: itemId }] }, `the ids ${headingId}, ${noteId} are missing`],
+      [{ items: [{ id: 99999 }] }, "no items with the ids 99999"],
+      [{ removed_item_ids: [itemId, itemId] }, "only be sent or removed once"],
+      [{ removed_item_ids: [headingId, itemId, noteId] }, "At least one item has to stay"],
+      [
+        { items: [{ id: headingId, price: 5 }, { id: itemId }, { id: noteId }] },
+        /items\.0: .*"price"/,
+      ],
+      [
+        { items: [{ title: "New" }], removed_item_ids: [headingId, itemId, noteId] },
+        "items.0.kind",
+      ],
+    ] as const) {
+      expect(await update(args)).toMatch(reason);
+    }
+    expect(await getItems()).toEqual(offer.items);
+
+    // moved, changed, new and unchanged ones
+    const added = { ...item, title: "More work" };
+    const changed = await update({
+      items: [{ id: itemId, amount: 60 }, added, { id: headingId }, { id: noteId }],
+    });
+    expect(changed.items).toMatchObject([
+      { ...item, amount: 60 },
+      added,
+      heading,
+      { title: "Hinweis Standmiete" },
+    ]);
+    // the ids are new, so a repeated call changes nothing
+    expect(await update({ removed_item_ids: [noteId] })).toContain("read them again");
+
+    const removed = await update({ removed_item_ids: [changed.items[3].id] });
+    expect(removed.items).toMatchObject([{ amount: 60 }, added, heading]);
+    expect(await getItems()).toMatchObject(removed.items);
+
+    const invoice = await call("create_invoice", {
+      order_id: order.id,
+      service_dates: ["2026-12-01"],
+      items: [item, heading],
+      rental_note: false,
+    });
+    const invoiceUpdate = { id: invoice.id, removed_item_ids: [invoice.items[1].id] };
+    expect((await call("update_invoice", invoiceUpdate)).items).toMatchObject([item]);
     await client.close();
   });
 
@@ -577,13 +631,20 @@ describe("tools of AI assistants that change data", () => {
     const creditNote = await call("create_credit_note", {
       order_id: order.id,
       referenced_invoice_document_ids: [issued.id],
-      items: [item],
+      items: [item, heading],
     });
     // stored as negative, like by the form
-    expect(creditNote).toMatchObject({ status: "-", items: [{ price: -10, amount: 50 }] });
+    expect(creditNote).toMatchObject({ status: "-", items: [{ price: -10, amount: 50 }, heading] });
+    const [{ id: itemId }, { id: headingId }] = creditNote.items;
     expect(
-      await call("update_credit_note", { id: creditNote.id, items: [{ ...item, price: -20 }] }),
-    ).toMatchObject({ items: [{ price: -20 }], referenced_invoice_document_ids: [issued.id] });
+      await call("update_credit_note", {
+        id: creditNote.id,
+        items: [{ id: headingId }, { id: itemId, price: 20 }, item],
+      }),
+    ).toMatchObject({
+      items: [heading, { price: -20, amount: 50 }, { price: -10 }],
+      referenced_invoice_document_ids: [issued.id],
+    });
 
     const notice = await call("create_overdue_notice", {
       order_id: order.id,
@@ -665,6 +726,11 @@ describe("tools of AI assistants that change data", () => {
       totals: { net: -10 },
     });
     expect(await issue(DocumentKind.creditNote, creditNote.id)).toContain("issued already");
+    expect(await call("get_order", { id: order.id })).toMatchObject({
+      offers: [{ documents: [{ id: "A2031-03-01" }, { id: "A2031-03-02" }] }],
+      invoices: [{ documents: [{ id: "2031-03-01" }] }],
+      credit_notes: [{ documents: [{ id: "G2031-03-01" }] }],
+    });
 
     const notice = await call("create_overdue_notice", {
       order_id: order.id,
@@ -747,11 +813,18 @@ describe("tools of AI assistants that change data", () => {
     const { client, call } = await connectWriter();
     vi.spyOn(console, "log").mockImplementation((line) => lines.push(String(line)));
     const { id } = await call("create_client", { last_name: "Secret" });
-    const log = lines.join("\n");
-    expect(log).toMatch(
-      new RegExp(`Tool create_client for ${USER_ADMIN_NAME} via "Test assistant" .* saved ${id}`),
+    expect(lines.join("\n")).toMatch(
+      new RegExp(
+        `Tool create_client for ${USER_ADMIN_NAME} via "Test assistant" .* saved ${id} \\(last_name\\)`,
+      ),
     );
-    expect(log).not.toContain("Secret");
+
+    vi.spyOn(console, "warn").mockImplementation((line) => lines.push(String(line)));
+    await call("update_client", { id: "K99999", last_name: "Secret" });
+    expect(lines.join("\n")).toMatch(
+      /Tool update_client for .* via "Test assistant" .* rejected: /,
+    );
+    expect(lines.join("\n")).not.toContain("Secret");
     await client.close();
   });
 });

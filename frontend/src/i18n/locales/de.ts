@@ -158,7 +158,7 @@ export default {
     loadMoreOrders: "Weitere Aufträge laden",
   },
   orders: {
-    searchPlaceholder: "Suche (ID oder Bauvorhaben)",
+    searchPlaceholder: "Suche (ID, Bauvorhaben oder Kunde)",
     create: "Auftrag anlegen",
     createAriaLabel: "Neuen Auftrag anlegen",
     loadMore: "Weitere Aufträge laden",
@@ -422,7 +422,7 @@ export default {
     sent: "Die E-Mail wurde versandt.",
   },
   assistants: {
-    hint: "Diese KI-Assistenten dürfen lesen, was der jeweilige Benutzer sehen darf, und nur ändern, wenn er es beim Verbinden erlaubt hat.",
+    hint: "Diese KI-Assistenten dürfen lesen, was der jeweilige Benutzer sehen darf, und nur ändern, wenn er es beim Verbinden erlaubt hat. Um den Zugriff zu ändern, verbinden Sie den Assistenten neu.",
     address: "Adresse zum Verbinden eines Assistenten:",
     empty: "Es ist kein Assistent verbunden.",
     turnedOff: "Der Zugriff für KI-Assistenten ist ausgeschaltet.",
@@ -441,6 +441,9 @@ export default {
     title: "KI-Assistenten verbinden",
     request: "„{name}“ möchte auf die Daten dieser App zugreifen.",
     login: "Verwendet Ihre Anmeldung: {userName}",
+    accessLabel: "Welchen Zugriff erlauben Sie?",
+    accessRead: "Nur lesen",
+    accessWrite: "Lesen und ändern",
     canRead: "Darf Kunden, Aufträge, Dokumente und Artikel lesen, soweit Sie diese sehen dürfen",
     canWrite:
       "Darf Kunden, Artikel, Aufträge, Angebote, Rechnungen, Gutschriften und Mahnungen anlegen und ändern, soweit Sie das dürfen",
@@ -448,7 +451,6 @@ export default {
     canIssue:
       "Darf daraus die Dokumente für die Kunden erstellen, z.B. eine Rechnung mit Rechnungsnummer",
     cannotDelete: "Darf nichts löschen oder versenden",
-    allowWrite: "Auch das Anlegen und Ändern von Daten und das Erstellen von Dokumenten erlauben",
     recipient:
       "Die gelesenen Daten, auch die der Kunden, gehen an {host}. Erlauben Sie das nur, wenn Sie den Assistenten gerade selbst verbinden.",
     recipientLocal:
