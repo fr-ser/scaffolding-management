@@ -1,4 +1,4 @@
-import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
+import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
 
 import { CreditNoteDocument, InvoiceDocument, OfferDocument } from "@/db/entities/documents";
 import { ArticleKind } from "@/global/types/appTypes";
@@ -27,6 +27,7 @@ abstract class DocumentItem {
 }
 
 @Entity()
+@Index("IDX_offer_document_item_offer_document_id", ["offer_document"])
 export class OfferDocumentItem extends DocumentItem {
   @Column({ type: "text" })
   declare offer_document_id: string;
@@ -37,6 +38,7 @@ export class OfferDocumentItem extends DocumentItem {
 }
 
 @Entity()
+@Index("IDX_invoice_document_item_invoice_document_id", ["invoice_document"])
 export class InvoiceDocumentItem extends DocumentItem {
   @Column({ type: "text" })
   declare invoice_document_id: string;
