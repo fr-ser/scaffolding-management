@@ -78,9 +78,10 @@ The reasons for the rules below are in [docs/decisions.md](docs/decisions.md).
 
 - With write access it can create and change clients, articles, orders, offers, invoices, credit notes and overdue notices.
   It can also issue their documents, which get their [number](#document-numbers) from the app as usual.
-- Changing includes clearing fields and removing items of an offer, invoice or credit note.
+- Editing includes clearing fields and removing items of an offer, invoice or credit note.
   It has to name each item it removes, so an item that it forgets is not lost.
-- It cannot delete whole records or issued documents, send an email or change attachments.
+- It cannot delete anything, e.g. a client, an order or a wrong document: the user does that in the app.
+  It cannot send an email or change attachments either.
 - It does not issue an offer or credit note a second time by accident, but only if it is told to; an invoice or overdue notice has only one document anyway.
 - What it creates follows the forms of the app: the same dates and status to start with, the [automatic rental note](#automatic-rental-note), which it can leave out, and negative prices in credit notes.
 - The assistant decides whether it asks the user before each change; the app marks the tools that overwrite data or issue a document so that it can.

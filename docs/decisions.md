@@ -100,13 +100,14 @@ A login service of another provider would need user accounts there, next to thos
 
 **Consequences:** The app has to issue, renew and end the access itself.
 
-## ADR-010: AI assistants change data only if the user allows it, and delete no records
+## ADR-010: AI assistants change data only if the user allows it, and never delete
 
 **Date:** 2026-12-30
 
 **Decision:** The user chooses between reading and changing when connecting an assistant, with reading as the default.
 An assistant that may change data can create and edit records and issue documents.
-Editing includes clearing fields and removing items of an offer, invoice or credit note, but it cannot delete whole records or issued documents.
+Editing includes clearing fields and removing items of an offer, invoice or credit note.
+Deleting records or issued documents is not possible over MCP: the user does that in the app.
 
 **Context:** An assistant can misunderstand the user or follow instructions hidden in the data.
 This is a risk for every change, so the user has to allow changes at all; a deleted record cannot be brought back in the app.
