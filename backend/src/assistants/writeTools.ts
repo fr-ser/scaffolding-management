@@ -206,6 +206,7 @@ async function assertNotIssued(kind: DocumentKind, id: number, issueAgain: boole
 }
 
 const KEEPS_DOCUMENTS = "A document that was issued already stays as it is.";
+const KEEPS_RENTAL_NOTE = `The item "${RENTAL_NOTE_TITLE}" keeps its percentage when the net sum changes (5 % above 1000 €, otherwise 10 %), so tell the user if it no longer fits.`;
 
 const rentalNote = z
   .boolean()
@@ -411,7 +412,7 @@ export function addWriteTools(addTool: AddWriteTool) {
     "update_offer",
     {
       title: "Angebot ändern",
-      description: `Changes the given fields of an offer. ${CHANGES_ITEMS} ${KEEPS_DOCUMENTS}`,
+      description: `Changes the given fields of an offer. ${CHANGES_ITEMS} ${KEEPS_RENTAL_NOTE} ${KEEPS_DOCUMENTS}`,
       input: {
         id: numericId.describe("The id of the offer in get_order, not the number of its document"),
         ...toUpdate(offerFields),
@@ -465,7 +466,7 @@ export function addWriteTools(addTool: AddWriteTool) {
     "update_invoice",
     {
       title: "Rechnung ändern",
-      description: `Changes the given fields of an invoice, e.g. its status when it was paid. ${CHANGES_ITEMS} ${KEEPS_DOCUMENTS}`,
+      description: `Changes the given fields of an invoice, e.g. its status when it was paid. ${CHANGES_ITEMS} ${KEEPS_RENTAL_NOTE} ${KEEPS_DOCUMENTS}`,
       input: {
         id: numericId.describe(
           "The id of the invoice in get_order, not the number of its document",
