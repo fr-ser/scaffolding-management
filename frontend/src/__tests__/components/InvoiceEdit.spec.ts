@@ -4,6 +4,8 @@ import { expect, test, vi } from "vitest";
 import { buttonStub, clickButton, getInvoiceMock, getOrderMock } from "@/__tests__/helpers/mocks";
 import { createInvoice, isAppErrorCode, updateInvoice } from "@/backendClient";
 import InvoiceEdit from "@/components/orders/InvoiceEdit.vue";
+import { confirmLeavingPage } from "@/composables/useUnsavedChanges";
+import { PaymentStatus } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import type { Invoice, Order } from "@/global/types/entities";
 
@@ -70,4 +72,46 @@ test("preserves service calendar dates when saving an existing invoice", async (
     invoice.id,
     expect.objectContaining({ service_dates: ["2020-12-31"] }),
   );
+});
+
+/** Opens an invoice without a status, which the server then sets as the invoice is issued. */
+async function openIssuedInvoice(statusInForm?: PaymentStatus) {
+  const order = getOrderMock();
+  const invoice = getInvoiceMock(order, { status: PaymentStatus.initial });
+  vi.mocked(updateInvoice).mockResolvedValue(invoice);
+  const wrapper = shallowMount(InvoiceEdit, {
+    props: { order, existingInvoice: invoice },
+    global: { stubs: { Button: buttonStub, SubOrderToolbar: false } },
+  });
+  if (statusInForm) {
+    await wrapper.getComponent({ name: "Select" }).vm.$emit("update:modelValue", statusInForm);
+  }
+  await wrapper.setProps({ existingInvoice: { ...invoice, status: PaymentStatus.open } });
+  return wrapper;
+}
+
+test("saves the status that the server set in the meantime", async () => {
+  const wrapper = await openIssuedInvoice();
+  // the user changed nothing, so there is nothing to ask
+  await expect(confirmLeavingPage()).resolves.toBe(true);
+
+  await clickButton(wrapper, "Rechnung speichern");
+
+  expect(updateInvoice).toHaveBeenLastCalledWith(
+    expect.anything(),
+    expect.objectContaining({ status: PaymentStatus.open }),
+  );
+  wrapper.unmount();
+});
+
+test("keeps the status that the user chose when the server changes it", async () => {
+  const wrapper = await openIssuedInvoice(PaymentStatus.paid);
+
+  await clickButton(wrapper, "Rechnung speichern");
+
+  expect(updateInvoice).toHaveBeenLastCalledWith(
+    expect.anything(),
+    expect.objectContaining({ status: PaymentStatus.paid }),
+  );
+  wrapper.unmount();
 });

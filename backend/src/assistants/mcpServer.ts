@@ -36,7 +36,8 @@ The status of an order is "Angebot", "Vorbereitung", "Fertig", "Abgebaut" (disma
 The status of an offer is "-" (not set yet), "Ausgestellt" (issued, no answer yet), "Bestätigt" (accepted) or "Abgelehnt" (rejected).
 The status of an invoice or credit note is "-" (not set yet), "Ausstehend" (unpaid), "Bezahlt" (paid) or "Gemahnt" (reminded, so still unpaid).
 The payment_status of an overdue notice is "-" (not set yet), "Ausstehend" (unpaid), "Teilweise bezahlt" (partially paid) or "Bezahlt" (paid).
-The users set every status by hand, so something with the status "-" can be issued already.
+Issuing an offer with the status "-" sets it to "Ausgestellt", and issuing an invoice with the status "-" sets it to "Ausstehend".
+The users set every other status by hand, also those of orders, credit notes and overdue notices, so an issued credit note or overdue notice can still have the status "-".
 An offer, invoice, credit note or overdue notice of an order can still be edited. Issuing it creates its document, which stays as the client received it and has the number the users know.
 The number of an invoice looks like "2026-12-03"; offers start with "A" ("A2026-12-03"), overdue notices with "M" and credit notes with "G".
 A document has no status. To find out whether an issued invoice is paid, call get_order with the order_id of the document and look for the invoice whose id is the invoice_id of the document; offers, credit notes and overdue notices work the same way.

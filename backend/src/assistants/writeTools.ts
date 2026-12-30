@@ -604,7 +604,7 @@ export function addWriteTools(addTool: AddWriteTool) {
     {
       title: "Dokument erstellen",
       description:
-        "Issues an offer, invoice, credit note or overdue notice: creates its document, which the client receives and which stays as it is now, and returns it with its number and totals. The app assigns the number. Save all changes first and use it only when the user asks for it. It sends no email and does not change the status.",
+        'Issues an offer, invoice, credit note or overdue notice: creates its document, which the client receives and which stays as it is now, and returns it with its number and totals. The app assigns the number. Save all changes first and use it only when the user asks for it. It sends no email. An offer with the status "-" becomes "Ausgestellt" and an invoice with the status "-" becomes "Ausstehend"; no other status changes.',
       input: {
         kind: documentKind,
         id: numericId.describe(

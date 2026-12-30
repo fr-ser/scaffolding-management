@@ -109,6 +109,11 @@ A new offer, invoice, credit note or overdue notice gets the first free number o
 So the number of a deleted document is used again by the next one.
 This is intended and agreed with the company: the numbers of a month then have no gaps.
 
+### Statuses
+
+The users set the statuses by hand, with one exception: issuing sets the status of an offer to "Ausgestellt" and that of an invoice to "Ausstehend", if it is still "-".
+Any other status stays, and deleting a document changes no status.
+
 ### Automatic rental note
 
 New offers and invoices get a "Hinweis Standmiete" heading as their last position.

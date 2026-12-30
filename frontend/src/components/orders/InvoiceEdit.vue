@@ -97,6 +97,7 @@ const form = useSubOrderForm({
   kind: DocumentKind.invoice,
   order: props.order,
   existingSubOrder: props.existingInvoice,
+  status: { inForm: status, getStored: () => props.existingInvoice?.status },
   getValues: getFormValues,
   restore(values) {
     status.value = values.status;

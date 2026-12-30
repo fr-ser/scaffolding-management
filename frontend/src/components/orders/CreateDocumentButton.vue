@@ -18,6 +18,7 @@ const props = defineProps<{
   kind: DocumentKind;
   hasExistingDocument?: boolean;
 }>();
+const emit = defineEmits<{ created: [] }>();
 const { t } = useI18n();
 const confirm = useConfirmations();
 const toast = useToast();
@@ -55,6 +56,7 @@ async function confirmCreateDocument() {
     documentLink.value = getDocumentViewPath(props.kind, newDocument.id);
     hasCreatedDocument.value = true;
     toast.add({ severity: "success", group: toastGroup.value, life: 5000 });
+    emit("created");
   } catch (error) {
     const validationMessage = getEInvoiceValidationMessage(error);
     if (validationMessage) {
