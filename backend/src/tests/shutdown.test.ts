@@ -1,5 +1,4 @@
 import { createServer } from "node:http";
-import { connect } from "node:net";
 
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -38,7 +37,7 @@ async function startServer(options: { timeout?: number; close?: () => Promise<vo
   const close = options.close ?? closeApp;
   registerShutdown([server], close, options.timeout);
   await new Promise<void>((resolve) => server.listen(0, resolve));
-  return { url: getBaseUrl(server), server, finish: () => finish() };
+  return { url: getBaseUrl(server), finish: () => finish() };
 }
 
 beforeEach(() => {
@@ -77,16 +76,13 @@ test("finishes the running requests, then closes the app, then exits", async () 
   expect(events).toEqual(["request started", "request finished", "closed", "exit 0"]);
 });
 
-test("does not wait for connections without a request", async () => {
-  const { server } = await startServer();
-  const socket = connect((server.address() as { port: number }).port);
-  await new Promise((resolve) => socket.once("connect", resolve));
-  const disconnected = new Promise((resolve) => socket.once("close", resolve));
+test("does not wait for idle connections that a browser keeps open", async () => {
+  const { url } = await startServer();
+  await (await fetch(url)).text();
 
   await stop("SIGTERM");
 
   expect(events).toEqual(["closed", "exit 0"]);
-  await disconnected;
 });
 
 test("gives up on a request that takes too long", async () => {
@@ -99,7 +95,7 @@ test("gives up on a request that takes too long", async () => {
 
   expect(events).toEqual(["request started", "closed", "exit 0"]);
   expect(await response).toBe("aborted");
-  expect(logWarn).toHaveBeenCalledWith("Stopping with unfinished requests: 1");
+  expect(logWarn).toHaveBeenCalledWith("Stopping with open connections");
 });
 
 test("closes only once when it gets several signals", async () => {
