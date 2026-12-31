@@ -97,7 +97,7 @@ The roles and what they may do are documented in "Roles" in `README.md`: update 
 The debug tools (logs, database queries, debug page) are for running the app, not for the business, so the business roles do not get their permissions.
 
 The optional diagnostics user (`DIAGNOSTICS_*`) is a technical API login for developers and coding agents to investigate problems in production.
-The global `diagnosticsGuard` (`authorization.ts`) allows it only the `DIAGNOSTICS_ENDPOINTS`: what the MCP tools do not offer, such as the logs, SQL and files (ADR-012).
+The global `diagnosticsGuard` (`authorization.ts`) allows it only the `DIAGNOSTICS_ENDPOINTS`: what the MCP tools do not offer, such as the logs, SQL and attachments (ADR-012).
 Rules for every endpoint:
 
 - A GET endpoint must never change data (nor send emails or upload files).

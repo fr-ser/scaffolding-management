@@ -55,7 +55,6 @@ documentsRouter.get(
   },
 );
 
-// listed in DIAGNOSTICS_ENDPOINTS for the diagnostics user, so it must not change data
 documentsRouter.post(
   "/pdf-download",
   [

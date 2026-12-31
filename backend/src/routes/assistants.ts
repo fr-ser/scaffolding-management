@@ -3,11 +3,22 @@ import basicAuth from "express-basic-auth";
 import { z } from "zod";
 
 import { getMcpHandler } from "@/assistants/mcpServer";
-import { ALL_SCOPES, MCP_PATH, OAuthError, OAuthServer, getScopes } from "@/assistants/oauthServer";
+import {
+  ALL_SCOPES,
+  DOCUMENT_PDF_PATH,
+  MCP_PATH,
+  OAuthError,
+  OAuthServer,
+  getScopes,
+} from "@/assistants/oauthServer";
 import { checkPermissionMiddleware } from "@/authorization";
+import { getAppDataSource } from "@/db";
+import { getDocumentPdfFilename, isZugferdCreditNote } from "@/global/documentFilename";
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
+import { findDocuments } from "@/helpers/documents";
 import { logWarn } from "@/helpers/logging";
+import { renderSinglePDF } from "@/pdf/documentPDF";
 import {
   ApprovalPayload,
   AuthorizationPayload,
@@ -50,6 +61,7 @@ export function getAssistantsRouter(oauthServer: OAuthServer | undefined): expre
     router.all(
       [
         MCP_PATH,
+        DOCUMENT_PDF_PATH,
         "/api/oauth/{*path}",
         `${PROTECTED_RESOURCE_PATH}{/*path}`,
         AUTHORIZATION_SERVER_PATH,
@@ -145,6 +157,32 @@ export function getAssistantsRouter(oauthServer: OAuthServer | undefined): expre
     express.json({ limit: "1mb" }),
     (req: express.Request, res: express.Response) => handleMcp(req, res, req.body),
   );
+
+  // The link that `get_document_pdf` gives to the user. The token in it is the login, so that it also opens on a device
+  // where the user is not logged in; it is no 401 without a valid one, as there is nothing to log in to.
+  router.get(DOCUMENT_PDF_PATH, async (req: express.Request, res: express.Response) => {
+    const { token } = req.query;
+    const link = typeof token === "string" && (await oauthServer.verifyPdfToken(token));
+    const [found] = link ? await findDocuments(getAppDataSource(), link.kind, { id: link.id }) : [];
+    res.setHeader("Cache-Control", "no-store");
+    if (!link || !found) {
+      res
+        .status(404)
+        .type("text/plain")
+        .send("Dieser Link ist nicht mehr gültig. Der Assistent kann einen neuen erstellen.");
+      return;
+    }
+    res.locals.assistantUser = link.connection.user_name; // for the request log
+    const pdf = await renderSinglePDF(found);
+    const filename = getDocumentPdfFilename(
+      link.id,
+      link.kind,
+      isZugferdCreditNote(found.document),
+    );
+    res.contentType("application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.send(pdf);
+  });
 
   router.use(oauthErrorHandler);
   return router;

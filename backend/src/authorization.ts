@@ -82,11 +82,7 @@ export const USERS: Record<string, User> = {
   ...(DIAGNOSTICS_USER && {
     [DIAGNOSTICS_USER.name]: {
       password: DIAGNOSTICS_USER.password,
-      permissions: [
-        UserPermissions.DATABASE_QUERY,
-        UserPermissions.DOCUMENTS_VIEW, // for the PDF files
-        UserPermissions.LOGS_VIEW,
-      ],
+      permissions: [UserPermissions.DATABASE_QUERY, UserPermissions.LOGS_VIEW],
     },
   }),
 };
@@ -118,9 +114,8 @@ const DIAGNOSTICS_ENDPOINTS = [
   { method: "GET", path: /^\/api\/fail2ban\/status$/ },
   { method: "GET", path: /^\/api\/database\/(overview|last-page-loads)$/ },
   { method: "POST", path: /^\/api\/sql$/ },
-  // the files, which MCP does not offer
+  // MCP does not offer the attachments
   { method: "GET", path: /^\/api\/orders\/[^/]+\/attachments$/ },
-  { method: "POST", path: /^\/api\/documents\/pdf-download$/ },
 ];
 
 function isDiagnosticsEndpoint(req: express.Request) {

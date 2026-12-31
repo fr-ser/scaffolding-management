@@ -138,7 +138,7 @@ The separation is about the intended use: Claude Code can connect over MCP too, 
 
 **Date:** 2026-12-31
 
-**Decision:** The diagnostics user may only use a fixed list of endpoints: the debug tools, and the files (PDFs and attachments) that MCP does not offer.
+**Decision:** The diagnostics user may only use a fixed list of endpoints: the debug tools, and the attachments, which MCP does not offer.
 All other endpoints and the web interface are refused.
 It was called "read-only user" before, and its variables `READONLY_*`; both are now named after its purpose, `DIAGNOSTICS_*`.
 

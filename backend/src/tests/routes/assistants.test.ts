@@ -10,7 +10,7 @@ import {
   UnauthorizedError,
 } from "@modelcontextprotocol/client";
 import { In } from "typeorm";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 
 import { signToken } from "@/assistants/signedToken";
 import {
@@ -227,6 +227,7 @@ describe("tools of AI assistants", () => {
   const SHARED_TOOLS = [
     "get_client",
     "get_document",
+    "get_document_pdf",
     "get_order",
     "report_overdue_orders",
     "report_prepared_orders",
@@ -530,8 +531,99 @@ describe("tools of AI assistants", () => {
     await client.close();
   });
 
+  describe("PDF files", () => {
+    const invoiceId = "2024-02-01";
+
+    beforeAll(async () => {
+      const order = await getOrder({}, app.dataSource);
+      const invoice = await getInvoice({ order_id: order.id }, app.dataSource);
+      await saveEInvoiceDocument(app.dataSource, {
+        id: invoiceId,
+        order_id: order.id,
+        invoice_id: invoice.id,
+      });
+    });
+
+    async function getLink() {
+      const { client, call } = await connectMcpClient(app);
+      const link = await call("get_document_pdf", { kind: "Rechnung", id: invoiceId });
+      await client.close();
+      return link as { filename: string; downloadUrl: string; validMinutes: number };
+    }
+    /** Opens the link without a login; the test app listens on another port than its public address says. */
+    const open = (downloadUrl: string) => {
+      const { pathname, search } = new URL(downloadUrl);
+      return fetch(`${getBaseUrl(app.server)}${pathname}${search}`);
+    };
+
+    test("are downloaded with a link that needs no login", async () => {
+      const link = await getLink();
+      expect(link).toMatchObject({ filename: `${invoiceId}_ZUGFeRD.pdf`, validMinutes: 60 });
+      expect(link.downloadUrl.startsWith(`${BASE_URL}/api/mcp/document-pdf?token=`)).toBe(true);
+
+      const response = await open(link.downloadUrl);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toContain("application/pdf");
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(response.headers.get("content-disposition")).toBe(
+        `attachment; filename="${link.filename}"`,
+      );
+      const pdf = Buffer.from(await response.arrayBuffer());
+      expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+      expect(pdf.includes("factur-x.xml")).toBe(true);
+    });
+
+    test("are refused once the link has expired", async () => {
+      const { downloadUrl } = await getLink();
+      const now = Date.now();
+
+      setClock(now + 59 * MINUTE);
+      expect((await open(downloadUrl)).status).toBe(200);
+      setClock(now + 61 * MINUTE);
+      const response = await open(downloadUrl);
+
+      expect(response.status).toBe(404);
+      expect(await response.text()).toContain("nicht mehr gültig");
+    });
+
+    test("are refused once the assistant is disconnected", async () => {
+      const { downloadUrl } = await getLink();
+      await app.dataSource.getRepository(AssistantConnection).clear();
+
+      expect((await open(downloadUrl)).status).toBe(404);
+    });
+
+    test("are refused with a changed link or another token", async () => {
+      const { downloadUrl } = await getLink();
+      const [content, signature] = new URL(downloadUrl).searchParams.get("token")!.split(".");
+      const link = JSON.parse(Buffer.from(content, "base64url").toString());
+      const changed = Buffer.from(JSON.stringify({ ...link, id: "2024-01-01" }));
+      const { tokens } = await getAssistant(app).connect();
+
+      for (const query of [
+        "",
+        "?token=",
+        "?token=a&token=b",
+        `?token=${changed.toString("base64url")}.${signature}`,
+        `?token=${tokens.access_token}`,
+      ]) {
+        const response = await open(`${BASE_URL}/api/mcp/document-pdf${query}`);
+        expect(response.status, query).toBe(404);
+      }
+    });
+
+    test("are no access to MCP", async () => {
+      const { downloadUrl } = await getLink();
+      const token = new URL(downloadUrl).searchParams.get("token")!;
+
+      expect((await getAssistant(app).listTools(token)).status).toBe(401);
+    });
+  });
+
   test("answer unknown ids and invalid arguments with an error", async () => {
     const { client, call } = await connectMcpClient(app);
+    expect(await call("get_document_pdf", { kind: "Mahnung", id: "X" })).toBe("Record not found");
     expect(await call("get_order", { id: "A99999" })).toBe("Record not found");
     expect(await call("get_client", { id: "K99999" })).toBe("Record not found");
     expect(await call("get_document", { kind: "Mahnung", id: "X" })).toBe("Record not found");
@@ -1542,6 +1634,7 @@ describe("without MCP", () => {
 
   test.each([
     "/api/mcp",
+    "/api/mcp/document-pdf",
     "/api/oauth/register",
     "/api/oauth/token",
     "/api/oauth/connections",

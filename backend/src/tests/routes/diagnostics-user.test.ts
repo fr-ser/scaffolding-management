@@ -3,11 +3,10 @@ import { beforeAll, describe, expect, test, vi } from "vitest";
 import { DIAGNOSTICS_USER } from "@/config";
 import { Client } from "@/db/entities/client";
 import { Order } from "@/db/entities/order";
-import { ErrorCode } from "@/global/types/backendTypes";
 import type { Order as OrderData } from "@/global/types/entities";
 import { getFileDownloadLink, getFilesInFolder } from "@/services/dropbox";
 import { sendMail } from "@/services/email";
-import { RequestOptions, apiError, getBaseUrl, useTestApp } from "@/tests/api-utils";
+import { RequestOptions, getBaseUrl, useTestApp } from "@/tests/api-utils";
 import { getClient, getOrder } from "@/tests/factories";
 
 vi.mock("@/services/email", () => ({ sendMail: vi.fn() }));
@@ -58,17 +57,11 @@ describe("Diagnostics user", () => {
     expect((await request("api/sql", "POST", { sql: "SELECT 1" })).status).toBe(200);
   });
 
-  test("can get the files that MCP does not offer", async () => {
+  test("can get the attachments, which MCP does not offer", async () => {
     vi.mocked(getFilesInFolder).mockResolvedValue(["plan.pdf"]);
     vi.mocked(getFileDownloadLink).mockResolvedValue("https://dropbox.example/plan.pdf");
     const attachments = await request(`api/orders/${order.id}/attachments`, "GET");
     expect(attachments).toMatchObject({ status: 200, body: [{ name: "plan.pdf" }] });
-
-    // the request passes the guard and the permission check, so the body validation rejects it
-    for (const url of ["api/documents/pdf-download", "api/documents/pdf-download/"]) {
-      const response = await request(url, "POST", { not: "a list" });
-      expect(response, url).toMatchObject(apiError(ErrorCode.INVALID_PAYLOAD));
-    }
   });
 
   test("cannot read the business data that AI assistants get over MCP", async () => {
@@ -93,6 +86,7 @@ describe("Diagnostics user", () => {
         expect((await request(url, method)).status, `${method} ${url}`).toBe(403);
       }
     }
+    expect((await request("api/documents/pdf-download", "POST", [])).status).toBe(403);
   });
 
   test("cannot use anything else, such as the web interface or an unknown route", async () => {
