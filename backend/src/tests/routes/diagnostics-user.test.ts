@@ -1,27 +1,24 @@
-import { Server } from "node:http";
-
-import express from "express";
-import basicAuth from "express-basic-auth";
 import { beforeAll, describe, expect, test, vi } from "vitest";
 
-import { USERS, readOnlyGuard } from "@/authorization";
-import { READONLY_USER, USER_ADMIN_NAME, USER_ADMIN_PASSWORD } from "@/config";
+import { DIAGNOSTICS_USER } from "@/config";
 import { Client } from "@/db/entities/client";
 import { Order } from "@/db/entities/order";
-import { ErrorCode } from "@/global/types/backendTypes";
 import type { Order as OrderData } from "@/global/types/entities";
+import { getFileDownloadLink, getFilesInFolder } from "@/services/dropbox";
 import { sendMail } from "@/services/email";
-import { RequestOptions, apiError, getBaseUrl, listen, send, useTestApp } from "@/tests/api-utils";
+import { RequestOptions, getBaseUrl, useTestApp } from "@/tests/api-utils";
 import { getClient, getOrder } from "@/tests/factories";
 
 vi.mock("@/services/email", () => ({ sendMail: vi.fn() }));
+vi.mock("@/services/dropbox", () => ({ getFileDownloadLink: vi.fn(), getFilesInFolder: vi.fn() }));
+vi.mock("@/helpers/fail2ban", () => ({ getFail2banStatus: vi.fn().mockResolvedValue({}) }));
 
-describe("Read-only user", () => {
+describe("Diagnostics user", () => {
   const app = useTestApp();
   let client: Client;
   let order: OrderData;
   // configured in .env.development
-  const userName = READONLY_USER!.name;
+  const userName = DIAGNOSTICS_USER!.name;
 
   const request = (url: string, method: string, body?: RequestOptions["body"]) =>
     app.send(url, { userName, method, body });
@@ -39,27 +36,63 @@ describe("Read-only user", () => {
         },
       });
 
-    expect((await signIn(READONLY_USER!.password)).status).toBe(200);
+    expect((await signIn(DIAGNOSTICS_USER!.password)).status).toBe(200);
     // not another login's password: locally all logins share one
-    expect((await signIn(`${READONLY_USER!.password}-wrong`)).status).toBe(401);
+    expect((await signIn(`${DIAGNOSTICS_USER!.password}-wrong`)).status).toBe(401);
   });
 
-  test("can read data", async () => {
+  test("can use the debug tools", async () => {
     for (const url of [
       "api/users",
+      "api/logs",
+      "api/logs/",
+      "api/logs?level=error",
+      "api/fail2ban/status",
+      "api/database/overview",
+      "api/database/last-page-loads",
+    ]) {
+      expect((await request(url, "GET")).status, url).toBe(200);
+    }
+    expect((await request("api/logs", "HEAD")).status).toBe(200);
+    expect((await request("api/sql", "POST", { sql: "SELECT 1" })).status).toBe(200);
+  });
+
+  test("can get the attachments, which MCP does not offer", async () => {
+    vi.mocked(getFilesInFolder).mockResolvedValue(["plan.pdf"]);
+    vi.mocked(getFileDownloadLink).mockResolvedValue("https://dropbox.example/plan.pdf");
+    const attachments = await request(`api/orders/${order.id}/attachments`, "GET");
+    expect(attachments).toMatchObject({ status: 200, body: [{ name: "plan.pdf" }] });
+  });
+
+  test("cannot read the business data that AI assistants get over MCP", async () => {
+    for (const url of [
       "api/clients",
+      "API/Clients",
       `api/clients/${client.id}`,
       "api/orders",
       `api/orders/${order.id}`,
+      `api/orders/${order.id}/documents`,
+      "api/orders/invoices/1",
+      "api/orders/offers/1",
+      "api/orders/credit_notes/1",
+      "api/orders/overdue_notices/1",
+      "api/orders/reports/overdue-orders",
+      "api/orders/reports/prepared-orders",
       "api/articles",
       "api/documents",
-      "api/orders/reports/overdue-orders",
-      "api/logs",
+      "api/documents/invoices/1",
     ]) {
-      const response = await request(url, "GET");
-      expect(response.status, url).toBe(200);
+      for (const method of ["GET", "HEAD"]) {
+        expect((await request(url, method)).status, `${method} ${url}`).toBe(403);
+      }
     }
-    expect((await request("api/clients", "HEAD")).status).toBe(200);
+    expect((await request("api/documents/pdf-download", "POST", [])).status).toBe(403);
+  });
+
+  test("cannot use anything else, such as the web interface or an unknown route", async () => {
+    for (const url of ["", "orders", "debug", "api/no-route", "api/oauth/connections"]) {
+      expect((await request(url, "GET")).status, url).toBe(403);
+    }
   });
 
   test("cannot change data", async () => {
@@ -75,6 +108,9 @@ describe("Read-only user", () => {
       [`api/orders/${order.id}/attachments`, "POST"],
       [`api/orders/${order.id}/attachments/file.pdf`, "DELETE"],
       ["api/documents/send-email", "POST"],
+      // allowed with another method
+      ["api/logs", "DELETE"],
+      ["api/users", "POST"],
       // no route and so no permission check: only the global guard answers with 403
       ["api/no-route", "POST"],
     ];
@@ -94,42 +130,8 @@ describe("Read-only user", () => {
     );
   });
 
-  test("can use endpoints that only read data with another method than GET", async () => {
-    // the guard lets the request through, so the body validation rejects it
-    for (const url of ["api/documents/pdf-download", "api/documents/pdf-download/"]) {
-      const response = await request(url, "POST", { not: "a list" });
-      expect(response, url).toMatchObject(apiError(ErrorCode.INVALID_PAYLOAD));
-    }
-  });
-
-  test("the guard blocks writes even on routes without a permission check", async () => {
-    const guardedApp = express();
-    guardedApp.use(
-      basicAuth({
-        users: {
-          [userName]: READONLY_USER!.password,
-          ...{ [USER_ADMIN_NAME]: USER_ADMIN_PASSWORD },
-        },
-      }),
-    );
-    guardedApp.use(readOnlyGuard);
-    guardedApp.all("/api/write", (_, res) => res.send("written"));
-    const guardedServer: Server = await listen(guardedApp);
-
-    try {
-      for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
-        const response = await send(guardedServer, "api/write", { userName, method });
-        expect(response.status, method).toBe(403);
-        const adminResponse = await send(guardedServer, "api/write", {
-          userName: USER_ADMIN_NAME,
-          method,
-        });
-        expect(adminResponse.status, method).toBe(200);
-      }
-      expect((await send(guardedServer, "api/write", { userName })).status).toBe(200);
-      expect(USERS[userName].readOnly).toBe(true);
-    } finally {
-      guardedServer.close();
-    }
+  test("does not limit the other users", async () => {
+    expect((await app.send("api/clients")).status).toBe(200);
+    expect((await app.send("api/no-route", { method: "POST" })).status).toBe(404);
   });
 });

@@ -6,6 +6,7 @@ import { USERS, getPermissionsForUser } from "@/authorization";
 import { McpConfig, isLoopbackUrl } from "@/config";
 import { getAppDataSource } from "@/db";
 import { AssistantConnection } from "@/db/entities/assistant_connection";
+import { DocumentKind } from "@/global/types/appTypes";
 import {
   AssistantAccessRequest,
   AssistantConnections,
@@ -26,6 +27,7 @@ import {
 import { readToken, safeCompare, signToken } from "./signedToken";
 
 export const MCP_PATH = "/api/mcp";
+export const DOCUMENT_PDF_PATH = `${MCP_PATH}/document-pdf`;
 const READ_SCOPE = "read";
 /** Every assistant is offered both; whether it gets to write is up to the user, not to what it asks for. */
 export const ALL_SCOPES = [READ_SCOPE, "write"];
@@ -33,6 +35,8 @@ export const getScopes = (canWrite: boolean) => (canWrite ? ALL_SCOPES : [READ_S
 
 // all in seconds
 const ACCESS_TOKEN_LIFETIME = 60 * 60;
+/** Short, as whoever has the link gets the file, and long enough for the user to open it later in the chat. */
+export const PDF_LINK_LIFETIME = 60 * 60;
 const AUTHORIZATION_CODE_LIFETIME = 60;
 /** An assistant that is not used for this long has to be connected again. */
 const CONNECTION_LIFETIME = 30 * 24 * 60 * 60;
@@ -69,6 +73,13 @@ interface AuthorizationCode {
   codeChallenge: string;
   userName: string;
   canWrite: boolean;
+  validUntil: number;
+}
+
+interface PdfLink {
+  connectionId: string;
+  kind: DocumentKind;
+  id: string;
   validUntil: number;
 }
 
@@ -190,8 +201,37 @@ export class OAuthServer {
       this.getKey("access"),
     );
     if (!content || content.validUntil < getNow()) return undefined;
-    const connection = await getConnections().findOneBy({ id: content.connectionId });
-    return connection && this.isActive(connection) ? connection : undefined;
+    return this.findActiveConnection(content.connectionId);
+  }
+
+  /** The address of the PDF of this document, which works without a login until the link expires. */
+  getPdfUrl(connection: AssistantConnection, kind: DocumentKind, id: string): string {
+    const link: PdfLink = {
+      connectionId: connection.id,
+      kind,
+      id,
+      validUntil: getNow() + PDF_LINK_LIFETIME,
+    };
+    const url = new URL(DOCUMENT_PDF_PATH, this.config.publicUrl);
+    url.searchParams.set("token", signToken(link, this.getKey("pdf")));
+    return url.toString();
+  }
+
+  /**
+   * The document of the link and the connection that made it, or undefined if the link is not valid (any more).
+   * It also ends with the connection, and when the user may not see documents any more.
+   */
+  async verifyPdfToken(token: string) {
+    const link = readToken<PdfLink>(token, this.getKey("pdf"));
+    if (!link || link.validUntil < getNow()) return undefined;
+    const connection = await this.findActiveConnection(link.connectionId);
+    if (
+      !connection ||
+      !getPermissionsForUser(connection.user_name).includes(UserPermissions.DOCUMENTS_VIEW)
+    ) {
+      return undefined;
+    }
+    return { connection, kind: link.kind, id: link.id };
   }
 
   /** The assistants that still have access, of all users, the last used first. */
@@ -326,6 +366,11 @@ export class OAuthServer {
     };
   }
 
+  private async findActiveConnection(id: string): Promise<AssistantConnection | undefined> {
+    const connection = await getConnections().findOneBy({ id });
+    return connection && this.isActive(connection) ? connection : undefined;
+  }
+
   /** Whether the connection has not expired and its user still has the same password and may connect assistants. */
   private isActive(connection: AssistantConnection): boolean {
     return (
@@ -387,7 +432,7 @@ export class OAuthServer {
   }
 
   /** A key per purpose, so that no token works in place of another one. */
-  private getKey(purpose: "client" | "access" | "credentials"): string {
+  private getKey(purpose: "client" | "access" | "credentials" | "pdf"): string {
     return createHmac("sha256", this.config.secret).update(purpose).digest("hex");
   }
 }

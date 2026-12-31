@@ -76,7 +76,7 @@ describe("NavigationBar", () => {
   });
 
   it("never shows the debug item to users without the debug page", async () => {
-    // e.g. the read-only user, which may read the logs only through the API
+    // e.g. the diagnostics user, which may read the logs only through the API
     const permissions = Object.values(UserPermissions).filter(
       (permission) => permission !== UserPermissions.DEBUG_PAGE_VIEW,
     );

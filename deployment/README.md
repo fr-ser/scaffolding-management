@@ -242,7 +242,7 @@ So the uploads, which bring the configuration, and `make start-production` creat
 ## Logs and Data Without SSH
 
 The production logs and data can be read through the app itself, e.g. from a phone or a Claude Code cloud session.
-Only the system administrator and the diagnostics login may do so (see [Roles](../README.md#roles)); both can read every table, including all client data.
+Only the system administrator and the diagnostics user may do so (see [Roles](../README.md#roles)); both can read every table, including all client data.
 
 The app uses HTTP Basic Auth, so `curl` sends the login with every request.
 `-u` without a password asks for it instead of leaving it in the shell history.
@@ -273,7 +273,7 @@ An invalid regular expression returns a 400, and so does one that takes longer t
 Regular expressions must be URL-encoded, which `--data-urlencode` takes care of:
 
 ```bash
-curl -G -u "$READONLY_USERNAME" "https://<address>:<https port>/api/logs" \
+curl -G -u "$DIAGNOSTICS_USERNAME" "https://<address>:<https port>/api/logs" \
   --data-urlencode 'level=error' --data-urlencode 'grep=GET|POST' --data-urlencode 'tail=200'
 ```
 
@@ -286,7 +286,7 @@ curl -G -u "$READONLY_USERNAME" "https://<address>:<https port>/api/logs" \
 - There is no timeout, and a slow query (e.g. a large cross join) blocks the whole app until it finishes.
 
 ```bash
-curl -u "$READONLY_USERNAME" "https://<address>:<https port>/api/sql" \
+curl -u "$DIAGNOSTICS_USERNAME" "https://<address>:<https port>/api/sql" \
   -H 'Content-Type: application/json' -d '{"sql": "SELECT id, title FROM \"order\" LIMIT 10"}'
 ```
 

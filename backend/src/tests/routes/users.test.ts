@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import {
-  READONLY_USER,
+  DIAGNOSTICS_USER,
   SYSADMIN_USER,
   USER_ADMIN_NAME,
   USER_EMPLOYEE_NAME,
@@ -36,20 +36,20 @@ describe("Users route", () => {
     );
   });
 
-  test("gives the read-only user the debug endpoints but not the debug page", async () => {
-    const permissions = await getPermissions(READONLY_USER!.name);
+  test("gives the diagnostics user the debug endpoints but not the debug page", async () => {
+    const permissions = await getPermissions(DIAGNOSTICS_USER!.name);
     expect(permissions).toContain(UserPermissions.LOGS_VIEW);
     expect(permissions).toContain(UserPermissions.DATABASE_QUERY);
     expect(permissions).not.toContain(UserPermissions.DEBUG_PAGE_VIEW);
   });
 
-  test("lets the office connect AI assistants, but not the employee and the read-only user", async () => {
+  test("lets the office connect AI assistants, but not the employee and the diagnostics user", async () => {
     for (const userName of [USER_ADMIN_NAME, USER_PARTNER_NAME, USER_INVOICING_NAME]) {
       const permissions = await getPermissions(userName);
       expect(permissions).toContain(UserPermissions.ASSISTANTS_CONNECT);
       expect(permissions).not.toContain(UserPermissions.ASSISTANTS_MANAGE);
     }
-    for (const userName of [USER_EMPLOYEE_NAME, READONLY_USER!.name]) {
+    for (const userName of [USER_EMPLOYEE_NAME, DIAGNOSTICS_USER!.name]) {
       const permissions = await getPermissions(userName);
       expect(permissions).not.toContain(UserPermissions.ASSISTANTS_CONNECT);
       expect(permissions).not.toContain(UserPermissions.ASSISTANTS_MANAGE);
@@ -184,11 +184,11 @@ describe("Device route", () => {
     ]);
   });
 
-  test("does not let the read-only user report the device, as it stores data", async () => {
+  test("does not let the diagnostics user report the device, as it stores data", async () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
     const response = await app.send("api/users/device", {
       method: "POST",
-      userName: READONLY_USER!.name,
+      userName: DIAGNOSTICS_USER!.name,
       body: device,
     });
     expect(response.status).toBe(403);

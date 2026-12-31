@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from "vitest";
 
-import { READONLY_USER, SYSADMIN_USER, USER_ADMIN_NAME, USER_EMPLOYEE_NAME } from "@/config";
+import { DIAGNOSTICS_USER, SYSADMIN_USER, USER_ADMIN_NAME, USER_EMPLOYEE_NAME } from "@/config";
 import { Client } from "@/db/entities/client";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { MAX_SQL_ROWS } from "@/helpers/sqlQuery";
@@ -36,8 +36,8 @@ describe("SQL route", () => {
     expect(response.status).toBe(401);
   });
 
-  test("is allowed only for the system administrator and the read-only user", async () => {
-    for (const userName of [SYSADMIN_USER!.name, READONLY_USER!.name]) {
+  test("is allowed only for the system administrator and the diagnostics user", async () => {
+    for (const userName of [SYSADMIN_USER!.name, DIAGNOSTICS_USER!.name]) {
       expect((await runSql("SELECT 1", userName)).status, userName).toBe(200);
     }
     for (const userName of [USER_ADMIN_NAME, USER_EMPLOYEE_NAME]) {
