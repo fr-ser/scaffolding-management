@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 
 import {
+  type ClientOptions,
   Client as McpClient,
   type OAuthClientProvider,
   type StoredOAuthClientInformation,
@@ -147,7 +148,12 @@ function getAssistant(app: TestApp) {
 }
 
 /** Goes through the whole login the way an assistant does: discovery, registration, consent and tokens. */
-async function connectMcpClient(app: TestApp, userName = USER_ADMIN_NAME, canWrite = false) {
+async function connectMcpClient(
+  app: TestApp,
+  userName = USER_ADMIN_NAME,
+  canWrite = false,
+  clientOptions: ClientOptions = {},
+) {
   let clientInformation: StoredOAuthClientInformation | undefined;
   let tokens: StoredOAuthTokens | undefined;
   let codeVerifier = "";
@@ -174,7 +180,7 @@ async function connectMcpClient(app: TestApp, userName = USER_ADMIN_NAME, canWri
     },
     codeVerifier: () => codeVerifier,
   };
-  const newClient = () => new McpClient({ name: "test", version: "1.0.0" });
+  const newClient = () => new McpClient({ name: "test", version: "1.0.0" }, clientOptions);
   const newTransport = () =>
     new StreamableHTTPClientTransport(new URL(MCP_URL), {
       authProvider,
@@ -229,6 +235,14 @@ describe("tools of AI assistants", () => {
     "search_earlier_items",
     "search_orders",
   ];
+
+  test("ends the requests that wait for new tools, as they would delay every stop of the app", async () => {
+    const { client } = await connectMcpClient(app, USER_ADMIN_NAME, false, {
+      versionNegotiation: { mode: "auto" },
+    });
+    const subscription = await client.listen({ toolsListChanged: true });
+    expect(await subscription.closed).toBe("graceful");
+  });
 
   test.each([
     [USER_ADMIN_NAME, [...SHARED_TOOLS, "search_articles"]],

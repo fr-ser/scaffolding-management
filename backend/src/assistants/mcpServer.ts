@@ -145,7 +145,12 @@ function createServer(oauthServer: OAuthServer, connection: AssistantConnection)
   const links = getLinks(oauthServer.config.publicUrl);
   const server = new McpServer(
     { name: "scaffolding-management", title: "Gerüstbau", version: "1.0.0" },
-    { instructions: getInstructions(connection.can_write) },
+    {
+      instructions: getInstructions(connection.can_write),
+      // The tools never change while the app runs. Otherwise assistants keep a request open to hear about new tools,
+      // which delays every stop of the app until SHUTDOWN_TIMEOUT.
+      capabilities: { tools: { listChanged: false } },
+    },
   );
 
   function addTool<Input extends z.ZodRawShape>(
