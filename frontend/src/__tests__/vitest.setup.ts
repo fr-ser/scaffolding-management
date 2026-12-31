@@ -6,11 +6,9 @@ import { vi } from "vitest";
 
 import { i18n } from "@/i18n";
 
-config.global.plugins = [
-  // a test that needs another state of the store passes its own testing pinia
-  createTestingPinia({ createSpy: vi.fn }),
-  ToastService,
-  ConfirmationService,
-  i18n,
-];
+// Creating it makes it the active pinia, which components without an installed one use.
+// It is no global plugin, as Vue warns about a second pinia if a test passes its own (e.g. with another state).
+createTestingPinia({ createSpy: vi.fn });
+
+config.global.plugins = [ToastService, ConfirmationService, i18n];
 config.global.renderStubDefaultSlot = true;

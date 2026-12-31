@@ -2,8 +2,6 @@ import { clickButton } from "../../helpers/mocks";
 import { flushPromises, mount } from "@vue/test-utils";
 import { AxiosError, AxiosHeaders } from "axios";
 import PrimeVue from "primevue/config";
-import ConfirmationService from "primevue/confirmationservice";
-import ToastService from "primevue/toastservice";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { disconnectAssistant, getAssistantConnections } from "@/backendClient";
@@ -41,7 +39,7 @@ function getAxiosError(status: number, code: ErrorCode) {
 
 async function mountComponent() {
   const wrapper = mount(AssistantConnections, {
-    global: { plugins: [PrimeVue, ConfirmationService, ToastService] },
+    global: { plugins: [PrimeVue] },
   });
   await flushPromises();
   return wrapper;

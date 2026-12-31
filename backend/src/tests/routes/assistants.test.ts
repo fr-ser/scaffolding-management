@@ -4,6 +4,7 @@ import {
   type ClientOptions,
   Client as McpClient,
   type OAuthClientProvider,
+  type OAuthDiscoveryState,
   type StoredOAuthClientInformation,
   type StoredOAuthTokens,
   StreamableHTTPClientTransport,
@@ -157,6 +158,7 @@ async function connectMcpClient(
   let clientInformation: StoredOAuthClientInformation | undefined;
   let tokens: StoredOAuthTokens | undefined;
   let codeVerifier = "";
+  let discoveryState: OAuthDiscoveryState | undefined;
   let authorizationUrl: URL | undefined;
   const authProvider: OAuthClientProvider = {
     redirectUrl: "http://localhost:3118/callback",
@@ -179,6 +181,10 @@ async function connectMcpClient(
       codeVerifier = newVerifier;
     },
     codeVerifier: () => codeVerifier,
+    saveDiscoveryState: (state) => {
+      discoveryState = state;
+    },
+    discoveryState: () => discoveryState,
   };
   const newClient = () => new McpClient({ name: "test", version: "1.0.0" }, clientOptions);
   const newTransport = () =>
