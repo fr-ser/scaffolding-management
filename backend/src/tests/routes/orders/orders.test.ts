@@ -1,9 +1,11 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { USER_EMPLOYEE_NAME } from "@/config";
 import { ArticleKind, OfferStatus } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { Order } from "@/global/types/entities";
+import * as logging from "@/helpers/logging";
+import { deleteFile, getFilesInFolder } from "@/services/dropbox";
 import { apiError, useTestApp } from "@/tests/api-utils";
 import { clearDatabase } from "@/tests/db";
 import {
@@ -17,10 +19,16 @@ import {
   getOverdueNoticeDocument,
 } from "@/tests/factories";
 
+vi.mock("@/services/dropbox", () => ({ deleteFile: vi.fn(), getFilesInFolder: vi.fn() }));
+
 describe("Orders routes", () => {
   const app = useTestApp();
 
-  afterEach(() => clearDatabase(app.dataSource));
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    vi.resetAllMocks();
+    await clearDatabase(app.dataSource);
+  });
 
   test("get orders by search", async () => {
     await getOrder({}, app.dataSource); // this order should not be found
@@ -117,5 +125,44 @@ describe("Orders routes", () => {
     const response = await app.send(`api/orders/${order.id}`, { method: "DELETE" });
 
     expect(response).toMatchObject(apiError(ErrorCode.FK_CONSTRAINT_DOCUMENT));
+    expect(deleteFile).not.toHaveBeenCalled();
+  });
+
+  test("deletes the attachments with the order, as the next order can get its ID", async () => {
+    const { id, client_id } = await getOrder({}, app.dataSource);
+    vi.mocked(getFilesInFolder).mockResolvedValue(["plan.pdf"]);
+
+    expect((await app.send(`api/orders/${id}`, { method: "DELETE" })).status).toBe(200);
+
+    expect(deleteFile).toHaveBeenCalledExactlyOnceWith(`/v3/attachments/${id}`);
+    const body = { client_id, title: "New", status: "Angebot", can_have_cash_discount: false };
+    const newOrder = await app.send("api/orders", { method: "POST", body });
+    expect(newOrder.body.id).toBe("A1");
+  });
+
+  test("deletes no attachments if there are none or the order does not exist", async () => {
+    const order = await getOrder({}, app.dataSource);
+    vi.mocked(getFilesInFolder).mockResolvedValue([]);
+
+    await app.send(`api/orders/${order.id}`, { method: "DELETE" });
+    expect(getFilesInFolder).toHaveBeenCalledOnce();
+    await app.send(`api/orders/${order.id}`, { method: "DELETE" });
+
+    expect(getFilesInFolder).toHaveBeenCalledOnce();
+    expect(deleteFile).not.toHaveBeenCalled();
+  });
+
+  test("deletes the order and logs an error if Dropbox fails", async () => {
+    const logError = vi.spyOn(logging, "logError").mockReturnValue();
+    const order = await getOrder({}, app.dataSource);
+    vi.mocked(getFilesInFolder).mockRejectedValue(new Error("Dropbox is down"));
+
+    const response = await app.send(`api/orders/${order.id}`, { method: "DELETE" });
+
+    expect(response.status).toBe(200);
+    expect(logError).toHaveBeenCalledExactlyOnceWith(
+      `Could not delete the attachments of the deleted order ${order.id}`,
+      expect.objectContaining({ message: "Dropbox is down" }),
+    );
   });
 });

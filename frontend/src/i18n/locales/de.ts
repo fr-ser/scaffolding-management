@@ -165,7 +165,8 @@ export default {
     save: "Auftrag Speichern",
     saved: "Der Auftrag wurde gespeichert",
     created: "Ein neuer Auftrag wurde erstellt",
-    deleteConfirmation: "Sind Sie sich sicher, dass der Auftrag gelöscht werden soll?",
+    deleteConfirmation:
+      "Sind Sie sich sicher, dass der Auftrag mit seinen Anlagen gelöscht werden soll?",
     deleteHasDocuments:
       "Es müssen zuerst die Dokumente des Auftrags gelöscht werden bevor der Auftrag gelöscht werden kann.",
     deleteFailed: "Der Auftrag konnte nicht gelöscht werden.",

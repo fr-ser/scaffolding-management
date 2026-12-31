@@ -18,10 +18,11 @@ import { OverdueNotice } from "@/db/entities/overdue_notice";
 import { DocumentKind, OverdueNoticePaymentStatus, PaymentStatus } from "@/global/types/appTypes";
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { ApiError, isSQLiteConstraintError } from "@/helpers/apiErrors";
+import { logError } from "@/helpers/logging";
 import { validateParam, validateRequest } from "@/helpers/validateRequest";
 import { createOrder, updateOrder } from "@/mutations/orders";
 import { findOrder, findOrders } from "@/queries/orders";
-import { attachmentsRouter } from "@/routes/orders/attachments";
+import { attachmentsRouter, deleteAttachments } from "@/routes/orders/attachments";
 import { creditNotesRouter } from "@/routes/orders/credit_notes";
 import { invoicesRouter } from "@/routes/orders/invoices";
 import { offersRouter } from "@/routes/orders/offers";
@@ -95,13 +96,15 @@ ordersRouter.delete(
   async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
     const dataSource = getAppDataSource();
+    let wasDeleted: boolean;
     try {
-      await dataSource.transaction(async (transactionalEntityManager) => {
+      wasDeleted = await dataSource.transaction(async (transactionalEntityManager) => {
         await transactionalEntityManager.delete(OverdueNotice, { order_id: id });
         await transactionalEntityManager.delete(Invoice, { order_id: id });
         await transactionalEntityManager.delete(CreditNote, { order_id: id });
         await transactionalEntityManager.delete(Offer, { order_id: id });
-        await transactionalEntityManager.delete(Order, { id });
+        const { affected } = await transactionalEntityManager.delete(Order, { id });
+        return Boolean(affected);
       });
     } catch (error) {
       if (!isSQLiteConstraintError(error)) throw error;
@@ -117,6 +120,13 @@ ordersRouter.delete(
         throw new ApiError(ErrorCode.FK_CONSTRAINT_DOCUMENT);
       }
       throw error;
+    }
+
+    try {
+      if (wasDeleted) await deleteAttachments(id);
+    } catch (error) {
+      // the order is already deleted, so the request has not failed
+      logError(`Could not delete the attachments of the deleted order ${id}`, error);
     }
 
     res.sendStatus(200);
