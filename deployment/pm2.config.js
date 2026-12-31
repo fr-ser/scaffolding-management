@@ -13,6 +13,8 @@ module.exports = {
       name: "scaffolding",
       script: "./dist/src/index.js",
       cwd: "../scaffolding/",
+      // longer than SHUTDOWN_TIMEOUT in backend/src/helpers/shutdown.ts, in which the app finishes its requests
+      kill_timeout: 15_000,
       error_file: LOG_FILE_PATH,
       out_file: LOG_FILE_PATH,
       // These take precedence over the .env. The cron jobs get them too, through run-task.js.

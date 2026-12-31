@@ -6,6 +6,8 @@ import path from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import { SHUTDOWN_TIMEOUT } from "@/helpers/shutdown";
+
 // See "Data Folder" and "Log Files" in deployment/README.md
 
 const REPOSITORY = path.join(__dirname, "../../..");
@@ -18,6 +20,7 @@ interface Pm2App {
   cwd: string;
   error_file: string;
   out_file: string;
+  kill_timeout: number;
   env?: { CONFIG_PATH: string; DB_PATH: string; LOG_FILE_PATH: string };
 }
 
@@ -30,6 +33,13 @@ async function readPm2App(fileName: string): Promise<Pm2App> {
   const resolve = (file: string) => file.replace(/^~/, "/root");
   return { ...app, error_file: resolve(app.error_file), out_file: resolve(app.out_file) };
 }
+
+test("PM2 gives the app enough time to finish its requests", async () => {
+  for (const fileName of ["pm2.config.js", "pm2.uat.config.js"]) {
+    const { kill_timeout } = await readPm2App(fileName);
+    expect(kill_timeout).toBeGreaterThan(SHUTDOWN_TIMEOUT);
+  }
+});
 
 describe("paths on the server", () => {
   const DATA_FOLDER = "/root/apps/data/scaffolding";

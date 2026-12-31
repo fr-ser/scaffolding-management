@@ -182,6 +182,7 @@ On the server, the file is `~/apps/scaffolding/dist/build-info.txt` (and `~/apps
 
 Migrations never run on application startup, but every upgrade runs the pending ones, so there is no separate release variant for them.
 An upgrade stops production, backs up the database (see below), and copies it to `next-production.db` in the [data folder](#data-folder).
+Before it stops, the app finishes the running requests (for at most 10 seconds) and closes the database, so the stop does not interrupt what a user is saving.
 It then runs the pending migrations on that copy.
 If there are none, it deletes the copy and the live database stays as it is.
 If it applied any, it checks the copy with SQLite's integrity and foreign key checks.
