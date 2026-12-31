@@ -14,8 +14,8 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { signToken } from "@/assistants/signedToken";
 import {
+  DIAGNOSTICS_USER,
   MCP_CONFIG,
-  READONLY_USER,
   SYSADMIN_USER,
   USER_ADMIN_NAME,
   USER_EMPLOYEE_NAME,
@@ -1249,9 +1249,9 @@ describe("login of AI assistants", () => {
       expect(response.status).toBe(401);
     });
 
-    test("is not open to the employee and the read-only user", async () => {
+    test("is not open to the employee and the diagnostics user", async () => {
       const clientId = await getClientId();
-      for (const userName of [USER_EMPLOYEE_NAME, READONLY_USER!.name]) {
+      for (const userName of [USER_EMPLOYEE_NAME, DIAGNOSTICS_USER!.name]) {
         expect((await authorize(clientId, {}, userName)).status, userName).toBe(403);
         const description = await app.send("api/oauth/authorization", {
           userName,
@@ -1478,7 +1478,7 @@ describe("login of AI assistants", () => {
         USER_PARTNER_NAME,
         USER_INVOICING_NAME,
         USER_EMPLOYEE_NAME,
-        READONLY_USER!.name,
+        DIAGNOSTICS_USER!.name,
       ]) {
         expect((await app.send(connectionsUrl, { userName: otherName })).status).toBe(403);
         const response = await app.send(connectionUrl, { method: "DELETE", userName: otherName });

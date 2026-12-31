@@ -2,7 +2,7 @@ import express from "express";
 import basicAuth from "express-basic-auth";
 
 import {
-  READONLY_USER,
+  DIAGNOSTICS_USER,
   SYSADMIN_USER,
   USER_ADMIN_NAME,
   USER_ADMIN_PASSWORD,
@@ -34,13 +34,11 @@ const adminPermissions = [
 interface User {
   password: string;
   permissions: UserPermissions[];
-  /** The user may only use GET and HEAD, like the diagnostics login; see `readOnlyGuard`. */
-  readOnly?: boolean;
 }
 
 /**
  * The roles are documented in the README; keep it in step.
- * Only the system administrator and the diagnostics login may use the debug endpoints
+ * Only the system administrator and the diagnostics user may use the debug endpoints
  * (`LOGS_VIEW`, `DATABASE_QUERY`), and only the system administrator sees the debug page.
  */
 export const USERS: Record<string, User> = {
@@ -80,18 +78,15 @@ export const USERS: Record<string, User> = {
       ],
     },
   }),
-  // the diagnostics login: for investigating problems through the API, without the debug page
-  ...(READONLY_USER && {
-    [READONLY_USER.name]: {
-      password: READONLY_USER.password,
+  // the diagnostics user: for investigating problems through the API; limited further by `diagnosticsGuard`
+  ...(DIAGNOSTICS_USER && {
+    [DIAGNOSTICS_USER.name]: {
+      password: DIAGNOSTICS_USER.password,
       permissions: [
-        UserPermissions.ARTICLES_VIEW,
         UserPermissions.DATABASE_QUERY,
-        UserPermissions.DOCUMENTS_VIEW,
+        UserPermissions.DOCUMENTS_VIEW, // for the PDF files
         UserPermissions.LOGS_VIEW,
-        UserPermissions.SUB_ORDERS_VIEW,
       ],
-      readOnly: true,
     },
   }),
 };
@@ -111,38 +106,43 @@ export function checkPermissionMiddleware(requiredPermission: UserPermissions) {
   };
 }
 
-const READ_ONLY_METHODS = ["GET", "HEAD"];
-
 /**
- * Endpoints with another method than GET that only read data, so the diagnostics login may use them.
- * Express has no handler metadata, so this list is the counterpart of an `@AllowReadOnly()` decorator.
- * Each entry is the full path, and its handler carries a comment pointing here.
+ * All endpoints that the diagnostics user may use; the guard rejects everything else, including the web interface.
+ * Business data that AI assistants can read over MCP does not belong here (see ADR-012 in docs/decisions.md),
+ * and neither does an endpoint that changes data, sends emails or uploads files.
+ * A GET endpoint also allows HEAD. The handler still checks its permission.
  */
-export const READ_ONLY_ALLOWED_ENDPOINTS = [
-  { method: "POST", path: "/api/documents/pdf-download" },
-  { method: "POST", path: "/api/sql" },
+const DIAGNOSTICS_ENDPOINTS = [
+  { method: "GET", path: /^\/api\/users$/ },
+  { method: "GET", path: /^\/api\/logs$/ },
+  { method: "GET", path: /^\/api\/fail2ban\/status$/ },
+  { method: "GET", path: /^\/api\/database\/(overview|last-page-loads)$/ },
+  { method: "POST", path: /^\/api\/sql$/ },
+  // the files, which MCP does not offer
+  { method: "GET", path: /^\/api\/orders\/[^/]+\/attachments$/ },
+  { method: "POST", path: /^\/api\/documents\/pdf-download$/ },
 ];
 
-function isReadOnlyAllowed(req: express.Request) {
-  if (READ_ONLY_METHODS.includes(req.method)) return true;
+function isDiagnosticsEndpoint(req: express.Request) {
+  const method = req.method === "HEAD" ? "GET" : req.method;
   // Express routing ignores a trailing slash
   const path = req.path.replace(/(?<=.)\/$/, "");
-  return READ_ONLY_ALLOWED_ENDPOINTS.some(
-    (endpoint) => endpoint.method === req.method && endpoint.path === path,
+  return DIAGNOSTICS_ENDPOINTS.some(
+    (endpoint) => endpoint.method === method && endpoint.path.test(path),
   );
 }
 
 /**
- * Allows the diagnostics login only GET and HEAD requests and the `READ_ONLY_ALLOWED_ENDPOINTS`.
+ * Allows the diagnostics user only the `DIAGNOSTICS_ENDPOINTS`.
  * It runs after the basic auth, which sets the user; requests without a user pass through.
  */
-export function readOnlyGuard(
+export function diagnosticsGuard(
   req: express.Request,
   res: express.Response,
   next: express.NextFunction,
 ) {
   const user = (req as Partial<basicAuth.IBasicAuthedRequest>).auth?.user;
-  if (user !== undefined && USERS[user]?.readOnly && !isReadOnlyAllowed(req)) {
+  if (user !== undefined && user === DIAGNOSTICS_USER?.name && !isDiagnosticsEndpoint(req)) {
     res.status(403).send("Forbidden");
   } else next();
 }

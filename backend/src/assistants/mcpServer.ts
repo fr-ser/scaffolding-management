@@ -136,7 +136,7 @@ function runInTurn<Result>(change: () => Promise<Result>): Promise<Result> {
 
 /**
  * The tools that the user of the connection may use.
- * Every MCP request is a POST that the read-only guard does not see, so a tool that changes data must be
+ * Every MCP request is a POST that the `diagnosticsGuard` does not see, so a tool that changes data must be
  * registered as one (`change`): it exists only if the user allowed changes when they connected the assistant.
  */
 function createServer(oauthServer: OAuthServer, connection: AssistantConnection): McpServer {

@@ -55,7 +55,7 @@ documentsRouter.get(
   },
 );
 
-// only reads data: listed in READ_ONLY_ALLOWED_ENDPOINTS for the diagnostics login
+// listed in DIAGNOSTICS_ENDPOINTS for the diagnostics user, so it must not change data
 documentsRouter.post(
   "/pdf-download",
   [

@@ -10,7 +10,7 @@ import { SqlQueryPayload, sqlQueryPayload } from "@/schemas/sql";
 export const sqlRouter = express.Router();
 
 /** Runs a read-only SQL query, so developers can inspect the data without SSH. */
-// only reads data: listed in READ_ONLY_ALLOWED_ENDPOINTS for the diagnostics login
+// listed in DIAGNOSTICS_ENDPOINTS for the diagnostics user, so it must not change data
 sqlRouter.post(
   "",
   [

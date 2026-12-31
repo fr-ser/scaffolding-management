@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from "vitest";
 
-import { READONLY_USER, SYSADMIN_USER, USER_ADMIN_NAME, USER_EMPLOYEE_NAME } from "@/config";
+import { DIAGNOSTICS_USER, SYSADMIN_USER, USER_ADMIN_NAME, USER_EMPLOYEE_NAME } from "@/config";
 import { AssistantConnection } from "@/db/entities/assistant_connection";
 import { Client } from "@/db/entities/client";
 import { LastPageLoad } from "@/db/entities/last_page_load";
@@ -39,8 +39,8 @@ describe("Database overview route", () => {
     await repository.save(getClient({ created_at: 1_600_000_000 }));
   });
 
-  test("is allowed only for the system administrator and the read-only user", async () => {
-    for (const userName of [SYSADMIN_USER!.name, READONLY_USER!.name]) {
+  test("is allowed only for the system administrator and the diagnostics user", async () => {
+    for (const userName of [SYSADMIN_USER!.name, DIAGNOSTICS_USER!.name]) {
       expect((await getOverview(userName)).status, userName).toBe(200);
     }
     for (const userName of [USER_ADMIN_NAME, USER_EMPLOYEE_NAME]) {
@@ -250,8 +250,8 @@ describe("Last page loads route", () => {
     ]);
   });
 
-  test("is allowed only for the system administrator and the read-only user", async () => {
-    for (const userName of [SYSADMIN_USER!.name, READONLY_USER!.name]) {
+  test("is allowed only for the system administrator and the diagnostics user", async () => {
+    for (const userName of [SYSADMIN_USER!.name, DIAGNOSTICS_USER!.name]) {
       expect((await getLastPageLoads(userName)).status, userName).toBe(200);
     }
     for (const userName of [USER_ADMIN_NAME, USER_EMPLOYEE_NAME]) {

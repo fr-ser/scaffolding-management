@@ -4,13 +4,13 @@ import { parseMcpConfig, parseOptionalUser } from "@/config";
 
 describe("parseOptionalUser", () => {
   const otherUserNames = ["admin", "partner"];
-  const variables = { name: "READONLY_USERNAME", password: "READONLY_PASSWORD" };
+  const variables = { name: "DIAGNOSTICS_USERNAME", password: "DIAGNOSTICS_PASSWORD" };
 
   test("is optional", () => {
     expect(parseOptionalUser({}, variables, otherUserNames)).toBeUndefined();
     expect(
       parseOptionalUser(
-        { READONLY_USERNAME: "", READONLY_PASSWORD: "" },
+        { DIAGNOSTICS_USERNAME: "", DIAGNOSTICS_PASSWORD: "" },
         variables,
         otherUserNames,
       ),
@@ -20,7 +20,7 @@ describe("parseOptionalUser", () => {
   test("returns the configured user", () => {
     expect(
       parseOptionalUser(
-        { READONLY_USERNAME: "dev", READONLY_PASSWORD: "secret" },
+        { DIAGNOSTICS_USERNAME: "dev", DIAGNOSTICS_PASSWORD: "secret" },
         variables,
         otherUserNames,
       ),
@@ -29,21 +29,21 @@ describe("parseOptionalUser", () => {
 
   test("fails if only one of the variables is set", () => {
     expect(() =>
-      parseOptionalUser({ READONLY_USERNAME: "dev" }, variables, otherUserNames),
-    ).toThrow("READONLY_USERNAME and READONLY_PASSWORD must be set together");
+      parseOptionalUser({ DIAGNOSTICS_USERNAME: "dev" }, variables, otherUserNames),
+    ).toThrow("DIAGNOSTICS_USERNAME and DIAGNOSTICS_PASSWORD must be set together");
     expect(() =>
-      parseOptionalUser({ READONLY_PASSWORD: "secret" }, variables, otherUserNames),
-    ).toThrow("READONLY_USERNAME and READONLY_PASSWORD must be set together");
+      parseOptionalUser({ DIAGNOSTICS_PASSWORD: "secret" }, variables, otherUserNames),
+    ).toThrow("DIAGNOSTICS_USERNAME and DIAGNOSTICS_PASSWORD must be set together");
   });
 
   test("fails if the name belongs to another user", () => {
     expect(() =>
       parseOptionalUser(
-        { READONLY_USERNAME: "admin", READONLY_PASSWORD: "secret" },
+        { DIAGNOSTICS_USERNAME: "admin", DIAGNOSTICS_PASSWORD: "secret" },
         variables,
         otherUserNames,
       ),
-    ).toThrow("READONLY_USERNAME must differ");
+    ).toThrow("DIAGNOSTICS_USERNAME must differ");
   });
 });
 

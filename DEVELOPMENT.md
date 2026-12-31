@@ -82,7 +82,7 @@ The backend reads its configuration from the `.env` file in its working director
 `backend/src/config.ts` reads every variable and fails at startup if a required one is missing; `.env.development` has all of them with local values.
 
 - The `VITE_*` variables are also built into the frontend, so changing them needs a new build (see [Environment](deployment/README.md#environment)).
-- The system administrator and the diagnostics login are optional (see [Roles](README.md#roles)).
+- The system administrator and the diagnostics user are optional (see [Roles](README.md#roles)).
 - The `MCP_*` variables turn on the access of AI assistants (see [AI assistants over MCP](deployment/README.md#ai-assistants-over-mcp)).
 - The `DROPBOX_*` variables belong to a Dropbox app (see [Dropbox](backend/README.md#dropbox)).
 - On the server, edit `~/apps/data/scaffolding/.env` and restart the app with `pm2 restart scaffolding`.
@@ -127,7 +127,7 @@ Each time the app loads in a browser, it sends the screen size, window size, pix
 
 Basic Auth has no sign-in request, so the app sends this on every page load.
 Navigating within the app logs nothing, so `/api/logs?grep=Device%20of` lists about one line per visit, as far back as the log goes.
-The backend also keeps the latest page load of each user in the `last_page_load` table, which the "Aktivität" tab of the [debug page](deployment/README.md#debug-page) shows; the diagnostics login reports nothing, as it may not store data.
+The backend also keeps the latest page load of each user in the `last_page_load` table, which the "Aktivität" tab of the [debug page](deployment/README.md#debug-page) shows; the diagnostics user reports nothing, as it may not store data.
 AI assistants load no pages, so the tab shows the latest use of the assistants of each user next to it.
 Phones send a user agent without the model and often with a frozen OS version, so the sizes are the more reliable hint at the device.
 iPads claim to be a Mac and are logged as tablets because of their touch screen.

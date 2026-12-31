@@ -73,12 +73,12 @@ export const SYSADMIN_USER = parseOptionalUser(
   REQUIRED_USER_NAMES,
 );
 /**
- * The optional diagnostics login: a technical API login for investigating problems
- * that reads data, logs and the database but changes nothing (see `readOnlyGuard`).
+ * The optional diagnostics user: a technical API login for investigating problems
+ * with the logs, the database and other tools that AI assistants do not get over MCP (see `diagnosticsGuard`).
  */
-export const READONLY_USER = parseOptionalUser(
+export const DIAGNOSTICS_USER = parseOptionalUser(
   process.env,
-  { name: "READONLY_USERNAME", password: "READONLY_PASSWORD" },
+  { name: "DIAGNOSTICS_USERNAME", password: "DIAGNOSTICS_PASSWORD" },
   [...REQUIRED_USER_NAMES, ...(SYSADMIN_USER ? [SYSADMIN_USER.name] : [])],
 );
 

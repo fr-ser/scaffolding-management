@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 
-import { READONLY_USER, SYSADMIN_USER, USER_ADMIN_NAME, USER_EMPLOYEE_NAME } from "@/config";
+import { DIAGNOSTICS_USER, SYSADMIN_USER, USER_ADMIN_NAME, USER_EMPLOYEE_NAME } from "@/config";
 import { Fail2banStatus } from "@/global/types/backendTypes";
 import { getFail2banStatus } from "@/helpers/fail2ban";
 import { useTestApp } from "@/tests/api-utils";
@@ -26,9 +26,9 @@ describe("fail2ban status route", () => {
   const getStatus = (userName = SYSADMIN_USER!.name) =>
     app.send("api/fail2ban/status", { userName });
 
-  test("is allowed only for the system administrator and the read-only user", async () => {
+  test("is allowed only for the system administrator and the diagnostics user", async () => {
     vi.mocked(getFail2banStatus).mockResolvedValue(STATUS);
-    for (const userName of [SYSADMIN_USER!.name, READONLY_USER!.name]) {
+    for (const userName of [SYSADMIN_USER!.name, DIAGNOSTICS_USER!.name]) {
       expect((await getStatus(userName)).status, userName).toBe(200);
     }
     for (const userName of [USER_ADMIN_NAME, USER_EMPLOYEE_NAME]) {

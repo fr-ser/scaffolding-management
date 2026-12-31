@@ -25,7 +25,7 @@ const userStore = useUserStore();
 </script>
 
 <template>
-  <!-- users who may only look at sub-orders, e.g. the diagnostics login -->
+  <!-- users who may look at sub-orders but not edit them -->
   <fieldset
     :disabled="!userStore.permissions.includes(UserPermissions.SUB_ORDERS_EDIT)"
     class="min-w-0"

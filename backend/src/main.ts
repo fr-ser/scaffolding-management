@@ -6,7 +6,7 @@ import basicAuth from "express-basic-auth";
 import "source-map-support/register";
 
 import { OAuthServer } from "@/assistants/oauthServer";
-import { USERS, readOnlyGuard } from "@/authorization";
+import { USERS, diagnosticsGuard } from "@/authorization";
 import {
   CRON_LOG_FILE_PATH,
   LOG_FILE_PATH,
@@ -108,7 +108,7 @@ export function getApp(options?: {
     }),
   );
   // after the basic auth, which sets the user
-  app.use(readOnlyGuard);
+  app.use(diagnosticsGuard);
 
   app.use(express.json({ limit: "5mb" }));
   app.use(express.static(STATIC_FILE_ROOT));

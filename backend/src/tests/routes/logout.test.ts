@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { READONLY_USER, USER_EMPLOYEE_NAME } from "@/config";
+import { DIAGNOSTICS_USER, USER_EMPLOYEE_NAME } from "@/config";
 import { getRequest, useTestApp } from "@/tests/api-utils";
 
 const LOGGED_OUT_COOKIE = "logged_out=1";
@@ -45,10 +45,10 @@ describe("Logout", () => {
     expect((await fetchWithLoggedOutCookie("api/users")).status).toBe(200);
   });
 
-  test("is not needed by the read-only API user", async () => {
+  test("is not needed by the diagnostics user", async () => {
     const response = await app.send("api/users/logout", {
       method: "POST",
-      userName: READONLY_USER!.name,
+      userName: DIAGNOSTICS_USER!.name,
     });
     expect(response.status).toBe(403);
   });
