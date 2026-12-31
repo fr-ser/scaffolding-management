@@ -116,6 +116,7 @@ async function onDeleteClick(fileName: string) {
                 />
               </a>
               <Button
+                v-if="userStore.permissions.includes(UserPermissions.ATTACHMENTS_EDIT)"
                 icon="pi pi-trash"
                 :aria-label="t('common.delete')"
                 size="small"

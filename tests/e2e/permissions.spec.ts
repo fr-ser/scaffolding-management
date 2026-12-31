@@ -1,6 +1,10 @@
 import { type Page, expect, test } from "@playwright/test";
 
-import { getClientListPath, getOrderListPath } from "../../frontend/src/helpers/routes";
+import {
+  getClientListPath,
+  getOrderEditPath,
+  getOrderListPath,
+} from "../../frontend/src/helpers/routes";
 
 // The frontend assumes all permissions until it has loaded those of the user,
 // so every check for a missing control follows one that proves they were loaded.
@@ -86,5 +90,26 @@ test.describe("invoicing user", () => {
     await expect(page.getByRole("button", { name: "Rechnung erstellen" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Löschen", exact: true })).toHaveCount(0);
     expect(failedRequests).toEqual([]);
+  });
+});
+
+test.describe("diagnostics login", () => {
+  test.use({ httpCredentials: { username: "readonly", password: "local" } });
+
+  test("can look at the sub-orders of an order but not change them", async ({ page }) => {
+    const failedRequests = trackFailedRequests(page);
+    await page.goto(getOrderEditPath("A1"));
+
+    await page
+      .getByRole("tab", { name: /Rechnung/ })
+      .first()
+      .click();
+    await expect(page.getByLabel("Rechnungsdatum")).not.toHaveValue("");
+    await expect(page.getByLabel("Rechnungsdatum")).toBeDisabled();
+    for (const name of [/speichern/i, /löschen/i, /erstellen/i]) {
+      await expect(page.getByRole("button", { name })).toHaveCount(0);
+    }
+    // this login may not store anything, not even the device it is used on
+    expect(failedRequests).toEqual([expect.stringMatching(/^403 POST .*\/api\/users\/device$/)]);
   });
 });
