@@ -16,8 +16,7 @@ BACKUP_DIR := $(HOME)/apps/database-backups
 # Number of copies to keep: deploying several times in a row must not push out the copy from before a migration.
 BACKUP_KEEP := 10
 
-# fail2ban reads a copied or replaced log again from its start and counts the old failed logins as new ones,
-# so no target may copy, move or rewrite app.log.
+# No target may copy, move or rewrite app.log (see "Log Files" in README.md).
 LOG_DIR := $(DATA_DIR)/logs
 
 # Pending migrations run on a copy of the database, which replaces it when the new version is activated.
