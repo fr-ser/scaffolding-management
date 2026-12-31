@@ -7,62 +7,20 @@ import { DocumentKind, OfferStatus } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import { copyItems, copyOrderData, getNextDocumentId } from "@/helpers/documents";
-import { markOrderAsChanged } from "@/mutations/orders";
+import { insertWithItems, updateWithItems } from "@/mutations/subOrders";
 import { OfferCreatePayload, OfferUpdatePayload } from "@/schemas/orders";
 
 // Shared by the API and the tools of the AI assistants.
 // The callers check the permission of the user and parse the payload with its schema.
 
-export async function createOffer(payload: OfferCreatePayload): Promise<Offer> {
-  const dataSource = getAppDataSource();
+const tables = { entity: Offer, itemEntity: OfferItem, itemForeignKey: "offer_id" };
 
-  const offer = dataSource.manager.create(Offer, { ...payload });
-
-  await dataSource.transaction(async (transactionalEntityManager) => {
-    await transactionalEntityManager.insert(Offer, offer);
-    await markOrderAsChanged(transactionalEntityManager, payload.order_id);
-
-    await transactionalEntityManager.insert(
-      OfferItem,
-      payload.items.map((item) => ({ ...item, offer_id: offer.id })),
-    );
-  });
-
-  return offer;
+export function createOffer(payload: OfferCreatePayload): Promise<Offer> {
+  return insertWithItems(tables, payload);
 }
 
-export async function updateOffer(id: number, payload: OfferUpdatePayload): Promise<Offer> {
-  const dataSource = getAppDataSource();
-
-  const payloadWithoutItems = { ...payload, items: undefined, id };
-
-  await dataSource.transaction(async (transactionalEntityManager) => {
-    // update() ignores a missing record instead of failing
-    if (!(await transactionalEntityManager.existsBy(Offer, { id: payloadWithoutItems.id }))) {
-      throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
-    }
-    // unlike save(), update() also writes unchanged values, so that the trigger sets updated_at
-    // when only the items change
-    await transactionalEntityManager.update(Offer, id, payloadWithoutItems);
-
-    if (payload.items == null) return;
-
-    await transactionalEntityManager.delete(OfferItem, {
-      offer_id: payloadWithoutItems.id,
-    });
-
-    await transactionalEntityManager.insert(
-      OfferItem,
-      payload.items.map((item) => ({ ...item, offer_id: id })),
-    );
-  });
-
-  const offer = await dataSource.manager.findOne(Offer, {
-    where: { id },
-  });
-
-  if (offer == null) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
-  return offer;
+export function updateOffer(id: number, payload: OfferUpdatePayload): Promise<Offer> {
+  return updateWithItems(tables, id, payload);
 }
 
 /** Issues the offer: its document is what the client receives. */
