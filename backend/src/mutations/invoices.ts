@@ -7,63 +7,21 @@ import { DocumentKind, PaymentStatus } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { ApiError, isSQLiteConstraintErrorOnColumn } from "@/helpers/apiErrors";
 import { copyItems, copyOrderData, getNextDocumentId } from "@/helpers/documents";
-import { markOrderAsChanged } from "@/mutations/orders";
+import { insertWithItems, updateWithItems } from "@/mutations/subOrders";
 import { buildZugferdInvoiceData, validateZugferdInvoiceData } from "@/pdf/zugferd";
 import { InvoiceCreatePayload, InvoiceUpdatePayload } from "@/schemas/orders";
 
 // Shared by the API and the tools of the AI assistants.
 // The callers check the permission of the user and parse the payload with its schema.
 
-export async function createInvoice(payload: InvoiceCreatePayload): Promise<Invoice> {
-  const dataSource = getAppDataSource();
+const tables = { entity: Invoice, itemEntity: InvoiceItem, itemForeignKey: "invoice_id" };
 
-  const invoice = dataSource.manager.create(Invoice, { ...payload });
-
-  await dataSource.transaction(async (transactionalEntityManager) => {
-    await transactionalEntityManager.insert(Invoice, invoice);
-    await markOrderAsChanged(transactionalEntityManager, payload.order_id);
-
-    await transactionalEntityManager.insert(
-      InvoiceItem,
-      payload.items.map((item) => ({ ...item, invoice_id: invoice.id })),
-    );
-  });
-
-  return invoice;
+export function createInvoice(payload: InvoiceCreatePayload): Promise<Invoice> {
+  return insertWithItems(tables, payload);
 }
 
-export async function updateInvoice(id: number, payload: InvoiceUpdatePayload): Promise<Invoice> {
-  const dataSource = getAppDataSource();
-
-  const invoiceWithoutItems = { ...payload, items: undefined, id };
-
-  await dataSource.transaction(async (transactionalEntityManager) => {
-    // update() ignores a missing record instead of failing
-    if (!(await transactionalEntityManager.existsBy(Invoice, { id: invoiceWithoutItems.id }))) {
-      throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
-    }
-    // unlike save(), update() also writes unchanged values, so that the trigger sets updated_at
-    // when only the items change
-    await transactionalEntityManager.update(Invoice, id, invoiceWithoutItems);
-
-    if (payload.items == null) return;
-
-    await transactionalEntityManager.delete(InvoiceItem, {
-      invoice_id: invoiceWithoutItems.id,
-    });
-
-    await transactionalEntityManager.insert(
-      InvoiceItem,
-      payload.items.map((item) => ({ ...item, invoice_id: id })),
-    );
-  });
-
-  const invoice = await dataSource.manager.findOne(Invoice, {
-    where: { id },
-  });
-
-  if (invoice == null) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
-  return invoice;
+export function updateInvoice(id: number, payload: InvoiceUpdatePayload): Promise<Invoice> {
+  return updateWithItems(tables, id, payload);
 }
 
 /** Issues the invoice: its document is what the client receives. */

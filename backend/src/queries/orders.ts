@@ -8,18 +8,13 @@ import {
 
 import { getAppDataSource } from "@/db";
 import { Order } from "@/db/entities/order";
-import {
-  OfferStatus,
-  OrderStatus,
-  OverdueNoticePaymentStatus,
-  PaymentStatus,
-} from "@/global/types/appTypes";
+import { OrderStatus } from "@/global/types/appTypes";
 import { PaginationResponse } from "@/global/types/backendTypes";
-import { getBusinessDate } from "@/helpers/dates";
 import { documentTables } from "@/helpers/documents";
 import { ListQuery } from "@/schemas/common";
 import { OrderListQuery } from "@/schemas/orders";
 
+import { getOverdueConditions } from "./overdue";
 import { contains, everyWordContained, getClientNameColumns, getSearchPattern } from "./search";
 import { createSimilarSearch } from "./similar";
 
@@ -155,53 +150,21 @@ export async function findOverdueOrders({
   search,
   orderIds,
 }: ListQuery & OrderIds): Promise<PaginationResponse<Order>> {
-  // business dates refer to German local time, while SQLite's date('now') is UTC
-  const today = getBusinessDate();
-
+  const overdue = getOverdueConditions();
   const dataSource = getAppDataSource();
 
   // take/skip (unlike limit/offset) count orders, not the rows of the joined sub-orders
-  let databaseQuery = dataSource
+  const databaseQuery = dataSource
     .getRepository(Order)
     .createQueryBuilder("order")
     .leftJoinAndSelect("order.client", "client")
+    .leftJoinAndSelect("order.offers", "offers", ...overdue.offers)
+    .leftJoinAndSelect("order.invoices", "invoices", ...overdue.invoices)
+    .leftJoinAndSelect("order.overdue_notices", "overdue_notices", ...overdue.overdue_notices)
+    .where("(invoices.id is not null or overdue_notices.id is not null or offers.id is not null)")
     .orderBy("order.created_at", "DESC")
     .take(take)
     .skip(skip);
-
-  databaseQuery = databaseQuery.leftJoinAndSelect(
-    "order.offers",
-    "offers",
-    "(offers.status = :overdueOfferStatus and :today > offers.offer_valid_until)",
-    {
-      overdueOfferStatus: OfferStatus.created,
-      today,
-    },
-  );
-  databaseQuery = databaseQuery.leftJoinAndSelect(
-    "order.overdue_notices",
-    "overdue_notices",
-    "(overdue_notices.payment_status in(:...overdueOverdueNoticeStatus) and :today > overdue_notices.payment_target)",
-    {
-      today,
-      overdueOverdueNoticeStatus: [
-        OverdueNoticePaymentStatus.open,
-        OverdueNoticePaymentStatus.partiallyPaid,
-      ],
-    },
-  );
-  databaseQuery = databaseQuery.leftJoinAndSelect(
-    "order.invoices",
-    "invoices",
-    "(invoices.status = :overdueInvoiceStatus and :today > invoices.payment_target)",
-    {
-      today,
-      overdueInvoiceStatus: PaymentStatus.open,
-    },
-  );
-  databaseQuery = databaseQuery.andWhere(
-    "(invoices.id is not null or overdue_notices.id is not null or offers.id is not null)",
-  );
   if (search) addSearch(databaseQuery, search);
   if (orderIds) databaseQuery.andWhere("order.id IN (:...orderIds)", { orderIds });
 

@@ -162,7 +162,7 @@ const en: MessageSchema = {
     save: "Save order",
     saved: "The order has been saved",
     created: "A new order has been created",
-    deleteConfirmation: "Are you sure you want to delete the order?",
+    deleteConfirmation: "Are you sure you want to delete the order with its attachments?",
     deleteHasDocuments:
       "The documents of the order must be deleted before the order can be deleted.",
     deleteFailed: "The order could not be deleted.",
