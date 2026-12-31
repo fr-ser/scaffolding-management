@@ -1,8 +1,6 @@
 import { createTestingPinia } from "@pinia/testing";
 import { flushPromises, mount } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
-import ConfirmationService from "primevue/confirmationservice";
-import ToastService from "primevue/toastservice";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -29,8 +27,6 @@ function mountView(permissions = Object.values(UserPermissions)) {
     global: {
       plugins: [
         PrimeVue,
-        ConfirmationService,
-        ToastService,
         createTestingPinia({ createSpy: vi.fn, initialState: { user: { permissions } } }),
       ],
     },
