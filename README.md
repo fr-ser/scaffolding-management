@@ -132,6 +132,15 @@ Dropbox keeps deleted files for a while, so they can be restored there.
 The users set the statuses by hand, with one exception: issuing sets the status of an offer to "Ausgestellt" and that of an invoice to "Ausstehend", if it is still "-".
 Any other status stays, and deleting a document changes no status.
 
+### Overdue
+
+The report "Überfällige Unteraufträge" and the weekly email about overdue items use the same rule:
+
+- An offer is overdue if its status is "Ausgestellt" and its last day of validity has passed.
+- An invoice is overdue if its status is "Ausstehend" and its payment target has passed.
+  With the status "Gemahnt" it is not, as its overdue notice takes its place.
+- An overdue notice is overdue if its payment status is "Ausstehend" or "Teilweise bezahlt" and its payment target has passed.
+
 ### Automatic rental note
 
 New offers and invoices get a "Hinweis Standmiete" heading as their last position.
