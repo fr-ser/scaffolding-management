@@ -117,7 +117,7 @@ The credentials of the diagnostics login belong in `.env.development` and `.env.
 Security is layered around Basic Auth, so check the comments in `helpers/middleware.ts` before changing requests, responses or the request log:
 
 - The app does not limit failed logins: fail2ban on the server blocks IP addresses based on the request log lines, so a change of the request log format needs a change in the fail2ban filters (`fail2ban.test.ts` checks them).
-- Nothing may copy, move, shorten or replace the `app.log` files that fail2ban watches: it would count old failed logins again (see "Log Files" in `deployment/README.md`).
+- Nothing may copy, move, shorten or replace the `app.log` files that fail2ban watches (see "Log Files" in `deployment/README.md`).
 - The app is same-origin only: there is no CORS middleware, and cross-site requests that could change data are rejected.
 
 ## Style

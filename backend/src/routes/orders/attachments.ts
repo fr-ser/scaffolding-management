@@ -11,17 +11,30 @@ import { parsePayload, validateParam } from "@/helpers/validateRequest";
 import { pathSegment } from "@/schemas/documents";
 import { deleteFile, getFileDownloadLink, getFilesInFolder, uploadFile } from "@/services/dropbox";
 
+function getFolder(orderId: string) {
+  return `${DROPBOX_PATH_PREFIX}/attachments/${orderId}`;
+}
+
+/**
+ * Deletes the files of a deleted order.
+ * The next new order gets the same ID if the deleted one was the latest, and must not show them.
+ */
+export async function deleteAttachments(orderId: string) {
+  const files = await getFilesInFolder(getFolder(orderId));
+  // there is no folder before the first upload
+  if (files.length > 0) await deleteFile(getFolder(orderId));
+}
+
 export const attachmentsRouter = express.Router({ mergeParams: true });
 // The order ID (checked in the orders router) and the file name end up in Dropbox paths.
 attachmentsRouter.param("fileName", validateParam(pathSegment));
 
 attachmentsRouter.get("/", async (req: express.Request, res: express.Response) => {
-  const files = await getFilesInFolder(`${DROPBOX_PATH_PREFIX}/attachments/${req.params.orderId}/`);
+  const folder = getFolder((req.params as Record<string, string>).orderId);
+  const files = await getFilesInFolder(folder);
 
   const getLinkPromises = await Promise.all(
-    files.map((fileName) =>
-      getFileDownloadLink(`${DROPBOX_PATH_PREFIX}/attachments/${req.params.orderId}/${fileName}`),
-    ),
+    files.map((fileName) => getFileDownloadLink(`${folder}/${fileName}`)),
   );
 
   res.send(
@@ -53,20 +66,16 @@ attachmentsRouter.post(
       throw fileName.error;
     }
 
+    const path = `${getFolder((req.params as Record<string, string>).orderId)}/${fileName.data}`;
     try {
-      await uploadFile(
-        `${DROPBOX_PATH_PREFIX}/attachments/${req.params.orderId}/${fileName.data}`,
-        file.filepath,
-      );
+      await uploadFile(path, file.filepath);
     } finally {
       await fs.unlink(file.filepath);
     }
 
     res.send({
       name: fileName.data,
-      link: await getFileDownloadLink(
-        `${DROPBOX_PATH_PREFIX}/attachments/${req.params.orderId}/${fileName.data}`,
-      ),
+      link: await getFileDownloadLink(path),
     } as DropboxFile);
   },
 );
@@ -75,9 +84,8 @@ attachmentsRouter.delete(
   "/:fileName",
   [checkPermissionMiddleware(UserPermissions.ATTACHMENTS_EDIT)],
   async (req: express.Request, res: express.Response) => {
-    await deleteFile(
-      `${DROPBOX_PATH_PREFIX}/attachments/${req.params.orderId}/${req.params.fileName}`,
-    );
+    const { orderId, fileName } = req.params as Record<string, string>;
+    await deleteFile(`${getFolder(orderId)}/${fileName}`);
     res.sendStatus(200);
   },
 );

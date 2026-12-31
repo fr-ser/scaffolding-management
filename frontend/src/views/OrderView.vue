@@ -542,114 +542,101 @@ const groupedTabData = computed(() =>
       </template>
     </Card>
 
-    <Card class="mt-2" v-if="isEditing">
+    <Card
+      class="mt-2"
+      v-if="isEditing && userStore.permissions.includes(UserPermissions.SUB_ORDERS_VIEW)"
+    >
       <template #content>
-        <div class="flex flex-col gap-y-5">
-          <div v-if="isEditing && userStore.permissions.includes(UserPermissions.SUB_ORDERS_EDIT)">
-            <p class="font-bold mb-2">{{ t("orders.sections.subOrders") }}</p>
-            <div class="flex flex-row flex-wrap gap-2">
-              <Button
-                :label="t('orders.createOffer')"
-                @click="onClickCreateSubOrder(DocumentKind.offer)"
-              />
-              <Button
-                :label="t('orders.createInvoice')"
-                @click="onClickCreateSubOrder(DocumentKind.invoice)"
-              />
-              <Button
-                :label="t('orders.createCreditNote')"
-                @click="onClickCreateSubOrder(DocumentKind.creditNote)"
-              />
-              <Button
-                :label="t('orders.createOverdueNotice')"
-                @click="onClickCreateSubOrder(DocumentKind.overdueNotice)"
-              />
-            </div>
-            <Tabs
-              v-if="
-                userStore.permissions.includes(UserPermissions.SUB_ORDERS_VIEW) &&
-                tabData.length > 0 &&
-                !shouldUseGroupedTabs
-              "
-              v-model:value="activeTabKey"
-            >
-              <TabList>
-                <Tab v-for="tab in tabData" :key="tab.key" :value="tab.key">{{ tab.label }}</Tab>
-              </TabList>
-              <TabPanels>
-                <TabPanel v-for="tab in tabData" :key="tab.key" :value="tab.key">
-                  <SubOrderEditor
-                    :kind="tab.kind"
-                    :sub-order="tab.item"
-                    :order="orderInfo as Order"
-                    :is-reverse-vat="selectedClient?.reverse_vat"
-                    @deleted="onSubOrderDeleted"
-                    @saved="(id) => onSubOrderSaved(tab.kind, id)"
-                  />
-                </TabPanel>
-              </TabPanels>
-            </Tabs>
-            <Tabs
-              v-else-if="
-                userStore.permissions.includes(UserPermissions.SUB_ORDERS_VIEW) &&
-                tabData.length > 0
-              "
-              v-model:value="activeGroupKey"
-            >
-              <TabList>
-                <Tab v-for="group in groupedTabData" :key="group.kind" :value="group.kind">
-                  {{ group.label }} ({{ group.tabs.length }})
-                </Tab>
-              </TabList>
-              <TabPanels>
-                <TabPanel v-for="group in groupedTabData" :key="group.kind" :value="group.kind">
-                  <div class="flex flex-col gap-4">
-                    <div class="flex flex-row flex-wrap gap-2">
-                      <Button
-                        v-for="tab in group.tabs"
-                        :key="tab.key"
-                        @click="setActiveSubOrder(tab.kind, tab.key)"
-                        :label="tab.label"
-                        :severity="
-                          getSelectedGroupedTab(group.kind)?.key === tab.key
-                            ? undefined
-                            : 'secondary'
-                        "
-                        :outlined="getSelectedGroupedTab(group.kind)?.key !== tab.key"
-                        class="justify-start text-left"
-                        size="small"
-                      />
-                    </div>
-                    <div class="min-w-0 grow">
-                      <!-- keeps the unsaved changes of a sub-order while another one of the group is shown -->
-                      <KeepAlive>
-                        <SubOrderEditor
-                          :key="getSelectedGroupedTab(group.kind).key"
-                          :kind="group.kind"
-                          :sub-order="getSelectedGroupedTab(group.kind).item"
-                          :order="orderInfo as Order"
-                          :is-reverse-vat="selectedClient?.reverse_vat"
-                          @deleted="onSubOrderDeleted"
-                          @saved="(id) => onSubOrderSaved(group.kind, id)"
-                        />
-                      </KeepAlive>
-                    </div>
-                  </div>
-                </TabPanel>
-              </TabPanels>
-            </Tabs>
-          </div>
+        <p class="font-bold mb-2">{{ t("orders.sections.subOrders") }}</p>
+        <div
+          v-if="userStore.permissions.includes(UserPermissions.SUB_ORDERS_EDIT)"
+          class="flex flex-row flex-wrap gap-2"
+        >
+          <Button
+            :label="t('orders.createOffer')"
+            @click="onClickCreateSubOrder(DocumentKind.offer)"
+          />
+          <Button
+            :label="t('orders.createInvoice')"
+            @click="onClickCreateSubOrder(DocumentKind.invoice)"
+          />
+          <Button
+            :label="t('orders.createCreditNote')"
+            @click="onClickCreateSubOrder(DocumentKind.creditNote)"
+          />
+          <Button
+            :label="t('orders.createOverdueNotice')"
+            @click="onClickCreateSubOrder(DocumentKind.overdueNotice)"
+          />
         </div>
+        <Tabs v-if="tabData.length > 0 && !shouldUseGroupedTabs" v-model:value="activeTabKey">
+          <TabList>
+            <Tab v-for="tab in tabData" :key="tab.key" :value="tab.key">{{ tab.label }}</Tab>
+          </TabList>
+          <TabPanels>
+            <TabPanel v-for="tab in tabData" :key="tab.key" :value="tab.key">
+              <SubOrderEditor
+                :kind="tab.kind"
+                :sub-order="tab.item"
+                :order="orderInfo as Order"
+                :is-reverse-vat="selectedClient?.reverse_vat"
+                @deleted="onSubOrderDeleted"
+                @saved="(id) => onSubOrderSaved(tab.kind, id)"
+              />
+            </TabPanel>
+          </TabPanels>
+        </Tabs>
+        <Tabs v-else-if="tabData.length > 0" v-model:value="activeGroupKey">
+          <TabList>
+            <Tab v-for="group in groupedTabData" :key="group.kind" :value="group.kind">
+              {{ group.label }} ({{ group.tabs.length }})
+            </Tab>
+          </TabList>
+          <TabPanels>
+            <TabPanel v-for="group in groupedTabData" :key="group.kind" :value="group.kind">
+              <div class="flex flex-col gap-4">
+                <div class="flex flex-row flex-wrap gap-2">
+                  <Button
+                    v-for="tab in group.tabs"
+                    :key="tab.key"
+                    @click="setActiveSubOrder(tab.kind, tab.key)"
+                    :label="tab.label"
+                    :severity="
+                      getSelectedGroupedTab(group.kind)?.key === tab.key ? undefined : 'secondary'
+                    "
+                    :outlined="getSelectedGroupedTab(group.kind)?.key !== tab.key"
+                    class="justify-start text-left"
+                    size="small"
+                  />
+                </div>
+                <div class="min-w-0 grow">
+                  <!-- keeps the unsaved changes of a sub-order while another one of the group is shown -->
+                  <KeepAlive>
+                    <SubOrderEditor
+                      :key="getSelectedGroupedTab(group.kind).key"
+                      :kind="group.kind"
+                      :sub-order="getSelectedGroupedTab(group.kind).item"
+                      :order="orderInfo as Order"
+                      :is-reverse-vat="selectedClient?.reverse_vat"
+                      @deleted="onSubOrderDeleted"
+                      @saved="(id) => onSubOrderSaved(group.kind, id)"
+                    />
+                  </KeepAlive>
+                </div>
+              </div>
+            </TabPanel>
+          </TabPanels>
+        </Tabs>
       </template>
     </Card>
 
     <Card class="mt-2" v-if="isEditing">
       <template #content>
         <OrderDocuments
-          v-if="isEditing && userStore.permissions.includes(UserPermissions.DOCUMENTS_VIEW)"
+          v-if="userStore.permissions.includes(UserPermissions.DOCUMENTS_VIEW)"
           :id="(orderInfo as Order).id"
         />
-        <OrderAttachments v-if="isEditing" :order-id="(orderInfo as Order).id" />
+        <OrderAttachments :order-id="(orderInfo as Order).id" />
       </template>
     </Card>
   </div>

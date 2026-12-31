@@ -93,7 +93,6 @@ Everything the app writes, and its `.env`, is in `~/apps/data/scaffolding/` on t
 `pm2.config.js` passes the paths of the `.env`, the database and the log to the app as `CONFIG_PATH`, `DB_PATH` and `LOG_FILE_PATH`.
 They take precedence over the `.env`, so a `DB_PATH` in it has no effect in production.
 The [cron jobs](#cron) get the same paths through `run-task.js`.
-`backend/src/tests/deployment.test.ts` checks that all scripts agree on the paths, and runs upgrades and reverts in a temporary folder.
 
 These are not in the data folder:
 
@@ -127,14 +126,10 @@ Choose one of these actions:
 
 Every upgrade backs up the database on the server first and runs pending migrations (see [Database Migrations](#database-migrations)).
 
-The upload needs `rsync` on the server (see [Host Setup](#host-setup)); without it, it fails before it changes anything there.
-
 Restrict the `production` environment's deployment branches to `main`, so its secrets are only available to runs from `main`.
 
 The secrets it needs in the `production` GitHub environment are listed at the top of the workflow file.
-Each secret is only passed to the single step that needs it, so dependency install scripts and the build never see the SSH details.
-The connection details are written to `~/.ssh/config` as the host alias `production`, and the Makefile connects via `SSH_HOST=production`, so they never appear in env vars or command logs.
-The `VITE_*` values still end up in the frontend bundle, which every browser that opens the app downloads.
+The `VITE_*` values of `ENV_PRODUCTION` end up in the frontend bundle, which every browser that opens the app downloads.
 
 To set everything up, run these commands from the repository root with `SSH_ADDRESS`, `SSH_PORT`, and `SSH_USER` set and the [GitHub CLI](https://cli.github.com/) logged in:
 
@@ -181,20 +176,11 @@ On the server, the file is `~/apps/scaffolding/dist/build-info.txt` (and `~/apps
 ## Database Migrations
 
 Migrations never run on application startup, but every upgrade runs the pending ones, so there is no separate release variant for them.
-An upgrade stops production, backs up the database (see below), and copies it to `next-production.db` in the [data folder](#data-folder).
-Before it stops, the app finishes the running requests (for at most 10 seconds) and closes the database, so the stop does not interrupt what a user is saving.
-It then runs the pending migrations on that copy.
-If there are none, it deletes the copy and the live database stays as it is.
-If it applied any, it checks the copy with SQLite's integrity and foreign key checks.
-Only if all of that succeeds does it activate the new version, put the migrated copy in place of the live database (which becomes `backup-production.db`), and start the app again.
+An upgrade stops production, [backs up the database](#database-backups-on-the-server) and runs the pending migrations on a copy.
+Only if the migrations and the checks of the copy succeed does it activate the new version, with the copy as the live database.
 
-Before any of that it makes sure `pm2` is on the PATH and installs it with `npm install -g pm2` if not.
-nvm installs global packages per Node version, so after changing the default Node version on the server PM2 is missing until it is installed again.
-The deployment that installs it also runs `pm2 update`, which restarts the PM2 daemon and its apps with the new Node version.
-
-If any step after stopping production fails, the new version is not activated: the previous version is started again with its untouched database, and the deployment reports the failure.
-The uploaded version stays in `~/apps/next-scaffolding` and the copy of the database in `next-production.db` for investigation.
-If the `.env` or the database is missing, the upgrade fails before it stops production.
+If a step fails, the previous version is started again with its untouched database, and the deployment reports the failure.
+The uploaded version stays in `~/apps/next-scaffolding` and the copy in `next-production.db` for investigation.
 
 Test the migration on UAT first: `cd ~/apps/deployment && make migrate-uat`.
 
@@ -204,10 +190,8 @@ On the server, `cd ~/apps/deployment && make backup-database`, `make check-datab
 ## Database Backups on the Server
 
 Every upgrade (with or without migrations) copies the database to `~/apps/database-backups/` while production is stopped.
-If stopping the app interrupted a write, the backup first undoes it, as the app would on its next start.
 The copies are named `<time>_<commit>.db`, where the commit is the version that used the database until then.
-The 10 newest copies are kept, so deploying several times in a row does not lose the copy from before a migration.
-These copies are in addition to the nightly Dropbox backup (see CRON below).
+The 10 newest copies are kept, in addition to the nightly Dropbox backup (see [CRON](#cron)).
 
 `make list-database-backups` lists them, newest first.
 To restore one, stop the app, move the live database away, copy the backup in its place, and start the app again:
@@ -241,19 +225,14 @@ Without a previous version it fails before it stops the app.
 | `~/apps/data/scaffolding/logs/cron.log` | the [cron jobs](#cron)          |
 | `~/apps/uat-scaffolding/app.log`        | the UAT app, through PM2        |
 
-The production logs are in the [data folder](#data-folder), so a deployment and `revert` do not touch them.
-UAT is updated in its folder, which is never replaced, so its log stays there.
-
 A cron job runs `logrotate` with [`logrotate.conf`](./logrotate.conf) every day.
 It copies a log above 2 MB (about 10000 lines) to `<log>.1`, replacing the previous one, and empties the log in place (`copytruncate`).
 The errors of the replaced `<log>.1` move to `<log>.errors` (`keep-old-errors.sh`), which keeps the newest 1 MB, so errors stay for much longer than the other lines.
-These are the lines with the level `ERROR` and the `FATAL ERROR` line that Node.js itself writes when it runs out of memory.
 
 **Never shorten, copy back or replace an `app.log` in any other way**, as [fail2ban](#fail2ban) watches it.
 If the file gets smaller, its first line changes or another file takes its place, fail2ban reads it again from the start.
 It counts the old failed logins in it as if they had just happened, whatever their timestamps, and so bans legitimate users.
 In its own log (`/var/log/fail2ban.log`) this shows as "Detected a log entry ... before the current time in operation mode. This looks like a timezone problem", although the timezone is correct.
-
 Emptying the log in place, as `logrotate` does with `copytruncate`, and restarting fail2ban are safe.
 
 When the path of a log changes, start with an empty log and make the old one its `<log>.1`, which fail2ban does not read.
@@ -270,15 +249,9 @@ The app uses HTTP Basic Auth, so `curl` sends the login with every request.
 
 ### Log Endpoint
 
-`GET /api/logs` returns the application log (`app.log`, written by PM2) and the log of the cron jobs (`cron.log`, see [CRON](#cron)) combined, as plain text without color codes.
-Each starts with its previous parts if it has been rotated: the old errors, e.g. `app.log.errors`, and then the previous log, e.g. `app.log.1` (see [Log Files](#log-files)).
-Their lines are ordered by time, and those of the cron log are tagged with `[cron]` after the timestamp and level, e.g. `2026-01-01T04:00:00.000Z ERROR [cron] Error in backup task`.
-Lines without a timestamp stay after the line before them.
-With `source=app` or `source=cron` it returns only that log, without tags.
-The application log is the file in `LOG_FILE_PATH`, or `app.log` in the app folder without it, and the cron log is `cron.log` in the same folder.
-A missing log file gives an empty response.
-
-The format of the lines is described in [Logging](../DEVELOPMENT.md#logging); lines written by other programs have no timestamp and level.
+`GET /api/logs` returns the application log and the log of the cron jobs with their older parts (see [Log Files](#log-files)) as plain text, ordered by time.
+The lines of the cron log are tagged with `[cron]`, e.g. `2026-01-01T04:00:00.000Z ERROR [cron] Error in backup task`.
+The format of the lines is described in [Logging](../DEVELOPMENT.md#logging).
 
 The optional query parameters are applied in this order:
 
@@ -296,10 +269,8 @@ The optional query parameters are applied in this order:
 A line matches if it has the `level` and matches `grep`; lines without a level never match `level`.
 The context lines around a match can have any level, e.g. `level=error&context=5` shows what happened before each error.
 
-Regular expressions must be URL-encoded, e.g. `|` as `%7C`: `/api/logs?grep=GET%7CPOST&ignoreCase=true&tail=200`.
-An invalid regular expression returns a 400 that names the parameter, and so does one that takes longer than a second to match (e.g. `(a+)+$`), so that it cannot block the server.
-
-`--data-urlencode` takes care of the encoding:
+An invalid regular expression returns a 400, and so does one that takes longer than a second to match.
+Regular expressions must be URL-encoded, which `--data-urlencode` takes care of:
 
 ```bash
 curl -G -u "$READONLY_USERNAME" "https://<address>:<https port>/api/logs" \
@@ -310,39 +281,30 @@ curl -G -u "$READONLY_USERNAME" "https://<address>:<https port>/api/logs" \
 
 `POST /api/sql` with the JSON body `{ "sql": "<statement>" }` runs one SQL statement on the production database and returns `{ "columns": [...], "rows": [[...]], "truncated": false }`.
 
-- The query runs on a separate connection that SQLite opens in read-only mode, so any statement that would write fails, including `DELETE ... RETURNING`.
-- Only statements that return rows are allowed (e.g. `SELECT`, `WITH`, `PRAGMA table_info(client)`), and only one per request.
+- The connection is read-only, and only statements that return rows are allowed (e.g. `SELECT` or `PRAGMA table_info(client)`), one per request.
 - At most 1000 rows are returned; `truncated: true` means there were more, so add a `WHERE` or `LIMIT`.
-- Blobs are shown as `<blob: N bytes>`.
-- Invalid SQL returns a 400 with the SQLite error message.
+- There is no timeout, and a slow query (e.g. a large cross join) blocks the whole app until it finishes.
 
 ```bash
 curl -u "$READONLY_USERNAME" "https://<address>:<https port>/api/sql" \
   -H 'Content-Type: application/json' -d '{"sql": "SELECT id, title FROM \"order\" LIMIT 10"}'
 ```
 
-There is no query timeout: SQLite runs the query on the server's only thread, so a slow query (e.g. a large cross join) blocks the whole app until it finishes.
-
 Two endpoints answer common questions without SQL:
 
-- `GET /api/database/overview` returns the number of rows of each major entity and when a row was last created or changed, including its line items (adding an offer, invoice, credit note or overdue notice also changes its order)
+- `GET /api/database/overview` returns the number of rows of each major entity and when one was last created or changed
 - `GET /api/database/last-page-loads` returns the latest page load of each user with the device (see [Device of the user](../DEVELOPMENT.md#device-of-the-user)) and the latest use of an [AI assistant](#ai-assistants-over-mcp) that they connected, as long as it stays connected
 
 All times are Unix seconds.
 
 ### Debug Page
 
-The page at `/debug` shows the same in the browser, but only to the system administrator, through the "Debug" item in the menu bar:
-
-- "Aktivität": the latest page load and AI assistant use of each user and the latest creation or change of each major entity
-- "Logs": the application and the cron log with the filters above, and a button to download the result
-- "fail2ban": the failed logins, configuration and banned addresses of each [fail2ban](#fail2ban) jail
-- "SQL": read-only queries (Ctrl/Cmd + Enter runs them)
-- "KI-Assistenten": the connected [AI assistants](#ai-assistants-over-mcp), with a button to disconnect each
+The page at `/debug` ("Debug" in the menu bar) shows the same in the browser, but only to the system administrator.
+It also shows the state of [fail2ban](#fail2ban), and lists and disconnects the connected [AI assistants](#ai-assistants-over-mcp).
 
 ## CRON
 
-Aside from the application deployment there are some cron jobs which should be created.
+These jobs have to be created by hand with `crontab -e`.
 
 The task jobs:
 
@@ -352,8 +314,7 @@ The task jobs:
 0 5 1,15 * * /root/.nvm/versions/node/v26.14.0/bin/node ~/apps/deployment/run-task.js prepared_orders_mail >> ~/apps/data/scaffolding/logs/cron.log 2>&1
 ```
 
-[`run-task.js`](./run-task.js) runs the task of the active version with the `.env` and the database in the [data folder](#data-folder), which it takes from `pm2.config.js`.
-Without it a task finds no `.env` and fails.
+[`run-task.js`](./run-task.js) gives the task the `.env` and the database in the [data folder](#data-folder).
 
 The job to rotate large log files (see [Log Files](#log-files)):
 
@@ -362,8 +323,7 @@ The job to rotate large log files (see [Log Files](#log-files)):
 ```
 
 The certificates are renewed by the job that the [pip installation of certbot](https://certbot.eff.org/instructions?ws=other&os=pip) adds to `/etc/crontab`.
-It runs `certbot renew` twice a day, which renews a certificate only when it is close to expiry.
-It needs no flags, because certbot reuses the method and folder of the first issue from `/etc/letsencrypt/renewal/*.conf` (`authenticator = webroot`, `webroot_path = /root/apps/scaffolding/dist/static`):
+It needs no flags, because certbot reuses the method and folder of the first issue from `/etc/letsencrypt/renewal/*.conf`:
 
 ```txt
 0 0,12 * * * root /opt/certbot/bin/python -c 'import random; import time; time.sleep(random.random() * 3600)' && sudo certbot renew -q
@@ -375,20 +335,13 @@ A pip installation does not update itself, so upgrade certbot every few months:
 /opt/certbot/bin/pip install --upgrade certbot
 ```
 
-The application serves HTTPS directly via PM2 and loads the certificate files into memory at startup.
-Renewing the certificate on disk does not make the running process pick up the new one, so the app must be restarted after every renewal.
-Certbot supports this via a deploy hook, which only runs when a certificate is actually renewed (not on every no-op check).
-
-To set this up on the remote:
+The app reads the certificate only at startup, so a deploy hook of certbot restarts it (and UAT, if it runs) after every renewal.
+To install the hook ([`certbot-restart-app.sh`](./certbot-restart-app.sh)) on the server:
 
 ```bash
 mkdir -p /etc/letsencrypt/renewal-hooks/deploy
 ln -s ~/apps/deployment/certbot-restart-app.sh /etc/letsencrypt/renewal-hooks/deploy/certbot-restart-app.sh
 ```
-
-The hook script itself is checked into [`deployment/certbot-restart-app.sh`](./certbot-restart-app.sh).
-It also restarts UAT, which uses the same certificate, but only while UAT runs.
-It loads nvm when `pm2` is not on the PATH, because certbot runs from cron without the nvm setup of a login shell.
 
 To check the setup:
 
@@ -413,19 +366,13 @@ The app itself does not limit failed logins.
 
 - `sshd` jail: 5 failed SSH logins within an hour, read from the systemd journal, block the IP address on every port.
 - `scaffolding` jail: 10 rejected app logins within an hour block the IP address on the ports of the app, so someone who mistyped the app password can still log in over SSH to lift the ban.
-  It reads the request lines with the user `invalid-credentials` and status 401 in the `app.log` of production and UAT.
-  The browser's first request without credentials and the rejection that completes a logout do not count.
-  The rejected tokens of [AI assistants](#ai-assistants-over-mcp) do not count either: they expire every hour, and a ban would lock out all users of the assistant, as it connects from the servers of its provider.
-- `scaffolding-scanner` jail: 3 requests within an hour for paths that the app never serves block the IP address on every port.
-  It reads the request lines without credentials in the same logs, for any status (also the redirect of plain HTTP), whose path (not query string) looks for PHP or ASP files, WordPress, dotfiles like `.env` or `.git` (but not `.well-known`, which serves the ACME challenges), `cgi-bin`, phpMyAdmin, database backups and the like, and requests for absolute URLs, which proxy scanners send.
-  A user's browser never requests these, and scanners with credentials are counted by the `scaffolding` jail.
+  It counts the request lines with the user `invalid-credentials`, but not the rejected tokens of [AI assistants](#ai-assistants-over-mcp): they expire every hour, and a ban would lock out all users of the assistant.
+- `scaffolding-scanner` jail: 3 requests without credentials within an hour for paths that the app never serves (e.g. `/.env` or `/wp-login.php`) block the IP address on every port.
 - A ban lasts an hour, and every further ban of the same address lasts twice as long as the one before, up to a week.
 - Only localhost is never banned, as the admins have dynamic IP addresses.
 
-The configuration is in [`fail2ban/`](./fail2ban), laid out like `/etc/fail2ban`.
-Every deployment replaces `~/apps/deployment/fail2ban/` with it, and `make update` (the `upgrade` step) and `make revert` apply it with `make fail2ban-reload`.
-That links `jail.local` and every filter into `/etc/fail2ban` (`make fail2ban-link`), removes the links to deleted filters, checks the configuration and reloads fail2ban, so a new filter needs no step on the server.
-The ports of the app are not in the public repository: they are set only on the server, in `/etc/fail2ban/jail.d/scaffolding-ports.local`.
+The configuration is in [`fail2ban/`](./fail2ban), laid out like `/etc/fail2ban`, and every upgrade and revert applies it with `make fail2ban-reload`.
+Only the ports of the app are not in the public repository: they are set on the server, in `/etc/fail2ban/jail.d/scaffolding-ports.local`.
 Without that file the `scaffolding` jail blocks every port.
 
 To set it up on the server, after a deployment or `upload` has copied the `deployment` folder there:
@@ -451,10 +398,8 @@ tail -n 50 /var/log/fail2ban.log              # bans, and logins of localhost it
 `unbanip` also deletes the earlier bans of the address, so its next ban starts at an hour again.
 If a user is banned without enough failed logins in the log, see [Log Files](#log-files).
 
-The "fail2ban" tab of the [debug page](#debug-page) and `GET /api/fail2ban/status` show the same without SSH: for each jail the output of `fail2ban-client` (with times in the time zone of the server) and the settings.
+The [debug page](#debug-page) and `GET /api/fail2ban/status` show the same without SSH, with the settings of the files in `/etc/fail2ban`, even before `make fail2ban-reload` applied them.
 A jail with more than 5 banned addresses lists only the addresses; `fail2ban-client get <jail> banip --with-time` prints when their bans end.
-The settings are the lines of `jail.local` and `jail.d/*.local` in `/etc/fail2ban`: `[DEFAULT]` applies to all jails, the section of the jail overrides it, and the last of several lines for the same setting counts.
-A change of these files shows up there before `make fail2ban-reload` applies it.
 
 ## AI assistants over MCP
 
@@ -463,7 +408,6 @@ A change of these files shows up there before `make fail2ban-reload` applies it.
 - `MCP_PUBLIC_URL=https://<domain>`: the address of the app without a path.
   Assistants in the cloud connect from the servers of their provider, so the app must be reachable from the internet over HTTPS; Claude only connects to port 443.
 - `MCP_SECRET=<random secret>`: signs the tokens of the assistants, at least 32 characters, e.g. from `openssl rand -hex 32`.
-  It is needed only here and nobody has to type it in.
   A new secret disconnects all assistants.
 - `MCP_REDIRECT_HOSTS` (optional): the hosts that assistants may return to after the login, comma-separated, by default `claude.ai,claude.com,chatgpt.com`.
   This keeps strangers from tricking a user into connecting an assistant of theirs.
@@ -481,15 +425,14 @@ To connect an assistant:
 On the page that asks for the access, the user chooses "Nur lesen" (the default) or "Lesen und ändern", which also allows to issue documents.
 Assistants that were connected before this choice existed can only read, until they are connected again.
 
-The "KI-Assistenten" tab of the [debug page](#debug-page) lists the connected assistants of all users with their last use and whether they may change data, and disconnects them.
-It needs the optional login of the [system administrator](../README.md#roles).
-Without it, only a new password of the user, a new `MCP_SECRET` or 30 days without use end the access.
+The "KI-Assistenten" tab of the [debug page](#debug-page) lists the connected assistants of all users and disconnects them.
+It needs the optional login of the [system administrator](../README.md#roles); without it, only a new password of the user, a new `MCP_SECRET` or 30 days without use end the access.
 
-One user can connect several assistants, so the log names each one with the start of its id, which the debug page shows too:
+The log names each assistant with the start of its id, which the debug page shows too, but never what was searched for or saved:
 
-- `/api/logs?grep=Tool%20` lists each use of a tool, e.g. `Tool search_clients for <user> via "Claude" (3f2a91c4)`, but not what was searched for.
-  A tool that changed data has a second line with the record, e.g. `Tool update_order for <user> via "Claude" (3f2a91c4) saved A12 (status, title)`, which names the fields but not their values; `/api/logs?grep=saved%20` lists only these.
-- `/api/logs?grep=rejected:` lists the calls that the app refused, with the reason, e.g. `Tool get_order for <user> via "Claude" (3f2a91c4) rejected: ENTITY_NOT_FOUND`.
+- `/api/logs?grep=Tool%20` lists each use of a tool, e.g. `Tool search_clients for <user> via "Claude" (3f2a91c4)`.
+- `/api/logs?grep=saved%20` lists the changes, e.g. `Tool update_order for <user> via "Claude" (3f2a91c4) saved A12 (status, title)`.
+- `/api/logs?grep=rejected:` lists the calls that the app refused, with the reason.
 - `/api/logs?grep=assistant%20%22` lists when an assistant was connected, got new tokens or was disconnected.
 - `/api/logs?grep=3f2a91c4` lists everything about one assistant.
 

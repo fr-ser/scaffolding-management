@@ -121,10 +121,25 @@ A new offer, invoice, credit note or overdue notice gets the first free number o
 So the number of a deleted document is used again by the next one.
 This is intended and agreed with the company: the numbers of a month then have no gaps.
 
+### Deleting orders
+
+An order can only be deleted once it has no documents.
+Its attachments are deleted with it, because the next new order gets the same ID if the deleted order was the latest one.
+Dropbox keeps deleted files for a while, so they can be restored there.
+
 ### Statuses
 
 The users set the statuses by hand, with one exception: issuing sets the status of an offer to "Ausgestellt" and that of an invoice to "Ausstehend", if it is still "-".
 Any other status stays, and deleting a document changes no status.
+
+### Overdue
+
+The report "Überfällige Unteraufträge" and the weekly email about overdue items use the same rule:
+
+- An offer is overdue if its status is "Ausgestellt" and its last day of validity has passed.
+- An invoice is overdue if its status is "Ausstehend" and its payment target has passed.
+  With the status "Gemahnt" it is not, as its overdue notice takes its place.
+- An overdue notice is overdue if its payment status is "Ausstehend" or "Teilweise bezahlt" and its payment target has passed.
 
 ### Automatic rental note
 
