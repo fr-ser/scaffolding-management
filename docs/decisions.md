@@ -119,7 +119,7 @@ The log names the changed record and fields, but not the values, because these c
 
 ## ADR-011: Separate accesses for coding assistants and chat assistants
 
-**Date:** 2026-12-30
+**Date:** 2026-12-30 (replaced by ADR-013)
 
 **Decision:** There are two accesses for AI, each for its own use:
 
@@ -136,7 +136,7 @@ The separation is about the intended use: Claude Code can connect over MCP too, 
 
 ## ADR-012: The diagnostics user gets only what MCP does not offer
 
-**Date:** 2026-12-31
+**Date:** 2026-12-31 (replaced by ADR-013)
 
 **Decision:** The diagnostics user may only use a fixed list of endpoints: the debug tools, and the attachments, which MCP does not offer.
 All other endpoints and the web interface are refused.
@@ -148,3 +148,19 @@ Two ways to the same data are harder to control, and an endpoint was open to the
 **Consequences:** A new endpoint is closed to the diagnostics user until it is added to the list.
 SQL queries can still read every table, because problems of the data cannot be found without them, so this is no protection of the data from someone who knows the password.
 The old variables are ignored: the app starts with them, but without the diagnostics user.
+
+## ADR-013: Logs and SQL queries over MCP instead of a diagnostics user
+
+**Date:** 2027-01-01
+
+**Decision:** There is no diagnostics user anymore.
+AI assistants that the system administrator connected can read the logs and run read-only SQL queries with the MCP tools `read_logs` and `query_database`.
+The fail2ban status and the database overview stay on the debug page only.
+
+**Context:** Coding assistants can connect over MCP like chat assistants, so a second access for them was one more password to protect.
+An assistant over MCP gets its own access instead of a password, which the system administrator can end at any time, and the log names the assistant for each call.
+
+**Consequences:** SQL queries are only for ad hoc questions, such as a one-off report or a problem in the data, never for the daily work, as the tables do not show the rules of the business; the description of the tool tells the assistant so.
+The logs contain text that strangers chose, such as the addresses of their requests, which could try to instruct the assistant, so an assistant for investigating problems is best connected only for reading.
+No assistant can read the attachments of orders anymore.
+The `DIAGNOSTICS_*` variables are ignored.

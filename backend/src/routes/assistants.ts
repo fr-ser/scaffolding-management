@@ -18,6 +18,7 @@ import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import { findDocuments } from "@/helpers/documents";
 import { logWarn } from "@/helpers/logging";
+import { LogFilePaths } from "@/helpers/readLogs";
 import { renderSinglePDF } from "@/pdf/documentPDF";
 import {
   ApprovalPayload,
@@ -55,7 +56,10 @@ const notFound: express.RequestHandler = (_req, _res, next) =>
  * Without `oauthServer` the access is off and everything answers 404, not the 401 of the Basic Auth,
  * so that assistants that were connected before do not go on trying.
  */
-export function getAssistantsRouter(oauthServer: OAuthServer | undefined): express.Router {
+export function getAssistantsRouter(
+  oauthServer: OAuthServer | undefined,
+  logFilePaths: LogFilePaths,
+): express.Router {
   const router = express.Router();
   if (!oauthServer) {
     router.all(
@@ -125,7 +129,7 @@ export function getAssistantsRouter(oauthServer: OAuthServer | undefined): expre
     },
   );
 
-  const handleMcp = getMcpHandler(oauthServer);
+  const handleMcp = getMcpHandler(oauthServer, logFilePaths);
   router.all(
     MCP_PATH,
     async (req: express.Request, res: express.Response, next: express.NextFunction) => {

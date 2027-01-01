@@ -4,13 +4,13 @@ import { parseMcpConfig, parseOptionalUser } from "@/config";
 
 describe("parseOptionalUser", () => {
   const otherUserNames = ["admin", "partner"];
-  const variables = { name: "DIAGNOSTICS_USERNAME", password: "DIAGNOSTICS_PASSWORD" };
+  const variables = { name: "USER_SYSADMIN_NAME", password: "USER_SYSADMIN_PASSWORD" };
 
   test("is optional", () => {
     expect(parseOptionalUser({}, variables, otherUserNames)).toBeUndefined();
     expect(
       parseOptionalUser(
-        { DIAGNOSTICS_USERNAME: "", DIAGNOSTICS_PASSWORD: "" },
+        { USER_SYSADMIN_NAME: "", USER_SYSADMIN_PASSWORD: "" },
         variables,
         otherUserNames,
       ),
@@ -20,7 +20,7 @@ describe("parseOptionalUser", () => {
   test("returns the configured user", () => {
     expect(
       parseOptionalUser(
-        { DIAGNOSTICS_USERNAME: "dev", DIAGNOSTICS_PASSWORD: "secret" },
+        { USER_SYSADMIN_NAME: "dev", USER_SYSADMIN_PASSWORD: "secret" },
         variables,
         otherUserNames,
       ),
@@ -29,21 +29,21 @@ describe("parseOptionalUser", () => {
 
   test("fails if only one of the variables is set", () => {
     expect(() =>
-      parseOptionalUser({ DIAGNOSTICS_USERNAME: "dev" }, variables, otherUserNames),
-    ).toThrow("DIAGNOSTICS_USERNAME and DIAGNOSTICS_PASSWORD must be set together");
+      parseOptionalUser({ USER_SYSADMIN_NAME: "dev" }, variables, otherUserNames),
+    ).toThrow("USER_SYSADMIN_NAME and USER_SYSADMIN_PASSWORD must be set together");
     expect(() =>
-      parseOptionalUser({ DIAGNOSTICS_PASSWORD: "secret" }, variables, otherUserNames),
-    ).toThrow("DIAGNOSTICS_USERNAME and DIAGNOSTICS_PASSWORD must be set together");
+      parseOptionalUser({ USER_SYSADMIN_PASSWORD: "secret" }, variables, otherUserNames),
+    ).toThrow("USER_SYSADMIN_NAME and USER_SYSADMIN_PASSWORD must be set together");
   });
 
   test("fails if the name belongs to another user", () => {
     expect(() =>
       parseOptionalUser(
-        { DIAGNOSTICS_USERNAME: "admin", DIAGNOSTICS_PASSWORD: "secret" },
+        { USER_SYSADMIN_NAME: "admin", USER_SYSADMIN_PASSWORD: "secret" },
         variables,
         otherUserNames,
       ),
-    ).toThrow("DIAGNOSTICS_USERNAME must differ");
+    ).toThrow("USER_SYSADMIN_NAME must differ");
   });
 });
 

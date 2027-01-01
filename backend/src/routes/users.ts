@@ -27,7 +27,6 @@ usersRouter.post("/logout", (req: express.Request, res: express.Response) => {
  * Logs the device the user works on, which the frontend sends once per page load,
  * and keeps it as the latest page load of the user for the debug page.
  * Basic Auth has no sign-in request, so a page load is the closest to the start of a session.
- * It stores data, so the diagnostics user may not use it.
  */
 usersRouter.post(
   "/device",

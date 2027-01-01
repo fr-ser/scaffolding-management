@@ -95,7 +95,6 @@ describe("DebugView", () => {
   });
 
   it("shows nothing but a note to users without the debug page", () => {
-    // e.g. the diagnostics user, which may read the logs only through the API
     const wrapper = mountView(
       Object.values(UserPermissions).filter(
         (permission) => permission !== UserPermissions.DEBUG_PAGE_VIEW,

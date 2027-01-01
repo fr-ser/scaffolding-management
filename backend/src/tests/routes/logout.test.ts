@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { DIAGNOSTICS_USER, USER_EMPLOYEE_NAME } from "@/config";
+import { USER_EMPLOYEE_NAME } from "@/config";
 import { getRequest, useTestApp } from "@/tests/api-utils";
 
 const LOGGED_OUT_COOKIE = "logged_out=1";
@@ -43,13 +43,5 @@ describe("Logout", () => {
 
   test("lets the API requests of the page pass", async () => {
     expect((await fetchWithLoggedOutCookie("api/users")).status).toBe(200);
-  });
-
-  test("is not needed by the diagnostics user", async () => {
-    const response = await app.send("api/users/logout", {
-      method: "POST",
-      userName: DIAGNOSTICS_USER!.name,
-    });
-    expect(response.status).toBe(403);
   });
 });

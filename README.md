@@ -43,18 +43,11 @@ Chrome on Android closes the login prompt when the user switches to another app,
 | Invoicing            | `USER_INVOICING_NAME`, `USER_INVOICING_PASSWORD` | Offers, invoices, credit notes and overdue notices with their documents and emails, editing orders                            |
 | Employee             | `USER_EMPLOYEE_NAME`, `USER_EMPLOYEE_PASSWORD`   | Only looking at clients and orders                                                                                            |
 | System administrator | `USER_SYSADMIN_NAME`, `USER_SYSADMIN_PASSWORD`   | Everything Admin may, plus the logs, SQL queries, the debug page and the connected [AI assistants](#ai-assistants) (optional) |
-| Diagnostics user     | `DIAGNOSTICS_USERNAME`, `DIAGNOSTICS_PASSWORD`   | Only the debug tools and attachments for investigating problems, through the API (optional)                                   |
 
 - Invoicing may neither create nor delete orders, nor edit clients, articles or attachments, and does not see the article list.
-- The debug tools are for running the app, not for the business: only the system administrator and the diagnostics user may read the logs (`/api/logs`) and the fail2ban status (`/api/fail2ban`) and query the database (`/api/sql`, `/api/database`).
-  In the UI only the system administrator sees the debug page.
+- The debug tools are for running the app, not for the business: only the system administrator may read the logs and the fail2ban status and query the database, on the debug page or, for the logs and SQL queries, through an [AI assistant](#ai-assistants).
 - Admin, Partner, Invoicing and the system administrator may connect [AI assistants](#ai-assistants) with their own login.
-- The diagnostics user is a technical login for investigating problems in production through the API, for developers and coding assistants with a shell, such as Claude Code.
-  It has only what [AI assistants](#ai-assistants) do not get over MCP: the logs, the fail2ban status, the database overview and SQL queries, and the attachments of orders.
-  Everything else is refused, including the web interface and the lists of clients, orders, articles and documents.
-  It cannot change data, send emails or upload files.
-  SQL queries can still read every table, so its password gives access to all data.
-- The two optional logins are off unless both of their variables are set.
+- The system administrator is optional: the login is off unless both of its variables are set.
   The app does not start with only one of them, or if two logins share a name.
 
 See [Configuration](DEVELOPMENT.md#configuration) for the login variables and [deployment/README.md](deployment/README.md#logs-and-data-without-ssh) for the debug tools.
@@ -63,7 +56,6 @@ See [Configuration](DEVELOPMENT.md#configuration) for the login variables and [d
 
 Users can connect Claude and other assistants that support MCP (Model Context Protocol) to the app, if it is [turned on](deployment/README.md#ai-assistants-over-mcp).
 The assistant can then answer questions about clients, orders, offers, invoices, credit notes, overdue notices and articles.
-The [diagnostics user](#roles) is something else: a technical login for coding assistants and developers that investigate problems of the app.
 The reasons for the rules below are in [docs/decisions.md](docs/decisions.md).
 
 ### Access
@@ -71,7 +63,10 @@ The reasons for the rules below are in [docs/decisions.md](docs/decisions.md).
 - When connecting it, the user chooses whether it may only read, which is the default, or also create and change data and issue documents.
   To change the choice later, the user connects the assistant again.
 - It may read what the user who connected it may see and change what that user may change, so an assistant of Invoicing has no access to the article list and cannot create orders.
-- Employee and the diagnostics user cannot connect an assistant.
+- An assistant of the system administrator may also read the logs and run read-only SQL queries, which can read every table.
+  This is also the way for coding assistants, such as Claude Code, to investigate problems of the app.
+  SQL queries are only for ad hoc questions, such as a one-off report or a problem in the data; for the daily work the assistant is told to use its other tools.
+- Employee cannot connect an assistant.
 - Only the system administrator sees and disconnects the connected assistants of all users, on the debug page.
 - An assistant loses its access when the password of the user changes, or when it has not been used for 30 days.
 
@@ -106,7 +101,7 @@ The reasons for the rules below are in [docs/decisions.md](docs/decisions.md).
 
 - Everything the assistant reads goes to its provider, including the personal data of the clients.
   The app says so before the user allows the access.
-- It sees neither attachments nor logs.
+- It does not see the attachments of orders, and only an assistant of the system administrator sees the logs.
 
 ## Business rules
 
