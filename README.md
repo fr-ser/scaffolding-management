@@ -70,7 +70,8 @@ The reasons for the rules below are in [docs/decisions.md](docs/decisions.md).
 - When connecting it, the user chooses whether it may only read, which is the default, or also create and change data and issue documents.
   To change the choice later, the user connects the assistant again.
 - It may read what the user who connected it may see and change what that user may change, so an assistant of Invoicing has no access to the article list and cannot create orders.
-- An assistant of the system administrator may also run read-only SQL queries to investigate problems of the app, which can read every table.
+- An assistant of the system administrator may also run read-only SQL queries, which can read every table.
+  They are only for ad hoc questions, such as a one-off report or a problem in the data; for the daily work the assistant is told to use its other tools.
 - Employee and the diagnostics user cannot connect an assistant.
 - Only the system administrator sees and disconnects the connected assistants of all users, on the debug page.
 - An assistant loses its access when the password of the user changes, or when it has not been used for 30 days.
