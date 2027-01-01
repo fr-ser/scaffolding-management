@@ -2,7 +2,6 @@ import express from "express";
 import basicAuth from "express-basic-auth";
 
 import {
-  DIAGNOSTICS_USER,
   SYSADMIN_USER,
   USER_ADMIN_NAME,
   USER_ADMIN_PASSWORD,
@@ -38,9 +37,7 @@ interface User {
 
 /**
  * The roles are documented in the README; keep it in step.
- * Only the system administrator and the diagnostics user may use the debug endpoints
- * (`LOGS_VIEW`, `DATABASE_OVERVIEW_VIEW`).
- * Only the system administrator sees the debug page and runs SQL queries (`DATABASE_QUERY`), there or over MCP.
+ * Only the system administrator may use the debug tools (`DATABASE_QUERY`, `DEBUG_PAGE_VIEW`, `LOGS_VIEW`), on the debug page and over MCP.
  */
 export const USERS: Record<string, User> = {
   [USER_ADMIN_NAME]: {
@@ -73,18 +70,10 @@ export const USERS: Record<string, User> = {
       permissions: [
         ...adminPermissions,
         UserPermissions.ASSISTANTS_MANAGE,
-        UserPermissions.DATABASE_OVERVIEW_VIEW,
         UserPermissions.DATABASE_QUERY,
         UserPermissions.DEBUG_PAGE_VIEW,
         UserPermissions.LOGS_VIEW,
       ],
-    },
-  }),
-  // the diagnostics user: for investigating problems through the API; limited further by `diagnosticsGuard`
-  ...(DIAGNOSTICS_USER && {
-    [DIAGNOSTICS_USER.name]: {
-      password: DIAGNOSTICS_USER.password,
-      permissions: [UserPermissions.DATABASE_OVERVIEW_VIEW, UserPermissions.LOGS_VIEW],
     },
   }),
 };
@@ -102,43 +91,4 @@ export function checkPermissionMiddleware(requiredPermission: UserPermissions) {
       res.status(403).send("Forbidden");
     } else next();
   };
-}
-
-/**
- * All endpoints that the diagnostics user may use; the guard rejects everything else, including the web interface.
- * Business data that AI assistants can read over MCP does not belong here (see ADR-012 in docs/decisions.md),
- * and neither does an endpoint that changes data, sends emails or uploads files.
- * A GET endpoint also allows HEAD. The handler still checks its permission.
- */
-const DIAGNOSTICS_ENDPOINTS = [
-  { method: "GET", path: /^\/api\/users$/ },
-  { method: "GET", path: /^\/api\/logs$/ },
-  { method: "GET", path: /^\/api\/fail2ban\/status$/ },
-  { method: "GET", path: /^\/api\/database\/(overview|last-page-loads)$/ },
-  // MCP does not offer the attachments
-  { method: "GET", path: /^\/api\/orders\/[^/]+\/attachments$/ },
-];
-
-function isDiagnosticsEndpoint(req: express.Request) {
-  const method = req.method === "HEAD" ? "GET" : req.method;
-  // Express routing ignores a trailing slash
-  const path = req.path.replace(/(?<=.)\/$/, "");
-  return DIAGNOSTICS_ENDPOINTS.some(
-    (endpoint) => endpoint.method === method && endpoint.path.test(path),
-  );
-}
-
-/**
- * Allows the diagnostics user only the `DIAGNOSTICS_ENDPOINTS`.
- * It runs after the basic auth, which sets the user; requests without a user pass through.
- */
-export function diagnosticsGuard(
-  req: express.Request,
-  res: express.Response,
-  next: express.NextFunction,
-) {
-  const user = (req as Partial<basicAuth.IBasicAuthedRequest>).auth?.user;
-  if (user !== undefined && user === DIAGNOSTICS_USER?.name && !isDiagnosticsEndpoint(req)) {
-    res.status(403).send("Forbidden");
-  } else next();
 }

@@ -15,11 +15,8 @@ export enum UserPermissions {
   ASSISTANTS_MANAGE = "ASSISTANTS_MANAGE",
   ATTACHMENTS_EDIT = "ATTACHMENTS_EDIT",
   CLIENTS_EDIT = "CLIENTS_EDIT",
-  /** See how many records there are and who used the app last, without their data. */
-  DATABASE_OVERVIEW_VIEW = "DATABASE_OVERVIEW_VIEW",
-  /** Run read-only SQL queries, which can read every table, on the debug page or through an AI assistant. */
   DATABASE_QUERY = "DATABASE_QUERY",
-  /** Only shows the debug page in the frontend; its endpoints check the permissions of their own data. */
+  /** Only shows the debug page in the frontend; its endpoints check `LOGS_VIEW` and `DATABASE_QUERY`. */
   DEBUG_PAGE_VIEW = "DEBUG_PAGE_VIEW",
   DOCUMENTS_EDIT = "DOCUMENTS_EDIT",
   DOCUMENTS_SEND_EMAIL = "DOCUMENTS_SEND_EMAIL",

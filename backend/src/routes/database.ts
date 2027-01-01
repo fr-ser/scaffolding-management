@@ -44,7 +44,7 @@ export const databaseRouter = express.Router();
 /** Shows when a row of each major entity was last created or changed, e.g. to check that the app is in use. */
 databaseRouter.get(
   "/overview",
-  checkPermissionMiddleware(UserPermissions.DATABASE_OVERVIEW_VIEW),
+  checkPermissionMiddleware(UserPermissions.DATABASE_QUERY),
   async (_req: express.Request, res: express.Response<DatabaseOverviewEntry[]>) => {
     const dataSource = getAppDataSource();
     const overview = await Promise.all(
@@ -73,7 +73,7 @@ databaseRouter.get(
  */
 databaseRouter.get(
   "/last-page-loads",
-  checkPermissionMiddleware(UserPermissions.DATABASE_OVERVIEW_VIEW),
+  checkPermissionMiddleware(UserPermissions.DATABASE_QUERY),
   async (_req: express.Request, res: express.Response<LastPageLoadEntry[]>) => {
     const dataSource = getAppDataSource();
     const [pageLoads, connections] = await Promise.all([

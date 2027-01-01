@@ -1,4 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
+import { mkdtempSync } from "node:fs";
+import { rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 
 import {
   type ClientOptions,
@@ -11,11 +15,10 @@ import {
   UnauthorizedError,
 } from "@modelcontextprotocol/client";
 import { In } from "typeorm";
-import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 
 import { signToken } from "@/assistants/signedToken";
 import {
-  DIAGNOSTICS_USER,
   MCP_CONFIG,
   SYSADMIN_USER,
   USER_ADMIN_NAME,
@@ -229,7 +232,12 @@ afterEach(() => {
 const setClock = (now: number) => vi.useFakeTimers({ toFake: ["Date"], now });
 
 describe("tools of AI assistants", () => {
-  const app = useTestApp();
+  const logDirectory = mkdtempSync(path.join(os.tmpdir(), "assistant-logs-test-"));
+  const logFilePath = path.join(logDirectory, "app.log");
+  const cronLogFilePath = path.join(logDirectory, "cron.log");
+  const app = useTestApp({ logFilePath, cronLogFilePath });
+
+  afterAll(() => rm(logDirectory, { recursive: true }));
 
   const SHARED_TOOLS = [
     "get_client",
@@ -255,8 +263,8 @@ describe("tools of AI assistants", () => {
   test.each([
     [USER_ADMIN_NAME, [...SHARED_TOOLS, "search_articles"]],
     [USER_PARTNER_NAME, [...SHARED_TOOLS, "search_articles"]],
-    // may also query the database, like on the debug page
-    [SYSADMIN_USER!.name, [...SHARED_TOOLS, "search_articles", "query_database"]],
+    // may also query the database and read the logs, like on the debug page
+    [SYSADMIN_USER!.name, [...SHARED_TOOLS, "search_articles", "query_database", "read_logs"]],
     // may not see the price list
     [USER_INVOICING_NAME, SHARED_TOOLS],
   ])("only read, and only what %s may see", async (userName, expectedTools) => {
@@ -582,6 +590,77 @@ describe("tools of AI assistants", () => {
       await expect(
         client.callTool({ name: "query_database", arguments: { sql: "SELECT 1" } }),
       ).rejects.toThrow("query_database");
+      await client.close();
+    });
+  });
+
+  describe("Logs", () => {
+    const write = (logLines: string[], cronLines: string[] = []) =>
+      Promise.all([
+        writeFile(logFilePath, logLines.map((line) => `${line}\n`).join("")),
+        writeFile(cronLogFilePath, cronLines.map((line) => `${line}\n`).join("")),
+      ]);
+
+    test("return the filtered lines of the app and the cron jobs", async () => {
+      const [start, request, failure] = [
+        "2026-01-01T10:00:00.000Z INFO  Starting application",
+        "2026-01-01T10:00:02.000Z INFO  GET /api/clients 500",
+        "2026-01-01T10:00:03.000Z ERROR Something failed",
+      ];
+      await write([start, request, failure], ["2026-01-01T10:00:01.000Z ERROR Backup failed"]);
+      const cronFailure = "2026-01-01T10:00:01.000Z ERROR [cron] Backup failed";
+      const { client, call } = await connectMcpClient(app, SYSADMIN_USER!.name);
+      const read = (input: Record<string, unknown>) => call("read_logs", input);
+
+      expect(await read({})).toEqual({
+        totalCount: 4,
+        lines: [start, cronFailure, request, failure],
+      });
+      expect(await read({ level: "error" })).toEqual({
+        totalCount: 2,
+        lines: [cronFailure, failure],
+      });
+      expect(await read({ level: "error", source: "app", context: 1 })).toEqual({
+        totalCount: 2,
+        lines: [request, failure],
+      });
+      expect(await read({ grep: "FAILED", ignoreCase: true, exclude: "cron" })).toEqual({
+        totalCount: 1,
+        lines: [failure],
+      });
+      expect(await read({ grep: "nothing like this" })).toEqual({ totalCount: 0, lines: [] });
+      await client.close();
+    });
+
+    test("return only the last lines and say how many there are", async () => {
+      await write(
+        Array.from({ length: 150 }, (_, index) => `2026-01-01T10:00:00.000Z INFO  ${index}`),
+      );
+      const { client, call } = await connectMcpClient(app, SYSADMIN_USER!.name);
+
+      const latest = await call("read_logs", {});
+      expect(latest.totalCount).toBe(150);
+      expect(latest.lines).toHaveLength(100);
+      expect(latest.lines.at(-1)).toMatch(/ 149$/);
+      expect((await call("read_logs", { tail: 1 })).lines).toEqual([latest.lines.at(-1)]);
+      await client.close();
+    });
+
+    test("explain what is wrong with a regular expression", async () => {
+      await write(["a".repeat(50) + "!"]);
+      const { client, call } = await connectMcpClient(app, SYSADMIN_USER!.name);
+      expect(await call("read_logs", { grep: "(" })).toBe("Invalid regular expression in 'grep'");
+      expect(await call("read_logs", { grep: "(a+)+$" })).toBe(
+        "The regular expression in 'grep' takes too long",
+      );
+      await client.close();
+    });
+
+    test("do not work for an assistant of another user", async () => {
+      const { client } = await connectMcpClient(app, USER_ADMIN_NAME, true);
+      await expect(client.callTool({ name: "read_logs", arguments: {} })).rejects.toThrow(
+        "read_logs",
+      );
       await client.close();
     });
   });
@@ -1396,16 +1475,15 @@ describe("login of AI assistants", () => {
       expect(response.status).toBe(401);
     });
 
-    test("is not open to the employee and the diagnostics user", async () => {
+    test("is not open to the employee", async () => {
       const clientId = await getClientId();
-      for (const userName of [USER_EMPLOYEE_NAME, DIAGNOSTICS_USER!.name]) {
-        expect((await authorize(clientId, {}, userName)).status, userName).toBe(403);
-        const description = await app.send("api/oauth/authorization", {
-          userName,
-          params: getAuthorizationRequest(clientId),
-        });
-        expect(description.status, userName).toBe(403);
-      }
+      const userName = USER_EMPLOYEE_NAME;
+      expect((await authorize(clientId, {}, userName)).status).toBe(403);
+      const description = await app.send("api/oauth/authorization", {
+        userName,
+        params: getAuthorizationRequest(clientId),
+      });
+      expect(description.status).toBe(403);
     });
 
     test.each([
@@ -1625,7 +1703,6 @@ describe("login of AI assistants", () => {
         USER_PARTNER_NAME,
         USER_INVOICING_NAME,
         USER_EMPLOYEE_NAME,
-        DIAGNOSTICS_USER!.name,
       ]) {
         expect((await app.send(connectionsUrl, { userName: otherName })).status).toBe(403);
         const response = await app.send(connectionUrl, { method: "DELETE", userName: otherName });

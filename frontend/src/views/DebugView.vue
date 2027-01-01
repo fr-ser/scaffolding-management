@@ -19,17 +19,14 @@ const { t } = useI18n();
 const userStore = useUserStore();
 const canViewPage = computed(() => userStore.permissions.includes(UserPermissions.DEBUG_PAGE_VIEW));
 const canViewLogs = computed(() => userStore.permissions.includes(UserPermissions.LOGS_VIEW));
-const canViewActivity = computed(() =>
-  userStore.permissions.includes(UserPermissions.DATABASE_OVERVIEW_VIEW),
-);
 const canQueryDatabase = computed(() =>
   userStore.permissions.includes(UserPermissions.DATABASE_QUERY),
 );
 const canManageAssistants = computed(() =>
   userStore.permissions.includes(UserPermissions.ASSISTANTS_MANAGE),
 );
-// the activity is the overview, so the page opens with it
-const firstTab = computed(() => (canViewActivity.value ? "activity" : "logs"));
+// the activity is the overview, so the page opens with it; it needs the database
+const firstTab = computed(() => (canQueryDatabase.value ? "activity" : "logs"));
 </script>
 
 <template>
@@ -39,14 +36,14 @@ const firstTab = computed(() => (canViewActivity.value ? "activity" : "logs"));
     <!-- not lazy: the inputs and results of a tab stay when switching -->
     <Tabs v-else :value="firstTab">
       <TabList>
-        <Tab v-if="canViewActivity" value="activity">{{ t("debug.tabs.activity") }}</Tab>
+        <Tab v-if="canQueryDatabase" value="activity">{{ t("debug.tabs.activity") }}</Tab>
         <Tab value="logs">{{ t("debug.tabs.logs") }}</Tab>
         <Tab v-if="canViewLogs" value="fail2ban">{{ t("debug.tabs.fail2ban") }}</Tab>
         <Tab v-if="canQueryDatabase" value="sql">{{ t("debug.tabs.sql") }}</Tab>
         <Tab v-if="canManageAssistants" value="assistants">{{ t("debug.tabs.assistants") }}</Tab>
       </TabList>
       <TabPanels>
-        <TabPanel v-if="canViewActivity" value="activity">
+        <TabPanel v-if="canQueryDatabase" value="activity">
           <ActivityOverview />
         </TabPanel>
         <TabPanel value="logs">

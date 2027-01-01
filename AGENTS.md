@@ -96,25 +96,17 @@ Every user logs in with HTTP Basic Auth; users and passwords are configured via 
 The roles and what they may do are documented in "Roles" in `README.md`: update it when permissions change.
 The debug tools (logs, database queries, debug page) are for running the app, not for the business, so the business roles do not get their permissions.
 
-The optional diagnostics user (`DIAGNOSTICS_*`) is a technical API login for developers and coding agents to investigate problems in production.
-The global `diagnosticsGuard` (`authorization.ts`) allows it only the `DIAGNOSTICS_ENDPOINTS`: what the MCP tools do not offer, such as the logs and attachments (ADR-012).
-Rules for every endpoint:
-
-- A GET endpoint must never change data (nor send emails or upload files).
-- Add an endpoint to `DIAGNOSTICS_ENDPOINTS` only if it changes nothing and no MCP tool offers its data, with a comment at its handler if its method is not GET.
-  When a new MCP tool offers the data of a listed endpoint, remove the endpoint from the list.
+A GET endpoint must never change data (nor send emails or upload files).
 
 AI assistants of the users connect over MCP (`backend/src/assistants/`), with tokens of their own instead of the Basic Auth.
-Every MCP request is a POST that `diagnosticsGuard` does not see, so a tool that changes data must be registered through `addWriteTools`: it then exists only for assistants whose user allowed changes when connecting them.
+A tool that changes data must be registered through `addWriteTools`: it then exists only for assistants whose user allowed changes when connecting them.
 Every tool must check the same permission as the API endpoint with the same data.
-SQL queries are only for the system administrator, on the debug page and as the tool `query_database`, so that no other login reads every table (ADR-013).
+SQL queries and logs are only for the system administrator, on the debug page and as tools (`query_database`, `read_logs`); coding agents investigate problems in production with these tools too (ADR-013).
 No tool may delete records or send emails, so these stay with the user; issuing documents is allowed, but a repeated call must not issue a second one.
 Queries that the API and the tools share are in `backend/src/queries/`, changes in `backend/src/mutations/`.
 A default or rule of a form in the web interface must hold for the tool that creates the same record too.
 An assistant knows the business only from the instructions and the tool descriptions, never from the READMEs.
 When a business rule, status, default or calculation changes, check whether these texts (`mcpServer.ts`, `writeTools.ts`, `items.ts`) still match and update them in the same change.
-
-The credentials of the diagnostics user belong in `.env.development` and `.env.test` (the backend tests use them), never in production env files.
 
 Security is layered around Basic Auth, so check the comments in `helpers/middleware.ts` before changing requests, responses or the request log:
 

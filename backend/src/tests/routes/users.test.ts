@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import {
-  DIAGNOSTICS_USER,
   SYSADMIN_USER,
   USER_ADMIN_NAME,
   USER_EMPLOYEE_NAME,
@@ -13,7 +12,6 @@ import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { apiError, getRequest, useTestApp } from "@/tests/api-utils";
 
 const DEBUG_PERMISSIONS = [
-  UserPermissions.DATABASE_OVERVIEW_VIEW,
   UserPermissions.DATABASE_QUERY,
   UserPermissions.DEBUG_PAGE_VIEW,
   UserPermissions.LOGS_VIEW,
@@ -37,25 +35,15 @@ describe("Users route", () => {
     );
   });
 
-  test("gives the diagnostics user the debug endpoints but neither SQL queries nor the debug page", async () => {
-    const permissions = await getPermissions(DIAGNOSTICS_USER!.name);
-    expect(permissions).toContain(UserPermissions.LOGS_VIEW);
-    expect(permissions).toContain(UserPermissions.DATABASE_OVERVIEW_VIEW);
-    expect(permissions).not.toContain(UserPermissions.DATABASE_QUERY);
-    expect(permissions).not.toContain(UserPermissions.DEBUG_PAGE_VIEW);
-  });
-
-  test("lets the office connect AI assistants, but not the employee and the diagnostics user", async () => {
+  test("lets the office connect AI assistants, but not the employee", async () => {
     for (const userName of [USER_ADMIN_NAME, USER_PARTNER_NAME, USER_INVOICING_NAME]) {
       const permissions = await getPermissions(userName);
       expect(permissions).toContain(UserPermissions.ASSISTANTS_CONNECT);
       expect(permissions).not.toContain(UserPermissions.ASSISTANTS_MANAGE);
     }
-    for (const userName of [USER_EMPLOYEE_NAME, DIAGNOSTICS_USER!.name]) {
-      const permissions = await getPermissions(userName);
-      expect(permissions).not.toContain(UserPermissions.ASSISTANTS_CONNECT);
-      expect(permissions).not.toContain(UserPermissions.ASSISTANTS_MANAGE);
-    }
+    const permissions = await getPermissions(USER_EMPLOYEE_NAME);
+    expect(permissions).not.toContain(UserPermissions.ASSISTANTS_CONNECT);
+    expect(permissions).not.toContain(UserPermissions.ASSISTANTS_MANAGE);
   });
 
   test("gives the business roles no debug permission", async () => {
@@ -184,17 +172,6 @@ describe("Device route", () => {
     expect(await pageLoads().find()).toEqual([
       expect.objectContaining({ device_type: null, os: null, browser: null, user_agent: null }),
     ]);
-  });
-
-  test("does not let the diagnostics user report the device, as it stores data", async () => {
-    vi.spyOn(console, "log").mockImplementation(() => {});
-    const response = await app.send("api/users/device", {
-      method: "POST",
-      userName: DIAGNOSTICS_USER!.name,
-      body: device,
-    });
-    expect(response.status).toBe(403);
-    expect(await pageLoads().count()).toBe(0);
   });
 
   test("rejects an invalid device", async () => {

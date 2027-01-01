@@ -6,7 +6,7 @@ import basicAuth from "express-basic-auth";
 import "source-map-support/register";
 
 import { OAuthServer } from "@/assistants/oauthServer";
-import { USERS, diagnosticsGuard } from "@/authorization";
+import { USERS } from "@/authorization";
 import {
   CRON_LOG_FILE_PATH,
   LOG_FILE_PATH,
@@ -27,6 +27,7 @@ import {
   requestLogger,
   timeoutCheck,
 } from "@/helpers/middleware";
+import { LogFilePaths } from "@/helpers/readLogs";
 import { articlesRouter } from "@/routes/articles";
 import { getAssistantsRouter, getOAuthRouter } from "@/routes/assistants";
 import { clientsRouter } from "@/routes/clients";
@@ -49,6 +50,10 @@ export function getApp(options?: {
 }) {
   const app = express();
   const mcpConfig = options?.mcpConfig === undefined ? MCP_CONFIG : options.mcpConfig;
+  const logFilePaths: LogFilePaths = {
+    app: options?.logFilePath ?? LOG_FILE_PATH,
+    cron: options?.cronLogFilePath ?? CRON_LOG_FILE_PATH,
+  };
   const oauthServer = mcpConfig ? new OAuthServer(mcpConfig) : undefined;
 
   app.use(timeoutCheck);
@@ -88,7 +93,7 @@ export function getApp(options?: {
 
   app.use(denyFraming);
   // before the basic auth: AI assistants have tokens of their own instead of the login of a user
-  app.use(getAssistantsRouter(oauthServer));
+  app.use(getAssistantsRouter(oauthServer, logFilePaths));
 
   app.use(crossSiteRequestGuard);
   // before the basic auth, as it rejects even valid credentials
@@ -107,8 +112,6 @@ export function getApp(options?: {
       ),
     }),
   );
-  // after the basic auth, which sets the user
-  app.use(diagnosticsGuard);
 
   app.use(express.json({ limit: "5mb" }));
   app.use(express.static(STATIC_FILE_ROOT));
@@ -117,13 +120,7 @@ export function getApp(options?: {
   app.use("/api/orders", ordersRouter);
   app.use("/api/articles", articlesRouter);
   app.use("/api/documents", documentsRouter);
-  app.use(
-    "/api/logs",
-    getLogsRouter({
-      app: options?.logFilePath ?? LOG_FILE_PATH,
-      cron: options?.cronLogFilePath ?? CRON_LOG_FILE_PATH,
-    }),
-  );
+  app.use("/api/logs", getLogsRouter(logFilePaths));
   app.use("/api/sql", sqlRouter);
   app.use("/api/database", databaseRouter);
   app.use("/api/fail2ban", fail2banRouter);
