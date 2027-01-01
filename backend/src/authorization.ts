@@ -39,7 +39,8 @@ interface User {
 /**
  * The roles are documented in the README; keep it in step.
  * Only the system administrator and the diagnostics user may use the debug endpoints
- * (`LOGS_VIEW`, `DATABASE_QUERY`), and only the system administrator sees the debug page.
+ * (`LOGS_VIEW`, `DATABASE_OVERVIEW_VIEW`).
+ * Only the system administrator sees the debug page and runs SQL queries (`DATABASE_QUERY`), there or over MCP.
  */
 export const USERS: Record<string, User> = {
   [USER_ADMIN_NAME]: {
@@ -72,6 +73,7 @@ export const USERS: Record<string, User> = {
       permissions: [
         ...adminPermissions,
         UserPermissions.ASSISTANTS_MANAGE,
+        UserPermissions.DATABASE_OVERVIEW_VIEW,
         UserPermissions.DATABASE_QUERY,
         UserPermissions.DEBUG_PAGE_VIEW,
         UserPermissions.LOGS_VIEW,
@@ -82,7 +84,7 @@ export const USERS: Record<string, User> = {
   ...(DIAGNOSTICS_USER && {
     [DIAGNOSTICS_USER.name]: {
       password: DIAGNOSTICS_USER.password,
-      permissions: [UserPermissions.DATABASE_QUERY, UserPermissions.LOGS_VIEW],
+      permissions: [UserPermissions.DATABASE_OVERVIEW_VIEW, UserPermissions.LOGS_VIEW],
     },
   }),
 };
@@ -113,7 +115,6 @@ const DIAGNOSTICS_ENDPOINTS = [
   { method: "GET", path: /^\/api\/logs$/ },
   { method: "GET", path: /^\/api\/fail2ban\/status$/ },
   { method: "GET", path: /^\/api\/database\/(overview|last-page-loads)$/ },
-  { method: "POST", path: /^\/api\/sql$/ },
   // MCP does not offer the attachments
   { method: "GET", path: /^\/api\/orders\/[^/]+\/attachments$/ },
 ];

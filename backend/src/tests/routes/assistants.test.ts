@@ -27,6 +27,7 @@ import { Article } from "@/db/entities/article";
 import { AssistantConnection } from "@/db/entities/assistant_connection";
 import { Client } from "@/db/entities/client";
 import { Offer } from "@/db/entities/offer";
+import { Order } from "@/db/entities/order";
 import { InvoiceItem } from "@/db/entities/order_items";
 import { ArticleKind, DocumentKind, PaymentStatus } from "@/global/types/appTypes";
 import { getBusinessDate } from "@/helpers/dates";
@@ -254,7 +255,8 @@ describe("tools of AI assistants", () => {
   test.each([
     [USER_ADMIN_NAME, [...SHARED_TOOLS, "search_articles"]],
     [USER_PARTNER_NAME, [...SHARED_TOOLS, "search_articles"]],
-    [SYSADMIN_USER!.name, [...SHARED_TOOLS, "search_articles"]],
+    // may also query the database, like on the debug page
+    [SYSADMIN_USER!.name, [...SHARED_TOOLS, "search_articles", "query_database"]],
     // may not see the price list
     [USER_INVOICING_NAME, SHARED_TOOLS],
   ])("only read, and only what %s may see", async (userName, expectedTools) => {
@@ -535,6 +537,44 @@ describe("tools of AI assistants", () => {
       totals: { net: 20, vat: 3.8, amountDue: 29.8 },
     });
     await client.close();
+  });
+
+  describe("SQL queries", () => {
+    test("return the columns and rows of a statement", async () => {
+      const order = await getOrder({ title: "Chimney" }, app.dataSource);
+      const { client, call } = await connectMcpClient(app, SYSADMIN_USER!.name);
+      expect(
+        await call("query_database", {
+          sql: `SELECT id, title FROM "order" WHERE id = '${order.id}'`,
+        }),
+      ).toEqual({ columns: ["id", "title"], rows: [[order.id, "Chimney"]], truncated: false });
+      await client.close();
+    });
+
+    test("cannot change data, also with write access, and explain what is wrong", async () => {
+      const order = await getOrder({ title: "Unchanged" }, app.dataSource);
+      const { client, call } = await connectMcpClient(app, SYSADMIN_USER!.name, true);
+      const run = (sql: string) => call("query_database", { sql });
+
+      expect(await run(`UPDATE "order" SET title = 'Changed'`)).toBe(
+        "Only statements that return rows are allowed (e.g. SELECT)",
+      );
+      expect(await run(`UPDATE "order" SET title = 'Changed' RETURNING id`)).toMatch(/readonly/);
+      expect(await run("SELECT 1; SELECT 2")).toMatch(/more than one statement/);
+      expect(await run("SELEKT 1")).toMatch(/syntax error/);
+      expect(
+        (await app.dataSource.getRepository(Order).findOneByOrFail({ id: order.id })).title,
+      ).toBe("Unchanged");
+      await client.close();
+    });
+
+    test("do not work for an assistant of another user", async () => {
+      const { client } = await connectMcpClient(app, USER_ADMIN_NAME, true);
+      await expect(
+        client.callTool({ name: "query_database", arguments: { sql: "SELECT 1" } }),
+      ).rejects.toThrow("query_database");
+      await client.close();
+    });
   });
 
   describe("PDF files", () => {

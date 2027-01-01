@@ -78,7 +78,17 @@ describe("DebugView", () => {
     expect(isVisible(wrapper.get("#sql-query").element.closest('[role="tabpanel"]')!)).toBe(true);
   });
 
-  it("hides the database tabs from users who may not query the database and shows the logs first", () => {
+  it("hides the SQL tab from users who may not query the database", () => {
+    const wrapper = mountView(
+      Object.values(UserPermissions).filter(
+        (permission) => permission !== UserPermissions.DATABASE_QUERY,
+      ),
+    );
+    expect(tabLabels(wrapper)).toEqual(["Aktivität", "Logs", "fail2ban", "KI-Assistenten"]);
+    expect(wrapper.find("#sql-query").exists()).toBe(false);
+  });
+
+  it("hides the database tabs from users who may see nothing of it and shows the logs first", () => {
     const wrapper = mountView([UserPermissions.DEBUG_PAGE_VIEW, UserPermissions.LOGS_VIEW]);
     expect(tabLabels(wrapper)).toEqual(["Logs", "fail2ban"]);
     expect(isVisible(wrapper.get("#logs-grep").element.closest('[role="tabpanel"]')!)).toBe(true);

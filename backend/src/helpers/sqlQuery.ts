@@ -1,5 +1,6 @@
 import Database from "better-sqlite3";
 
+import { getAppDataSource } from "@/db";
 import { ErrorCode, SqlQueryResult } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
 
@@ -24,7 +25,9 @@ function toApiError(error: unknown): unknown {
  * any statement that would write fails, including `DELETE ... RETURNING`.
  * There is no timeout, so a slow query blocks the server until it finishes.
  */
-export function runReadOnlyQuery(databasePath: string, sql: string): SqlQueryResult {
+export function queryAppDatabase(sql: string): SqlQueryResult {
+  // the file of the app's own connection, which tests point to a temporary database
+  const databasePath = getAppDataSource().options.database as string;
   const db = new Database(databasePath, { readonly: true, fileMustExist: true });
   try {
     let statement: Database.Statement<unknown[], unknown[]>;

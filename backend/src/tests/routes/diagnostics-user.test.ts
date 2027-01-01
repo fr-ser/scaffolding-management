@@ -54,7 +54,10 @@ describe("Diagnostics user", () => {
       expect((await request(url, "GET")).status, url).toBe(200);
     }
     expect((await request("api/logs", "HEAD")).status).toBe(200);
-    expect((await request("api/sql", "POST", { sql: "SELECT 1" })).status).toBe(200);
+  });
+
+  test("cannot query the database, which only the system administrator may", async () => {
+    expect((await request("api/sql", "POST", { sql: "SELECT 1" })).status).toBe(403);
   });
 
   test("can get the attachments, which MCP does not offer", async () => {

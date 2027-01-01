@@ -97,7 +97,7 @@ The roles and what they may do are documented in "Roles" in `README.md`: update 
 The debug tools (logs, database queries, debug page) are for running the app, not for the business, so the business roles do not get their permissions.
 
 The optional diagnostics user (`DIAGNOSTICS_*`) is a technical API login for developers and coding agents to investigate problems in production.
-The global `diagnosticsGuard` (`authorization.ts`) allows it only the `DIAGNOSTICS_ENDPOINTS`: what the MCP tools do not offer, such as the logs, SQL and attachments (ADR-012).
+The global `diagnosticsGuard` (`authorization.ts`) allows it only the `DIAGNOSTICS_ENDPOINTS`: what the MCP tools do not offer, such as the logs and attachments (ADR-012).
 Rules for every endpoint:
 
 - A GET endpoint must never change data (nor send emails or upload files).
@@ -107,6 +107,7 @@ Rules for every endpoint:
 AI assistants of the users connect over MCP (`backend/src/assistants/`), with tokens of their own instead of the Basic Auth.
 Every MCP request is a POST that `diagnosticsGuard` does not see, so a tool that changes data must be registered through `addWriteTools`: it then exists only for assistants whose user allowed changes when connecting them.
 Every tool must check the same permission as the API endpoint with the same data.
+SQL queries are only for the system administrator, on the debug page and as the tool `query_database`, so that no other login reads every table (ADR-013).
 No tool may delete records or send emails, so these stay with the user; issuing documents is allowed, but a repeated call must not issue a second one.
 Queries that the API and the tools share are in `backend/src/queries/`, changes in `backend/src/mutations/`.
 A default or rule of a form in the web interface must hold for the tool that creates the same record too.

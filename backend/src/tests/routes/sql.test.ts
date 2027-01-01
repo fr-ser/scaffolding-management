@@ -36,11 +36,9 @@ describe("SQL route", () => {
     expect(response.status).toBe(401);
   });
 
-  test("is allowed only for the system administrator and the diagnostics user", async () => {
-    for (const userName of [SYSADMIN_USER!.name, DIAGNOSTICS_USER!.name]) {
-      expect((await runSql("SELECT 1", userName)).status, userName).toBe(200);
-    }
-    for (const userName of [USER_ADMIN_NAME, USER_EMPLOYEE_NAME]) {
+  test("is allowed only for the system administrator", async () => {
+    expect((await runSql("SELECT 1")).status).toBe(200);
+    for (const userName of [USER_ADMIN_NAME, USER_EMPLOYEE_NAME, DIAGNOSTICS_USER!.name]) {
       expect((await runSql("SELECT 1", userName)).status, userName).toBe(403);
     }
   });

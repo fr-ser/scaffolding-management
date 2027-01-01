@@ -12,6 +12,7 @@ import { ApiError } from "@/helpers/apiErrors";
 import { addSubOrderTotals, getDocumentTotals } from "@/helpers/documentTotals";
 import { findDocuments } from "@/helpers/documents";
 import { logError, logInfo, logWarn } from "@/helpers/logging";
+import { MAX_SQL_ROWS, queryAppDatabase } from "@/helpers/sqlQuery";
 import { findArticles, findSimilarArticles } from "@/queries/articles";
 import { findClient, findClients, findSimilarClients } from "@/queries/clients";
 import { searchDocuments } from "@/queries/documents";
@@ -30,6 +31,7 @@ import {
   documentKind,
   id,
   orderId,
+  text,
 } from "./tool";
 import { Change, addWriteTools } from "./writeTools";
 
@@ -410,6 +412,17 @@ function createServer(oauthServer: OAuthServer, connection: AssistantConnection)
         ...input,
         withListPrices: permissions.includes(UserPermissions.ARTICLES_VIEW),
       }),
+  );
+  // Only for the system administrator. It is no write tool: SQLite's read-only mode refuses every change.
+  addTool(
+    "query_database",
+    {
+      title: "Datenbank abfragen (SQL)",
+      description: `Runs one read-only SQL statement on the SQLite database of the app, to investigate problems of the app or its data. For questions about the business use the other tools, which know its rules. Only a statement that returns rows is allowed, and only one in each call. Find the tables and their columns with "SELECT name, sql FROM sqlite_master" first; "order" has to be quoted. The result has the names of the "columns" and the "rows" with their values in the same order, at most ${MAX_SQL_ROWS}: "truncated" is true if there were more. Select only the columns and rows you need, as they can be personal data and the size of an answer is limited. There is no timeout and a slow query blocks the app for all users, so avoid joins without a condition. created_at, updated_at and last_use are Unix seconds, all other dates are texts like "2026-12-31".`,
+      input: { sql: text.describe("One SQL statement, e.g. a SELECT") },
+      permission: UserPermissions.DATABASE_QUERY,
+    },
+    async ({ sql }) => queryAppDatabase(sql),
   );
 
   addWriteTools((change, name, config, write) => addTool(name, config, write, { change }), links);

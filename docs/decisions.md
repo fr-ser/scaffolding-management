@@ -124,7 +124,7 @@ The log names the changed record and fields, but not the values, because these c
 **Decision:** There are two accesses for AI, each for its own use:
 
 - The diagnostics user (`DIAGNOSTICS_*`) is for coding assistants with a shell, such as Claude Code, and for developers.
-  They investigate problems of the app with it: it reads the logs and the database through the API, and changes nothing (see ADR-012).
+  They investigate problems of the app with it: it reads the logs and the database through the API, and changes nothing (see ADR-012; SQL queries moved to MCP with ADR-013).
 - MCP (see ADR-009 and ADR-010) is for the users of the app, who work with an assistant in a chat, such as the Claude app.
   It offers tools for the daily work, acts with the login of the user, and can also change data if the user allows it.
 
@@ -146,5 +146,19 @@ It was called "read-only user" before, and its variables `READONLY_*`; both are 
 Two ways to the same data are harder to control, and an endpoint was open to the login unless someone remembered to close it.
 
 **Consequences:** A new endpoint is closed to the diagnostics user until it is added to the list.
-SQL queries can still read every table, because problems of the data cannot be found without them, so this is no protection of the data from someone who knows the password.
+SQL queries can still read every table, because problems of the data cannot be found without them, so this is no protection of the data from someone who knows the password (changed by ADR-013).
 The old variables are ignored: the app starts with them, but without the diagnostics user.
+
+## ADR-013: SQL queries over MCP instead of the diagnostics user
+
+**Date:** 2027-01-01
+
+**Decision:** AI assistants that the system administrator connected can run read-only SQL queries with the MCP tool `query_database`.
+The diagnostics user can no longer run them; the debug page keeps them for the system administrator.
+
+**Context:** The password of the diagnostics user gave access to all data, because SQL queries can read every table.
+An assistant over MCP gets its own access instead of a password, which the system administrator can end at any time, and the log names the assistant for each query.
+
+**Consequences:** This is an exception to ADR-011: one debug tool is an MCP tool.
+A coding assistant that needs SQL has to be connected over MCP with the login of the system administrator; the diagnostics user is left for the logs, the fail2ban status, the database overview and the attachments.
+The assistants of all other users do not get the tool.

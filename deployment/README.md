@@ -242,7 +242,7 @@ So the uploads, which bring the configuration, and `make start-production` creat
 ## Logs and Data Without SSH
 
 The production logs and data can be read through the app itself, e.g. from a phone or a Claude Code cloud session.
-Only the system administrator and the diagnostics user may do so (see [Roles](../README.md#roles)); both can read every table, including all client data.
+Only the system administrator and the diagnostics user may do so (see [Roles](../README.md#roles)), and only the system administrator may run SQL queries, which can read every table, including all client data.
 
 The app uses HTTP Basic Auth, so `curl` sends the login with every request.
 `-u` without a password asks for it instead of leaving it in the shell history.
@@ -279,18 +279,18 @@ curl -G -u "$DIAGNOSTICS_USERNAME" "https://<address>:<https port>/api/logs" \
 
 ### Querying the Database Without SSH
 
-`POST /api/sql` with the JSON body `{ "sql": "<statement>" }` runs one SQL statement on the production database and returns `{ "columns": [...], "rows": [[...]], "truncated": false }`.
+The system administrator can run one SQL statement at a time on the production database:
+
+- in the "SQL" tab of the [debug page](#debug-page), which uses `POST /api/sql`
+- through an [AI assistant](#ai-assistants-over-mcp) that they connected with their own login, which gets the tool `query_database` for it, e.g. Claude Code
+
+The result has the form `{ "columns": [...], "rows": [[...]], "truncated": false }`.
 
 - The connection is read-only, and only statements that return rows are allowed (e.g. `SELECT` or `PRAGMA table_info(client)`), one per request.
 - At most 1000 rows are returned; `truncated: true` means there were more, so add a `WHERE` or `LIMIT`.
 - There is no timeout, and a slow query (e.g. a large cross join) blocks the whole app until it finishes.
 
-```bash
-curl -u "$DIAGNOSTICS_USERNAME" "https://<address>:<https port>/api/sql" \
-  -H 'Content-Type: application/json' -d '{"sql": "SELECT id, title FROM \"order\" LIMIT 10"}'
-```
-
-Two endpoints answer common questions without SQL:
+Two endpoints answer common questions without SQL, also for the diagnostics user:
 
 - `GET /api/database/overview` returns the number of rows of each major entity and when one was last created or changed
 - `GET /api/database/last-page-loads` returns the latest page load of each user with the device (see [Device of the user](../DEVELOPMENT.md#device-of-the-user)) and the latest use of an [AI assistant](#ai-assistants-over-mcp) that they connected, as long as it stays connected

@@ -46,14 +46,13 @@ Chrome on Android closes the login prompt when the user switches to another app,
 | Diagnostics user     | `DIAGNOSTICS_USERNAME`, `DIAGNOSTICS_PASSWORD`   | Only the debug tools and attachments for investigating problems, through the API (optional)                                   |
 
 - Invoicing may neither create nor delete orders, nor edit clients, articles or attachments, and does not see the article list.
-- The debug tools are for running the app, not for the business: only the system administrator and the diagnostics user may read the logs (`/api/logs`) and the fail2ban status (`/api/fail2ban`) and query the database (`/api/sql`, `/api/database`).
-  In the UI only the system administrator sees the debug page.
+- The debug tools are for running the app, not for the business: only the system administrator and the diagnostics user may read the logs (`/api/logs`), the fail2ban status (`/api/fail2ban`) and the database overview (`/api/database`).
+  Only the system administrator sees the debug page and may query the database with SQL, there or through an [AI assistant](#ai-assistants).
 - Admin, Partner, Invoicing and the system administrator may connect [AI assistants](#ai-assistants) with their own login.
 - The diagnostics user is a technical login for investigating problems in production through the API, for developers and coding assistants with a shell, such as Claude Code.
-  It has only what [AI assistants](#ai-assistants) do not get over MCP: the logs, the fail2ban status, the database overview and SQL queries, and the attachments of orders.
-  Everything else is refused, including the web interface and the lists of clients, orders, articles and documents.
+  It has only what [AI assistants](#ai-assistants) do not get over MCP: the logs, the fail2ban status, the database overview and the attachments of orders.
+  Everything else is refused, including SQL queries, the web interface and the lists of clients, orders, articles and documents.
   It cannot change data, send emails or upload files.
-  SQL queries can still read every table, so its password gives access to all data.
 - The two optional logins are off unless both of their variables are set.
   The app does not start with only one of them, or if two logins share a name.
 
@@ -71,6 +70,7 @@ The reasons for the rules below are in [docs/decisions.md](docs/decisions.md).
 - When connecting it, the user chooses whether it may only read, which is the default, or also create and change data and issue documents.
   To change the choice later, the user connects the assistant again.
 - It may read what the user who connected it may see and change what that user may change, so an assistant of Invoicing has no access to the article list and cannot create orders.
+- An assistant of the system administrator may also run read-only SQL queries to investigate problems of the app, which can read every table.
 - Employee and the diagnostics user cannot connect an assistant.
 - Only the system administrator sees and disconnects the connected assistants of all users, on the debug page.
 - An assistant loses its access when the password of the user changes, or when it has not been used for 30 days.

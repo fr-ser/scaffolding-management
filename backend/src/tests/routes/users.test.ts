@@ -13,6 +13,7 @@ import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { apiError, getRequest, useTestApp } from "@/tests/api-utils";
 
 const DEBUG_PERMISSIONS = [
+  UserPermissions.DATABASE_OVERVIEW_VIEW,
   UserPermissions.DATABASE_QUERY,
   UserPermissions.DEBUG_PAGE_VIEW,
   UserPermissions.LOGS_VIEW,
@@ -36,10 +37,11 @@ describe("Users route", () => {
     );
   });
 
-  test("gives the diagnostics user the debug endpoints but not the debug page", async () => {
+  test("gives the diagnostics user the debug endpoints but neither SQL queries nor the debug page", async () => {
     const permissions = await getPermissions(DIAGNOSTICS_USER!.name);
     expect(permissions).toContain(UserPermissions.LOGS_VIEW);
-    expect(permissions).toContain(UserPermissions.DATABASE_QUERY);
+    expect(permissions).toContain(UserPermissions.DATABASE_OVERVIEW_VIEW);
+    expect(permissions).not.toContain(UserPermissions.DATABASE_QUERY);
     expect(permissions).not.toContain(UserPermissions.DEBUG_PAGE_VIEW);
   });
 
