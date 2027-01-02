@@ -4,7 +4,7 @@ import { OrderItem } from "@/db/entities/order_items";
 import { ArticleKind } from "@/global/types/appTypes";
 import { ITEM_UNITS } from "@/global/units";
 
-import { reject, text } from "./tool";
+import { integer, reject, text } from "./tool";
 
 // The items of offers, invoices and credit notes in the tools that change them.
 
@@ -38,12 +38,10 @@ export const items = z
 export type Items = z.output<typeof items>;
 
 const changedItem = z.strictObject({
-  id: z
-    .number()
-    .int()
+  id: integer()
     .optional()
     .describe(
-      "The id of a stored item, whose missing fields stay unchanged; without it, the item is new and needs all fields",
+      "Of a stored item, whose missing fields stay unchanged; without it, the item is new and needs all fields",
     ),
   kind: z
     .enum(ArticleKind)
@@ -61,13 +59,8 @@ export const itemChanges = {
   items: z
     .array(changedItem)
     .optional()
-    .describe(
-      'All items in the order they are printed, the unchanged ones with only their "id". Leave it out to change none.',
-    ),
-  removed_item_ids: z
-    .array(z.number().int())
-    .optional()
-    .describe("The ids of the items to remove, only if the user asked for it"),
+    .describe('All items in the order they are printed, the unchanged ones with only their "id"'),
+  removed_item_ids: z.array(integer()).optional().describe("Only if the user asked to remove them"),
 };
 interface ItemChanges {
   items?: z.output<typeof changedItem>[];

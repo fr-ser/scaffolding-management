@@ -15,6 +15,12 @@ export interface ToolConfig<Input extends z.ZodRawShape> {
   permission: UserPermissions;
 }
 
+/** Without the limits of safe integers, which zod adds to the schema and assistants do not need. */
+export const integer = () => z.int().meta({ minimum: undefined, maximum: undefined });
+export const positiveInteger = () => z.int().min(1).meta({ maximum: undefined });
+/** Without the long pattern that zod adds to the schema, as the "format" says the same; the value is still checked. */
+export const date = z.iso.date().meta({ pattern: undefined });
+
 /** Never blank, like in the schemas of the API. */
 export const text = z.string().trim().min(1);
 // never blank: an empty filter would return the records of all clients

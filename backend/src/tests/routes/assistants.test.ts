@@ -580,7 +580,7 @@ describe("tools of AI assistants", () => {
       const { client } = await connectMcpClient(app, SYSADMIN_USER!.name);
       const { tools } = await client.listTools();
       expect(tools.find(({ name }) => name === "query_database")?.description).toContain(
-        "Never use it for the daily work",
+        "never for the daily work",
       );
       await client.close();
     });
@@ -836,6 +836,16 @@ describe("tools of AI assistants that change data", () => {
     expect(client.getInstructions()).toContain("allowed to create and change data");
     await client.close();
   });
+
+  test.each([true, false])(
+    "come with instructions that Claude Code does not cut off (changes allowed: %s)",
+    async (canWrite) => {
+      const MAX_LENGTH = 4096;
+      const { client } = await connectMcpClient(app, USER_ADMIN_NAME, canWrite);
+      expect(client.getInstructions()!.length).toBeLessThanOrEqual(MAX_LENGTH);
+      await client.close();
+    },
+  );
 
   test("do not work for an assistant that may only read", async () => {
     const { client } = await connectMcpClient(app);
