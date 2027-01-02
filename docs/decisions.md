@@ -113,7 +113,7 @@ Deleting records or issued documents is not possible over MCP: the user does tha
 This is a risk for every change, so the user has to allow changes at all; a deleted record cannot be brought back in the app.
 
 **Consequences:** An assistant has to name the items it removes, because it may leave some out by mistake.
-A repeated call does not issue a second document, because assistants sometimes repeat a call by mistake; another one of an offer or credit note has to be asked for explicitly.
+A repeated call does not issue a second document, because assistants sometimes repeat a call by mistake; another one of an offer has to be asked for explicitly, and the others can have only one.
 A possible duplicate of a client or order is refused until the user confirms it, because a dictated name is easily misheard and the assistant cannot delete the duplicate.
 The log names the changed record and fields, but not the values, because these can be personal data.
 

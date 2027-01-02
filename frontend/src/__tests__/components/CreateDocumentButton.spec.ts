@@ -6,7 +6,7 @@ import CreateDocumentButton from "@/components/orders/CreateDocumentButton.vue";
 import { DocumentKind } from "@/global/types/appTypes";
 
 describe("CreateDocumentButton", () => {
-  // only one invoice or overdue notice document is allowed, but several offer documents
+  // only an offer can have several documents
   it.each([
     {
       kind: DocumentKind.invoice,
@@ -17,6 +17,11 @@ describe("CreateDocumentButton", () => {
       kind: DocumentKind.overdueNotice,
       disabled: true,
       tooltip: "Für diese Mahnung existiert bereits ein Dokument.",
+    },
+    {
+      kind: DocumentKind.creditNote,
+      disabled: true,
+      tooltip: "Für diese Gutschrift existiert bereits ein Dokument.",
     },
     { kind: DocumentKind.offer, disabled: false, tooltip: undefined },
   ])("$kind with an existing document: disabled $disabled", ({ kind, disabled, tooltip }) => {

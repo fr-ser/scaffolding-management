@@ -142,6 +142,8 @@ export class InvoiceDocument extends BaseDocument {
 @Entity()
 @Index("IDX_credit_note_document_order_id", ["order_id"])
 export class CreditNoteDocument extends BaseDocument {
+  // A credit note has at most one document.
+  @Index("IDX_credit_note_document_credit_note_id_unique", { unique: true })
   @Column({ type: "text" })
   declare credit_note_id: number;
 

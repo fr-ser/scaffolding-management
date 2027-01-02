@@ -1,9 +1,16 @@
 import { createTestingPinia } from "@pinia/testing";
-import { flushPromises, shallowMount } from "@vue/test-utils";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { enableAutoUnmount, flushPromises, shallowMount } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRoute, useRouter } from "vue-router";
 
-import { buttonStub, clickButton, getClientMock, getOrderMock } from "@/__tests__/helpers/mocks";
+import {
+  buttonStub,
+  clickButton,
+  getClientMock,
+  getInvoiceMock,
+  getOrderMock,
+  getOverdueNoticeMock,
+} from "@/__tests__/helpers/mocks";
 import {
   createOrder,
   getClient,
@@ -27,6 +34,9 @@ vi.mock("@/backendClient");
 vi.mock("@/composables/useNotifications", () => ({
   default: () => ({ showNotification: vi.fn() }),
 }));
+
+// the unsaved changes of a form that stays mounted affect the page of the next test
+enableAutoUnmount(afterEach);
 
 const slotStub = { template: "<div><slot /></div>" };
 const replace = vi.fn();
@@ -54,6 +64,8 @@ async function mountView(params: { id?: string }, query: Record<string, string> 
             "<input :value='modelValue' @input=\"$emit('update:modelValue', $event.target.value)\" />",
         },
         Tabs: slotStub,
+        TabList: slotStub,
+        Tab: { template: "<div data-testid='tab'><slot /></div>" },
         TabPanels: slotStub,
         TabPanel: slotStub,
       },
@@ -141,6 +153,44 @@ describe("sub-orders of an order", () => {
     const wrapper = await mountView({ id: order.id }, { kind: "Rechnung", subOrderId: "new" });
     expect(wrapper.findComponent(InvoiceEdit).exists()).toBe(true);
     expect(wrapper.findComponent(OfferEdit).exists()).toBe(false);
+  });
+});
+
+describe("labels of the sub-order tabs", () => {
+  const getDocuments = <Document>(...ids: string[]) =>
+    ids.map((id, index) => ({ id, created_at: 100 - index }) as Document);
+
+  it("show the number of issued sub-orders and the date of the others", async () => {
+    const order = getOrderMock();
+    vi.mocked(getOrder).mockResolvedValue({
+      ...order,
+      // the latest document can have a lower number, as those of deleted documents are used again
+      offers: [{ ...getOffer(order, 1), documents: getDocuments("A2026-01-01", "A2026-01-02") }],
+      invoices: [
+        getInvoiceMock(order, { id: 1, documents: getDocuments("2026-01-03") }),
+        getInvoiceMock(order, { id: 2, documents: [] }),
+      ],
+      overdue_notices: [getOverdueNoticeMock(order, { documents: getDocuments("M2026-01-04") })],
+    });
+    const wrapper = await mountView({ id: order.id });
+    expect(wrapper.findAll('[data-testid="tab"]').map((tab) => tab.text())).toEqual([
+      "Angebot Nr. A2026-01-01",
+      "Rechnung Nr. 2026-01-03",
+      "Rechnung 01.01.2026",
+      "Mahnung Nr. M2026-01-04",
+    ]);
+  });
+
+  it("are the same when the tabs are grouped", async () => {
+    const order = getOrderMock();
+    const invoices = ["01", "02", "03", "04", "05"].map((number, id) =>
+      getInvoiceMock(order, { id, documents: getDocuments(`2026-01-${number}`) }),
+    );
+    vi.mocked(getOrder).mockResolvedValue({ ...order, invoices });
+    const wrapper = await mountView({ id: order.id });
+    expect(wrapper.get('[data-testid="tab"]').text()).toBe("Rechnungen (5)");
+    const buttons = wrapper.findAll("button").map((button) => button.text());
+    expect(buttons).toContain("Rechnung Nr. 2026-01-05");
   });
 });
 

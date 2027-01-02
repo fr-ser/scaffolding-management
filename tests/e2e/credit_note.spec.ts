@@ -31,6 +31,9 @@ test("create, issue document for, and delete a credit note", async ({ page }) =>
   await expect(page.getByText("Eine neue Gutschrift wurde erstellt.")).toBeVisible();
 
   await issueDocument(page);
+  await expect(page.getByRole("tab", { name: /^Gutschrift Nr\. G\d/ })).toBeVisible();
+  // a credit note can be issued only once
+  await expect(page.getByTestId("create-document-button").filter({ visible: true })).toBeDisabled();
 
   // Navigate to the document and verify it shows the credit note type label
   await page.getByRole("button", { name: "Link zum Dokument" }).last().click();

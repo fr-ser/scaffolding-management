@@ -50,6 +50,7 @@ import type {
   Order,
   OverdueNotice,
 } from "@/global/types/entities";
+import { getLatestDocument } from "@/helpers/documents";
 import {
   NEW_SUB_ORDER_ID,
   getOrderEditPath,
@@ -326,50 +327,60 @@ function getSelectedGroupedTab(kind: DocumentKind) {
   return tabs.find((tab) => tab.key === selectedGroupedTabKeys.value[kind]) || tabs[0];
 }
 
+const tabLabels = {
+  [DocumentKind.offer]: {
+    dateLabel: "orders.tabs.offer",
+    numberLabel: "orders.tabs.issuedOffer",
+    newLabel: "orders.tabs.newOffer",
+  },
+  [DocumentKind.invoice]: {
+    dateLabel: "orders.tabs.invoice",
+    numberLabel: "orders.tabs.issuedInvoice",
+    newLabel: "orders.tabs.newInvoice",
+  },
+  [DocumentKind.creditNote]: {
+    dateLabel: "orders.tabs.creditNote",
+    numberLabel: "orders.tabs.issuedCreditNote",
+    newLabel: "orders.tabs.newCreditNote",
+  },
+  [DocumentKind.overdueNotice]: {
+    dateLabel: "orders.tabs.overdueNotice",
+    numberLabel: "orders.tabs.issuedOverdueNotice",
+    newLabel: "orders.tabs.newOverdueNotice",
+  },
+} as const;
+
 /** The tabs of the saved sub-orders of one kind, followed by the one of a new sub-order. */
 function getTabs<SubOrder extends Offer | Invoice | CreditNote | OverdueNotice>(
   kind: DocumentKind,
   subOrders: SubOrder[] | undefined,
-  getLabel: (subOrder: SubOrder) => string,
-  newLabel: string,
+  getDate: (subOrder: SubOrder) => string,
 ): SubOrderTabData[] {
-  const tabs: SubOrderTabData[] = (subOrders ?? []).map((subOrder) => ({
-    label: getLabel(subOrder),
-    key: getSubOrderKey(kind, subOrder.id),
-    kind,
-    item: subOrder,
-  }));
+  const { dateLabel, numberLabel, newLabel } = tabLabels[kind];
+  const tabs: SubOrderTabData[] = (subOrders ?? []).map((subOrder) => {
+    // only an issued sub-order has a number
+    const number = getLatestDocument(subOrder.documents)?.id;
+    return {
+      label: number
+        ? t(numberLabel, { number })
+        : t(dateLabel, { date: formatIsoDateString(getDate(subOrder)) }),
+      key: getSubOrderKey(kind, subOrder.id),
+      kind,
+      item: subOrder,
+    };
+  });
   const newKey = newSubOrderKeys.value.get(kind);
-  return newKey ? [...tabs, { label: newLabel, key: newKey, kind }] : tabs;
+  return newKey ? [...tabs, { label: t(newLabel), key: newKey, kind }] : tabs;
 }
 
 const tabDataByKind = computed<Record<DocumentKind, SubOrderTabData[]>>(() => {
-  const order = orderInfo.value as Order;
+  const { offers, invoices, credit_notes, overdue_notices } = orderInfo.value as Order;
+  const { offer, invoice, creditNote, overdueNotice } = DocumentKind;
   return {
-    [DocumentKind.offer]: getTabs(
-      DocumentKind.offer,
-      order.offers,
-      (offer) => t("orders.tabs.offer", { date: formatIsoDateString(offer.offer_date) }),
-      t("orders.tabs.newOffer"),
-    ),
-    [DocumentKind.invoice]: getTabs(
-      DocumentKind.invoice,
-      order.invoices,
-      (invoice) => t("orders.tabs.invoice", { date: formatIsoDateString(invoice.invoice_date) }),
-      t("orders.tabs.newInvoice"),
-    ),
-    [DocumentKind.creditNote]: getTabs(
-      DocumentKind.creditNote,
-      order.credit_notes,
-      (note) => t("orders.tabs.creditNote", { date: formatIsoDateString(note.credit_date) }),
-      t("orders.tabs.newCreditNote"),
-    ),
-    [DocumentKind.overdueNotice]: getTabs(
-      DocumentKind.overdueNotice,
-      order.overdue_notices,
-      (notice) => t("orders.tabs.overdueNotice", { date: formatIsoDateString(notice.notice_date) }),
-      t("orders.tabs.newOverdueNotice"),
-    ),
+    [offer]: getTabs(offer, offers, (item) => item.offer_date),
+    [invoice]: getTabs(invoice, invoices, (item) => item.invoice_date),
+    [creditNote]: getTabs(creditNote, credit_notes, (item) => item.credit_date),
+    [overdueNotice]: getTabs(overdueNotice, overdue_notices, (item) => item.notice_date),
   };
 });
 

@@ -213,11 +213,11 @@ const documentForeignKeys = {
 };
 
 /**
- * An assistant can repeat a call, e.g. when it did not get the answer, and the client must not get two credit notes.
- * The app allows several documents of an offer or credit note, so for these the assistant can insist.
+ * An assistant can repeat a call, e.g. when it did not get the answer, and the client must not get two offers.
+ * The app allows several documents of an offer, so for these the assistant can insist.
  */
 async function assertNotIssued(kind: DocumentKind, id: number, issueAgain: boolean) {
-  const mayHaveSeveral = kind === DocumentKind.offer || kind === DocumentKind.creditNote;
+  const mayHaveSeveral = kind === DocumentKind.offer;
   if (issueAgain && mayHaveSeveral) return;
   const documents = await findDocuments(getAppDataSource(), kind, {
     [documentForeignKeys[kind]]: id,
@@ -679,7 +679,7 @@ export function addWriteTools(addTool: AddWriteTool, links: Links) {
           .boolean()
           .default(false)
           .describe(
-            "Issues another document of an offer or credit note that has one already. An invoice or overdue notice can have only one.",
+            "Issues another document of an offer that has one already. An invoice, credit note or overdue notice can have only one.",
           ),
       },
       permission: UserPermissions.DOCUMENTS_EDIT,

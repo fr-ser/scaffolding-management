@@ -93,7 +93,7 @@ The reasons for the rules below are in [docs/decisions.md](docs/decisions.md).
   It cannot send an email or change attachments either.
 - It does not create a client with the name, company or phone number of an existing one, or a second order with the same title for a client, before the user confirms that it is another one.
   The app itself has no such check.
-- It does not issue an offer or credit note a second time by accident, but only if it is told to; an invoice or overdue notice has only one document anyway.
+- It does not issue an offer a second time by accident, but only if it is told to; an invoice, credit note or overdue notice has [only one document](#issuing-again) anyway.
 - What it creates follows the forms of the app: the same dates and status to start with, the [automatic rental note](#automatic-rental-note), which it can leave out, and negative prices in credit notes.
 - The assistant decides whether it asks the user before each change; the app marks the tools that overwrite data or issue a document so that it can.
 
@@ -119,6 +119,12 @@ Stored values such as the order status or the units are German too: the web inte
 A new offer, invoice, credit note or overdue notice gets the first free number of its month, e.g. `2026-12-03`.
 So the number of a deleted document is used again by the next one.
 This is intended and agreed with the company: the numbers of a month then have no gaps.
+
+### Issuing again
+
+An offer can be issued several times, e.g. after the client asked for changes: each time it gets another document with its own number.
+An invoice, credit note or overdue notice has at most one document: to issue it again, the user first deletes that document.
+In an order, the tabs of the offers, invoices, credit notes and overdue notices show the number of the document, for an offer that of the latest one, or the date as long as there is none.
 
 ### Deleting orders
 
