@@ -1,13 +1,10 @@
 import express from "express";
 
 import { checkPermissionMiddleware } from "@/authorization";
-import { getAppDataSource } from "@/db";
-import { Client } from "@/db/entities/client";
-import { Order } from "@/db/entities/order";
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
-import { ApiError, isSQLiteConstraintError } from "@/helpers/apiErrors";
+import { ApiError } from "@/helpers/apiErrors";
 import { validateRequest } from "@/helpers/validateRequest";
-import { createClient, updateClient } from "@/mutations/clients";
+import { createClient, deleteClient, updateClient } from "@/mutations/clients";
 import { findClient, findClients } from "@/queries/clients";
 import { ClientPayload, clientPayload } from "@/schemas/clients";
 import { ListQuery, listQuery } from "@/schemas/common";
@@ -38,20 +35,7 @@ clientsRouter.delete(
   [checkPermissionMiddleware(UserPermissions.CLIENTS_EDIT)],
   async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
-    const dataSource = getAppDataSource();
-    try {
-      const result = await dataSource.manager.delete(Client, { id });
-      if (!result.affected) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
-      res.json(result);
-    } catch (error) {
-      if (!isSQLiteConstraintError(error)) throw error;
-
-      const ordersCount = await dataSource.manager.countBy(Order, {
-        client_id: id,
-      });
-      if (ordersCount > 0) throw new ApiError(ErrorCode.FK_CONSTRAINT_ORDER);
-      throw error;
-    }
+    res.json(await deleteClient(id));
   },
 );
 

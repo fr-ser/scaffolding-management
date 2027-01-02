@@ -1,3 +1,5 @@
+import { DeleteResult } from "typeorm";
+
 import { getAppDataSource } from "@/db";
 import { Article } from "@/db/entities/article";
 import { ErrorCode } from "@/global/types/backendTypes";
@@ -41,4 +43,10 @@ export async function updateArticle(id: string, payload: ArticleUpdatePayload): 
 
   if (article == null) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
   return article;
+}
+
+export async function deleteArticle(id: string): Promise<DeleteResult> {
+  const result = await getAppDataSource().manager.delete(Article, { id });
+  if (!result.affected) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+  return result;
 }

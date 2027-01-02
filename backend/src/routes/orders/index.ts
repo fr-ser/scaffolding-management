@@ -4,25 +4,19 @@ import { Not } from "typeorm";
 
 import { checkPermissionMiddleware, getPermissionsForUser } from "@/authorization";
 import { getAppDataSource } from "@/db";
-import { CreditNote } from "@/db/entities/credit_note";
 import {
   CreditNoteDocument,
   InvoiceDocument,
   OfferDocument,
   OverdueNoticeDocument,
 } from "@/db/entities/documents";
-import { Invoice } from "@/db/entities/invoice";
-import { Offer } from "@/db/entities/offer";
-import { Order } from "@/db/entities/order";
-import { OverdueNotice } from "@/db/entities/overdue_notice";
 import { DocumentKind, OverdueNoticePaymentStatus, PaymentStatus } from "@/global/types/appTypes";
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
-import { ApiError, isSQLiteConstraintError } from "@/helpers/apiErrors";
-import { logError } from "@/helpers/logging";
+import { ApiError } from "@/helpers/apiErrors";
 import { validateParam, validateRequest } from "@/helpers/validateRequest";
-import { createOrder, updateOrder } from "@/mutations/orders";
+import { createOrder, deleteOrder, updateOrder } from "@/mutations/orders";
 import { findOrder, findOrders } from "@/queries/orders";
-import { attachmentsRouter, deleteAttachments } from "@/routes/orders/attachments";
+import { attachmentsRouter } from "@/routes/orders/attachments";
 import { creditNotesRouter } from "@/routes/orders/credit_notes";
 import { invoicesRouter } from "@/routes/orders/invoices";
 import { offersRouter } from "@/routes/orders/offers";
@@ -102,40 +96,7 @@ ordersRouter.delete(
   [checkPermissionMiddleware(UserPermissions.ORDERS_CREATE_DELETE)],
   async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
-    const dataSource = getAppDataSource();
-    let wasDeleted: boolean;
-    try {
-      wasDeleted = await dataSource.transaction(async (transactionalEntityManager) => {
-        await transactionalEntityManager.delete(OverdueNotice, { order_id: id });
-        await transactionalEntityManager.delete(Invoice, { order_id: id });
-        await transactionalEntityManager.delete(CreditNote, { order_id: id });
-        await transactionalEntityManager.delete(Offer, { order_id: id });
-        const { affected } = await transactionalEntityManager.delete(Order, { id });
-        return Boolean(affected);
-      });
-    } catch (error) {
-      if (!isSQLiteConstraintError(error)) throw error;
-
-      const subOrderCounts = await Promise.all([
-        dataSource.manager.countBy(InvoiceDocument, { order_id: id }),
-        dataSource.manager.countBy(OfferDocument, { order_id: id }),
-        dataSource.manager.countBy(OverdueNoticeDocument, { order_id: id }),
-        dataSource.manager.countBy(CreditNoteDocument, { order_id: id }),
-      ]);
-
-      if (subOrderCounts.reduce((a, b) => a + b, 0) > 0) {
-        throw new ApiError(ErrorCode.FK_CONSTRAINT_DOCUMENT);
-      }
-      throw error;
-    }
-
-    try {
-      if (wasDeleted) await deleteAttachments(id);
-    } catch (error) {
-      // the order is already deleted, so the request has not failed
-      logError(`Could not delete the attachments of the deleted order ${id}`, error);
-    }
-
+    await deleteOrder(id);
     res.sendStatus(200);
   },
 );

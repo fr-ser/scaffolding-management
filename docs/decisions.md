@@ -102,7 +102,7 @@ A login service of another provider would need user accounts there, next to thos
 
 ## ADR-010: AI assistants change data only if the user allows it, and never delete
 
-**Date:** 2026-12-30
+**Date:** 2026-12-30 (ADR-014 adds an exception for deleting)
 
 **Decision:** The user chooses between reading and changing when connecting an assistant, with reading as the default.
 An assistant that may change data can create and edit records and issue documents.
@@ -164,3 +164,22 @@ An assistant over MCP gets its own access instead of a password, which the syste
 The logs contain text that strangers chose, such as the addresses of their requests, which could try to instruct the assistant, so an assistant for investigating problems is best connected only for reading.
 No assistant can read the attachments of orders anymore.
 The `DIAGNOSTICS_*` variables are ignored.
+
+## ADR-014: AI assistants can delete what they created in the same chat
+
+**Date:** 2027-01-02
+
+**Decision:** The tools that create a record or issue a document also return a key for deleting it.
+With this key, the same connection can delete it for an hour, if the user may delete it in the app and no other record uses it.
+Unlike in the app, an order with offers, invoices or attachments cannot be deleted this way, as these may be from the user.
+
+**Context:** An assistant that noticed its own mistake, such as a duplicate or a wrong invoice, had to send the user to the app.
+The server cannot tell the chats of an assistant apart: it only sees the connection, which all chats share for weeks.
+
+**Consequences:** Only the chat that created the record has seen the key, as no other tool returns it.
+This is no proof of the chat: the key also works where the assistant or the user takes it, e.g. into a copy of the chat.
+The connection and the hour limit that.
+The key is a signature of the connection, the record and the time it was created, so nothing is stored and it does not work for a later record with the same id.
+An assistant that lost the key, e.g. because a long chat was summarized, has to ask the user again.
+A deleted document frees its number (see ADR-008), so the assistant is told to ask whether the client has it already.
+Assistants that were connected with write access before can do this too.

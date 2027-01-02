@@ -7,6 +7,7 @@ import { getAppDataSource } from "@/db";
 import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import { validateParam, validateRequest } from "@/helpers/validateRequest";
+import { deleteSubOrder } from "@/mutations/subOrders";
 import { Payload, numericId } from "@/schemas/common";
 
 /** Creates the router of one kind of sub-order (offers, invoices, credit notes or overdue notices). */
@@ -70,16 +71,7 @@ export function createSubOrderRouter<
     "/:id",
     [checkPermissionMiddleware(UserPermissions.SUB_ORDERS_EDIT)],
     async (req: express.Request, res: express.Response) => {
-      const { manager } = getAppDataSource();
-      const id = getId(req);
-
-      if (await manager.existsBy(documentEntity, whereDocument(id))) {
-        throw new ApiError(ErrorCode.FK_CONSTRAINT_DOCUMENT);
-      }
-
-      const result = await manager.delete(entity, { id });
-      if (!result.affected) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
-      res.json(result);
+      res.json(await deleteSubOrder(options, getId(req)));
     },
   );
 

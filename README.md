@@ -89,13 +89,15 @@ The reasons for the rules below are in [docs/decisions.md](docs/decisions.md).
   It can also issue their documents, which get their [number](#document-numbers) from the app as usual.
 - Editing includes clearing fields and removing items of an offer, invoice or credit note.
   It has to name each item it removes, so an item that it forgets is not lost.
-- It cannot delete anything, e.g. a client, an order or a wrong document: the user does that in the app.
-  It cannot send an email or change attachments either.
+- It can delete what it created or issued itself in the same chat, for an hour, e.g. a client entered twice or a wrong document.
+  It can only delete what its user may delete in the app, and no record that others use, such as an order with an offer, an invoice or attachments.
+  The user deletes everything else in the app.
+- It cannot send an email or change attachments.
 - It does not create a client with the name, company or phone number of an existing one, or a second order with the same title for a client, before the user confirms that it is another one.
   The app itself has no such check.
 - It does not issue an offer a second time by accident, but only if it is told to; an invoice, credit note or overdue notice has [only one document](#issuing-again) anyway.
 - What it creates follows the forms of the app: the same dates and status to start with, the [automatic rental note](#automatic-rental-note), which it can leave out, and negative prices in credit notes.
-- The assistant decides whether it asks the user before each change; the app marks the tools that overwrite data or issue a document so that it can.
+- The assistant decides whether it asks the user before each change; the app marks the tools that overwrite or delete data or issue a document so that it can.
 
 ### Privacy
 

@@ -22,6 +22,7 @@ import { findOrder, findOrders, findOverdueOrders, findPreparedOrders } from "@/
 import { MAX_SEARCH_LENGTH } from "@/schemas/common";
 import { logsQuery } from "@/schemas/logs";
 
+import { RecordType, createDeletionKey, getDeleteTool } from "./deletion";
 import { getLinks } from "./links";
 import { OAuthServer, PDF_LINK_LIFETIME, describeConnection } from "./oauthServer";
 import { MAX_SIMILAR, withSimilar, withSimilarOrders } from "./similarRecords";
@@ -55,7 +56,7 @@ const READ_ONLY_INSTRUCTIONS =
 const WRITE_INSTRUCTIONS = `The user also allowed to create and change data. Change only what the user asked for. Read the record first, and if anything is unclear, tell the user what you are going to save.
 Before creating a client or order, search for it, also with another spelling or only a part of the name.
 "issue_document" issues the document that the client receives: use it only when the user asks for it, with what they last saw of the record.
-You can neither delete anything, also no wrong document, nor send emails: the user does that in the app.
+You can delete only what you created in this chat, and send no emails: the user does the rest in the app.
 
 To write an offer or invoice, as far as the tools allow:
 1. Find the client, then their order. If an order fits, ask whether to use it, else create a new one.
@@ -121,9 +122,10 @@ const orderSearch = search(
   "the id or title of the order, the name or company of the client, or the number of a document of the order",
 );
 
-interface ToolOptions {
+interface ToolOptions<Input> {
   /** What the tool changes; undefined for a tool that only reads. */
   change?: Change;
+  creates?: (input: Input) => RecordType;
 }
 
 /** The timestamps of the database are Unix seconds, which assistants misread. */
@@ -174,7 +176,7 @@ function createServer(
     name: string,
     { permission, input: shape, ...config }: ToolConfig<Input>,
     run: (input: z.output<z.ZodObject<Input>>) => Promise<unknown>,
-    { change }: ToolOptions = {},
+    { change, creates }: ToolOptions<z.output<z.ZodObject<Input>>> = {},
   ) {
     if (change && !connection.can_write) return;
     if (!permissions.includes(permission)) return;
@@ -190,8 +192,8 @@ function createServer(
           readOnlyHint: !change,
           // Assistants should ask the user before: an update overwrites data,
           // and a document is what the client receives, for which the app asks too.
-          destructiveHint: change === "update" || change === "issue",
-          idempotentHint: !change || change === "update",
+          destructiveHint: change !== undefined && change !== "create",
+          idempotentHint: !change || change === "update" || change === "delete",
           openWorldHint: false,
         },
       },
@@ -201,13 +203,25 @@ function createServer(
         logInfo(usage);
         try {
           await oauthServer.recordUse(connection);
-          const runTool = () => run(input as z.output<z.ZodObject<Input>>);
+          const parsedInput = input as z.output<z.ZodObject<Input>>;
+          const runTool = async () => {
+            const result = await run(parsedInput);
+            if (!creates) return result;
+            const { id } = result as { id: string | number };
+            const record = creates(parsedInput);
+            const deletion_key = await createDeletionKey(oauthServer, connection, record, id);
+            return { ...(result as object), deletion_key };
+          };
           const result = await (change ? runInTurn(runTool) : runTool());
           if (change) {
             // only the names of the fields, as the values can be personal data
             const fields = Object.keys(input).filter((field) => field !== "id");
             const { id } = result as { id: string | number };
-            logInfo(`${usage} saved ${id} (${fields.join(", ")})`);
+            logInfo(
+              change === "delete"
+                ? `${usage} deleted ${(result as { deleted: RecordType }).deleted} ${id}`
+                : `${usage} saved ${id} (${fields.join(", ")})`,
+            );
           }
           return { content: [{ type: "text", text: toJson(result) }] };
         } catch (error) {
@@ -476,7 +490,15 @@ function createServer(
     },
   );
 
-  addWriteTools((change, name, config, write) => addTool(name, config, write, { change }), links);
+  addWriteTools(
+    (change, name, { creates, ...config }, write) =>
+      addTool(name, config, write, { change, creates }),
+    links,
+  );
+  const deleteTool = getDeleteTool(oauthServer, connection, permissions);
+  if (deleteTool) {
+    addTool("delete_created_record", deleteTool.config, deleteTool.run, { change: "delete" });
+  }
 
   return server;
 }

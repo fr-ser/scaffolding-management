@@ -29,6 +29,8 @@ The app needs all permissions listed there.
 - The user chooses on that page whether the assistant may also change data, and only that choice counts, not the scopes the assistant asks for.
   It is stored in the row of the connection; without it, the tools that change data do not exist for the assistant.
 - The tools that change data are in `src/assistants/writeTools.ts` and share `src/mutations/` with the API.
+- The tools that create a record also return a `deletion_key`, with which the same chat can delete the record for an hour (`src/assistants/deletion.ts`, see ADR-014 in [docs/decisions.md](../docs/decisions.md)).
+  The key is a signature, so nothing is stored for it.
 - The endpoints for assistants come before the Basic Auth in `src/main.ts`, and their tokens are not accepted anywhere else.
 
 `.env.development` turns it on, so a local assistant can be connected to the running app:

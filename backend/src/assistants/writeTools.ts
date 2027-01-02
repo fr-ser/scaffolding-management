@@ -61,6 +61,7 @@ import {
   overdueNoticeUpdatePayload,
 } from "@/schemas/orders";
 
+import { RecordType, documentRecordTypes } from "./deletion";
 import { CHANGES_ITEMS, Items, itemChanges, items, mergeItems } from "./items";
 import { Links } from "./links";
 import {
@@ -81,11 +82,15 @@ import {
 // and what a form requires is required here too, also where the API accepts more.
 // The schemas of the API check everything once more, but cannot describe all fields to an assistant.
 
-export type Change = "create" | "update" | "issue";
+export type Change = "create" | "update" | "issue" | "delete";
+type WriteToolConfig<Input extends z.ZodRawShape> = ToolConfig<Input> & {
+  /** What the tool creates or issues: the assistant can delete it again for a while (see deletion.ts). */
+  creates?: (input: z.output<z.ZodObject<Input>>) => RecordType;
+};
 type AddWriteTool = <Input extends z.ZodRawShape>(
   change: Change,
   name: string,
-  config: ToolConfig<Input>,
+  config: WriteToolConfig<Input>,
   /** Returns the record as it is stored now; its id is logged. */
   write: (input: z.output<z.ZodObject<Input>>) => Promise<{ id: string | number }>,
 ) => void;
@@ -230,7 +235,7 @@ async function assertNotIssued(kind: DocumentKind, id: number, issueAgain: boole
     `It was issued already: ${numbers}. ` +
       (mayHaveSeveral
         ? "Pass issue_again only if the user wants another document."
-        : "To issue it again, the user first deletes that document in the app."),
+        : "To issue it again, delete that document first, or ask the user to if it is not from this chat."),
   );
 }
 
@@ -341,6 +346,7 @@ export function addWriteTools(addTool: AddWriteTool, links: Links) {
       description:
         "Creates a client, who needs a first name, last name or company name. The address is printed on the documents, so ask for it too, and read the spelling of the name back to the user.",
       input: { ...clientFields, confirmed_new: confirmedNew },
+      creates: () => "client",
       permission: UserPermissions.CLIENTS_EDIT,
     },
     async ({ confirmed_new, ...input }) => {
@@ -381,6 +387,7 @@ export function addWriteTools(addTool: AddWriteTool, links: Links) {
       description:
         "Creates an article of the price list, the template for the items of offers and invoices. Search for it first.",
       input: articleFields,
+      creates: () => "article",
       permission: UserPermissions.ARTICLES_EDIT,
     },
     (input) => createArticle(toPayload(articleCreatePayload, input)),
@@ -414,6 +421,7 @@ export function addWriteTools(addTool: AddWriteTool, links: Links) {
         discount_percentage: orderFields.discount_percentage.default(0),
         confirmed_new: confirmedNew,
       },
+      creates: () => "order",
       permission: UserPermissions.ORDERS_CREATE_DELETE,
     },
     async ({ confirmed_new, ...input }) => {
@@ -463,6 +471,7 @@ export function addWriteTools(addTool: AddWriteTool, links: Links) {
         status: offerFields.status.default(OfferStatus.initial),
         rental_note: rentalNote,
       },
+      creates: () => "offer",
       permission: UserPermissions.SUB_ORDERS_EDIT,
     },
     async ({ rental_note, items, offer_date = getBusinessDate(), ...input }) => {
@@ -515,6 +524,7 @@ export function addWriteTools(addTool: AddWriteTool, links: Links) {
         status: invoiceFields.status.default(PaymentStatus.initial),
         rental_note: rentalNote,
       },
+      creates: () => "invoice",
       permission: UserPermissions.SUB_ORDERS_EDIT,
     },
     async ({ rental_note, items, invoice_date = getBusinessDate(), ...input }) => {
@@ -565,6 +575,7 @@ export function addWriteTools(addTool: AddWriteTool, links: Links) {
         credit_date: date.optional().describe("By default today"),
         status: creditNoteFields.status.default(PaymentStatus.initial),
       },
+      creates: () => "credit_note",
       permission: UserPermissions.SUB_ORDERS_EDIT,
     },
     async ({ credit_date = getBusinessDate(), ...input }) => {
@@ -629,6 +640,7 @@ export function addWriteTools(addTool: AddWriteTool, links: Links) {
         notice_costs: overdueNoticeFields.notice_costs.default(0),
         default_interest: z.number().min(0).default(0).describe("In euros"),
       },
+      creates: () => "overdue_notice",
       permission: UserPermissions.SUB_ORDERS_EDIT,
     },
     async ({ notice_date = getBusinessDate(), ...input }) => {
@@ -682,6 +694,7 @@ export function addWriteTools(addTool: AddWriteTool, links: Links) {
             "Issues another document of an offer that has one already. An invoice, credit note or overdue notice can have only one.",
           ),
       },
+      creates: ({ kind }) => documentRecordTypes[kind],
       permission: UserPermissions.DOCUMENTS_EDIT,
     },
     async ({ kind, id, issue_again }) => {

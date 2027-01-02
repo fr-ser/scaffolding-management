@@ -436,6 +436,7 @@ The log names each assistant with the start of its id, which the debug page show
 
 - `/api/logs?grep=Tool%20` lists each use of a tool, e.g. `Tool search_clients for <user> via "Claude" (3f2a91c4)`.
 - `/api/logs?grep=saved%20` lists the changes, e.g. `Tool update_order for <user> via "Claude" (3f2a91c4) saved A12 (status, title)`.
+- `/api/logs?grep=deleted%20` lists what assistants deleted, e.g. `Tool delete_created_record for <user> via "Claude" (3f2a91c4) deleted client K12`.
 - `/api/logs?grep=rejected:` lists the calls that the app refused, with the reason.
 - `/api/logs?grep=assistant%20%22` lists when an assistant was connected, got new tokens or was disconnected.
 - `/api/logs?grep=3f2a91c4` lists everything about one assistant.
