@@ -580,7 +580,7 @@ describe("tools of AI assistants", () => {
       const { client } = await connectMcpClient(app, SYSADMIN_USER!.name);
       const { tools } = await client.listTools();
       expect(tools.find(({ name }) => name === "query_database")?.description).toContain(
-        "Never use it for the daily work",
+        "never for the daily work",
       );
       await client.close();
     });

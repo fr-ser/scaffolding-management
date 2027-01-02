@@ -68,9 +68,11 @@ import {
   ToolConfig,
   assertFound,
   clientId,
+  date,
   documentKind,
   id,
   orderId,
+  positiveInteger,
   reject,
   text,
 } from "./tool";
@@ -89,8 +91,7 @@ type AddWriteTool = <Input extends z.ZodRawShape>(
 ) => void;
 
 const optionalText = text.nullable().optional();
-const date = z.iso.date().describe("A calendar date, YYYY-MM-DD");
-const numericId = z.number().int().positive();
+const numericId = positiveInteger();
 
 /** Makes the fields of a create tool optional for an update tool, which changes only what it is given. */
 const toUpdate = <Shape extends z.ZodRawShape>(shape: Shape) => z.object(shape).partial().shape;
@@ -139,7 +140,7 @@ const confirmedNew = z
   .boolean()
   .optional()
   .describe(
-    "Leave it out at first. Only true if this tool refused because of a possible duplicate and the user, whom you showed the existing ones, said that this is another one.",
+    "Only true if this tool refused because of a possible duplicate and the user, whom you showed the existing ones, said that this is another one",
   );
 
 const clientFields = {
@@ -266,7 +267,7 @@ const invoiceFields = {
   description: optionalText,
   service_dates: z.array(date).min(1).describe("The days on which the work was done"),
   invoice_date: date,
-  payment_target: date.describe("Until when the client should pay, YYYY-MM-DD"),
+  payment_target: date.describe("Until when the client should pay"),
   status: z.enum(PaymentStatus),
   items,
 };
@@ -296,8 +297,8 @@ const overdueNoticeFields = {
   description: optionalText,
   invoice_documents: issuedInvoiceIds,
   notice_date: date,
-  payments_until: date.describe("Payments until this day are taken into account, YYYY-MM-DD"),
-  payment_target: date.describe("Until when the client should pay, YYYY-MM-DD"),
+  payments_until: date.describe("Payments until this day are taken into account"),
+  payment_target: date.describe("Until when the client should pay"),
   notice_level: z.enum(OverdueNoticeLevel),
   payment_status: z.enum(OverdueNoticePaymentStatus),
   notice_costs: z.number().min(0).describe("In euros"),
@@ -338,7 +339,7 @@ export function addWriteTools(addTool: AddWriteTool, links: Links) {
     {
       title: "Kunde anlegen",
       description:
-        "Creates a client, who needs a first name, last name or company name. Look with search_clients first whether the client exists already. The address is printed on the documents, so ask for it too, and read the spelling of the name back to the user.",
+        "Creates a client, who needs a first name, last name or company name. The address is printed on the documents, so ask for it too, and read the spelling of the name back to the user.",
       input: { ...clientFields, confirmed_new: confirmedNew },
       permission: UserPermissions.CLIENTS_EDIT,
     },
@@ -378,7 +379,7 @@ export function addWriteTools(addTool: AddWriteTool, links: Links) {
     {
       title: "Artikel anlegen",
       description:
-        "Creates an article of the price list, the template for the items of offers and invoices. Look with search_articles first whether it exists already.",
+        "Creates an article of the price list, the template for the items of offers and invoices. Search for it first.",
       input: articleFields,
       permission: UserPermissions.ARTICLES_EDIT,
     },
@@ -404,8 +405,7 @@ export function addWriteTools(addTool: AddWriteTool, links: Links) {
     "create_order",
     {
       title: "Auftrag anlegen",
-      description:
-        "Creates an order of an existing client. Its offers, invoices, credit notes and overdue notices are created with their own tools.",
+      description: "Creates an order of an existing client, without offers or invoices.",
       input: {
         ...orderFields,
         status: orderFields.status.default(OrderStatus.offer),
@@ -454,14 +454,12 @@ export function addWriteTools(addTool: AddWriteTool, links: Links) {
     {
       title: "Angebot anlegen",
       description:
-        "Creates an offer of an order, which can still be edited, and returns it with its totals. It does not issue the document for the client, which issue_document does.",
+        "Creates an offer of an order, which can still be edited, and returns it with its totals. Only issue_document issues the document for the client.",
       input: {
         order_id: orderId,
         ...offerFields,
-        offer_date: date.optional().describe("YYYY-MM-DD, by default today"),
-        offer_valid_until: date
-          .optional()
-          .describe("YYYY-MM-DD, by default 14 days after the offer_date"),
+        offer_date: date.optional().describe("By default today"),
+        offer_valid_until: date.optional().describe("By default 14 days after the offer_date"),
         status: offerFields.status.default(OfferStatus.initial),
         rental_note: rentalNote,
       },
@@ -506,16 +504,14 @@ export function addWriteTools(addTool: AddWriteTool, links: Links) {
     {
       title: "Rechnung anlegen",
       description:
-        "Creates an invoice of an order, which can still be edited, and returns it with its totals. It does not issue the document for the client, which issue_document does.",
+        "Creates an invoice of an order, which can still be edited, and returns it with its totals. Only issue_document issues the document for the client.",
       input: {
         order_id: orderId,
         ...invoiceFields,
-        invoice_date: date.optional().describe("YYYY-MM-DD, by default today"),
+        invoice_date: date.optional().describe("By default today"),
         payment_target: date
           .optional()
-          .describe(
-            "Until when the client should pay, YYYY-MM-DD, by default 7 days after the invoice_date",
-          ),
+          .describe("Until when the client should pay, by default 7 days after the invoice_date"),
         status: invoiceFields.status.default(PaymentStatus.initial),
         rental_note: rentalNote,
       },
@@ -562,11 +558,11 @@ export function addWriteTools(addTool: AddWriteTool, links: Links) {
     {
       title: "Gutschrift anlegen",
       description:
-        "Creates a credit note for issued invoices of an order, which can still be edited, and returns it with its totals. It does not issue the document for the client, which issue_document does.",
+        "Creates a credit note for issued invoices of an order, which can still be edited, and returns it with its totals. Only issue_document issues the document for the client.",
       input: {
         order_id: orderId,
         ...creditNoteFields,
-        credit_date: date.optional().describe("YYYY-MM-DD, by default today"),
+        credit_date: date.optional().describe("By default today"),
         status: creditNoteFields.status.default(PaymentStatus.initial),
       },
       permission: UserPermissions.SUB_ORDERS_EDIT,
@@ -619,17 +615,13 @@ export function addWriteTools(addTool: AddWriteTool, links: Links) {
       input: {
         order_id: orderId,
         ...overdueNoticeFields,
-        notice_date: date.optional().describe("YYYY-MM-DD, by default today"),
+        notice_date: date.optional().describe("By default today"),
         payments_until: date
           .optional()
-          .describe(
-            "Payments until this day are taken into account, YYYY-MM-DD, by default the notice_date",
-          ),
+          .describe("Payments until this day are taken into account, by default the notice_date"),
         payment_target: date
           .optional()
-          .describe(
-            "Until when the client should pay, YYYY-MM-DD, by default 7 days after the notice_date",
-          ),
+          .describe("Until when the client should pay, by default 7 days after the notice_date"),
         notice_level: overdueNoticeFields.notice_level.default(OverdueNoticeLevel.first),
         payment_status: overdueNoticeFields.payment_status.default(
           OverdueNoticePaymentStatus.initial,
