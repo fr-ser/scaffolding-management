@@ -42,3 +42,13 @@ export function getDocumentClientName(doc: AnyDocument) {
     [doc.client_first_name, doc.client_last_name].filter(Boolean).join(" ")
   );
 }
+
+/**
+ * The document that was issued last: an offer can have several.
+ * Their numbers do not tell, as the number of a deleted document is used again.
+ */
+export function getLatestDocument(
+  documents: Pick<AnyDocument, "id" | "created_at">[] = [],
+): Pick<AnyDocument, "id"> | undefined {
+  return [...documents].sort((a, b) => b.created_at - a.created_at)[0];
+}

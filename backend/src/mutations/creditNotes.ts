@@ -5,7 +5,7 @@ import { CreditNoteDocument } from "@/db/entities/documents";
 import { CreditNoteItem } from "@/db/entities/order_items";
 import { DocumentKind } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
-import { ApiError } from "@/helpers/apiErrors";
+import { ApiError, isSQLiteConstraintErrorOnColumn } from "@/helpers/apiErrors";
 import { copyItems, copyOrderData, getNextDocumentId } from "@/helpers/documents";
 import {
   getReferencedInvoiceDocuments,
@@ -78,34 +78,41 @@ export async function createCreditNoteDocument(id: number): Promise<CreditNoteDo
     credit_date: creditNote.credit_date,
   });
 
-  await dataSource.transaction(async (transactionalEntityManager) => {
-    const ids = creditNote.referenced_invoice_document_ids;
-    if (!ids?.length) {
-      throw new CreditNoteValidationError("At least one distinct invoice reference is required.");
-    }
-    const invoices = await getReferencedInvoiceDocuments(
-      transactionalEntityManager,
-      creditNote.order_id,
-      ids,
-      ErrorCode.CREDIT_NOTE_INVOICE_NOT_FOUND,
-    );
-    for (const invoice of invoices) {
-      if (invoice.client_reverse_vat !== document.client_reverse_vat) {
-        throw new CreditNoteValidationError("The invoice and credit note VAT categories differ.");
+  try {
+    await dataSource.transaction(async (transactionalEntityManager) => {
+      const ids = creditNote.referenced_invoice_document_ids;
+      if (!ids?.length) {
+        throw new CreditNoteValidationError("At least one distinct invoice reference is required.");
       }
-    }
-    const orderedInvoices = ids.map((id) => invoices.find((item) => item.id === id)!);
-    document.invoice_references = orderedInvoices.map((invoice) => {
-      return { invoice_document_id: invoice.id, invoice_date: invoice.invoice_date };
+      const invoices = await getReferencedInvoiceDocuments(
+        transactionalEntityManager,
+        creditNote.order_id,
+        ids,
+        ErrorCode.CREDIT_NOTE_INVOICE_NOT_FOUND,
+      );
+      for (const invoice of invoices) {
+        if (invoice.client_reverse_vat !== document.client_reverse_vat) {
+          throw new CreditNoteValidationError("The invoice and credit note VAT categories differ.");
+        }
+      }
+      const orderedInvoices = ids.map((id) => invoices.find((item) => item.id === id)!);
+      document.invoice_references = orderedInvoices.map((invoice) => {
+        return { invoice_document_id: invoice.id, invoice_date: invoice.invoice_date };
+      });
+      buildZugferdCreditNoteData({ ...document, items: creditNote.items });
+      await transactionalEntityManager.insert(CreditNoteDocument, document);
+
+      await transactionalEntityManager.insert(
+        CreditNoteDocumentItem,
+        copyItems(creditNote.items, { credit_note_document_id: document.id }),
+      );
     });
-    buildZugferdCreditNoteData({ ...document, items: creditNote.items });
-    await transactionalEntityManager.insert(CreditNoteDocument, document);
 
-    await transactionalEntityManager.insert(
-      CreditNoteDocumentItem,
-      copyItems(creditNote.items, { credit_note_document_id: document.id }),
-    );
-  });
-
-  return document;
+    return document;
+  } catch (error) {
+    if (isSQLiteConstraintErrorOnColumn(error, "credit_note_document.credit_note_id")) {
+      throw new ApiError(ErrorCode.DUPLICATE_DOCUMENT, 409);
+    }
+    throw error;
+  }
 }

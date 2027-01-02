@@ -35,6 +35,7 @@ test("create, issue document for, and delete an overdue notice", async ({ page }
   await expect(page.getByText("Nummer:")).toBeVisible();
 
   await issueDocument(page);
+  await expect(page.getByRole("tab", { name: /^Mahnung Nr\. M\d/ })).toBeVisible();
 
   // Navigate to the document and verify it is accessible
   await page.getByRole("button", { name: "Link zum Dokument" }).last().click();

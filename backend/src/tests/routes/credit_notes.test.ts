@@ -135,6 +135,8 @@ describe("credit note routes", () => {
     let creditNote: CreditNoteData;
     const createDocument = () =>
       app.send(`api/orders/credit_notes/${creditNote.id}/documents`, { method: "POST" });
+    const countDocuments = () =>
+      app.dataSource.manager.countBy(CreditNoteDocument, { credit_note_id: creditNote.id });
     const setReferences = (ids: string[]) =>
       app.dataSource.manager.update(CreditNote, creditNote.id, {
         referenced_invoice_document_ids: ids,
@@ -170,11 +172,7 @@ describe("credit note routes", () => {
       expect(await createDocument()).toMatchObject(
         apiError(ErrorCode.CREDIT_NOTE_INVOICE_NOT_FOUND),
       );
-      expect(
-        await app.dataSource.manager.count(CreditNoteDocument, {
-          where: { credit_note_id: creditNote.id },
-        }),
-      ).toBe(0);
+      expect(await countDocuments()).toBe(0);
     });
 
     test("snapshots invoice references when issuing a document", async () => {
@@ -198,6 +196,14 @@ describe("credit note routes", () => {
         id: documentId,
       });
       expect(saved.invoice_references).toEqual(references);
+    });
+
+    test("returns conflict when creating a second document for the same credit note", async () => {
+      await setReferences([invoice.id]);
+      await createDocument();
+
+      expect(await createDocument()).toMatchObject(apiError(ErrorCode.DUPLICATE_DOCUMENT, 409));
+      expect(await countDocuments()).toBe(1);
     });
   });
 });

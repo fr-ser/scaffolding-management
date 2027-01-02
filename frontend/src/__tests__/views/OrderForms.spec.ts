@@ -9,6 +9,7 @@ import {
   getClientMock,
   getInvoiceMock,
   getOrderMock,
+  getOverdueNoticeMock,
 } from "@/__tests__/helpers/mocks";
 import {
   createOrder,
@@ -23,7 +24,7 @@ import OfferEdit from "@/components/orders/OfferEdit.vue";
 import OrderAttachments from "@/components/orders/OrderAttachments.vue";
 import { OfferStatus } from "@/global/types/appTypes";
 import { UserPermissions } from "@/global/types/backendTypes";
-import type { InvoiceDocument, Order } from "@/global/types/entities";
+import type { Order } from "@/global/types/entities";
 import { readDraft, writeDraft } from "@/helpers/draftStorage";
 import { useUserStore } from "@/store";
 import OrderView from "@/views/OrderView.vue";
@@ -155,34 +156,41 @@ describe("sub-orders of an order", () => {
   });
 });
 
-describe("labels of the invoice tabs", () => {
-  const getInvoices = (order: Order, count: number) =>
-    Array.from({ length: count }, (_, index) =>
-      getInvoiceMock(order, {
-        id: index + 1,
-        // the last one is not issued yet
-        documents: index < count - 1 ? [{ id: `2026-01-0${index + 1}` } as InvoiceDocument] : [],
-      }),
-    );
+describe("labels of the sub-order tabs", () => {
+  const getDocuments = <Document>(...ids: string[]) =>
+    ids.map((id, index) => ({ id, created_at: 100 - index }) as Document);
 
-  it("show the number of issued invoices and the date of the others", async () => {
+  it("show the number of issued sub-orders and the date of the others", async () => {
     const order = getOrderMock();
-    vi.mocked(getOrder).mockResolvedValue({ ...order, invoices: getInvoices(order, 2) });
+    vi.mocked(getOrder).mockResolvedValue({
+      ...order,
+      // the latest document can have a lower number, as those of deleted documents are used again
+      offers: [{ ...getOffer(order, 1), documents: getDocuments("A2026-01-01", "A2026-01-02") }],
+      invoices: [
+        getInvoiceMock(order, { id: 1, documents: getDocuments("2026-01-03") }),
+        getInvoiceMock(order, { id: 2, documents: [] }),
+      ],
+      overdue_notices: [getOverdueNoticeMock(order, { documents: getDocuments("M2026-01-04") })],
+    });
     const wrapper = await mountView({ id: order.id });
     expect(wrapper.findAll('[data-testid="tab"]').map((tab) => tab.text())).toEqual([
-      "Rechnung Nr. 2026-01-01",
+      "Angebot Nr. A2026-01-01",
+      "Rechnung Nr. 2026-01-03",
       "Rechnung 01.01.2026",
+      "Mahnung Nr. M2026-01-04",
     ]);
   });
 
   it("are the same when the tabs are grouped", async () => {
     const order = getOrderMock();
-    vi.mocked(getOrder).mockResolvedValue({ ...order, invoices: getInvoices(order, 5) });
+    const invoices = ["01", "02", "03", "04", "05"].map((number, id) =>
+      getInvoiceMock(order, { id, documents: getDocuments(`2026-01-${number}`) }),
+    );
+    vi.mocked(getOrder).mockResolvedValue({ ...order, invoices });
     const wrapper = await mountView({ id: order.id });
     expect(wrapper.get('[data-testid="tab"]').text()).toBe("Rechnungen (5)");
     const buttons = wrapper.findAll("button").map((button) => button.text());
-    expect(buttons).toContain("Rechnung Nr. 2026-01-04");
-    expect(buttons).toContain("Rechnung 01.01.2026");
+    expect(buttons).toContain("Rechnung Nr. 2026-01-05");
   });
 });
 

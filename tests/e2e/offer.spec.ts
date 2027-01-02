@@ -34,6 +34,7 @@ test("create, issue document for, and delete an offer", async ({ page }) => {
   await issueDocument(page);
   // the form that is already open shows the new status too
   await expect(page.locator("[id$='offer-status']:visible")).toContainText("Ausgestellt");
+  await expect(page.getByRole("tab", { name: /^Angebot Nr\. A\d/ })).toBeVisible();
 
   // Navigate to the document and verify it is accessible
   await page.getByRole("button", { name: "Link zum Dokument" }).click();

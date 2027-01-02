@@ -1168,7 +1168,10 @@ describe("tools of AI assistants that change data", () => {
       id: "G2031-03-01",
       totals: { net: -10 },
     });
-    expect(await issue(DocumentKind.creditNote, creditNote.id)).toContain("issued already");
+    // so does a credit note
+    expect(await issue(DocumentKind.creditNote, creditNote.id, { issue_again: true })).toContain(
+      "issued already: G2031-03-01",
+    );
     expect(await call("get_order", { id: order.id })).toMatchObject({
       offers: [{ documents: [{ id: "A2031-03-01" }, { id: "A2031-03-02" }] }],
       invoices: [{ documents: [{ id: "2031-03-01" }] }],

@@ -189,9 +189,12 @@ const en: MessageSchema = {
     tabs: {
       offer: "Offer {date}",
       invoice: "Invoice {date}",
-      issuedInvoice: "Invoice no. {number}",
       creditNote: "Credit note {date}",
       overdueNotice: "Overdue notice {date}",
+      issuedOffer: "Offer no. {number}",
+      issuedInvoice: "Invoice no. {number}",
+      issuedCreditNote: "Credit note no. {number}",
+      issuedOverdueNotice: "Overdue notice no. {number}",
       newOffer: "New offer",
       newInvoice: "New invoice",
       newCreditNote: "New credit note",

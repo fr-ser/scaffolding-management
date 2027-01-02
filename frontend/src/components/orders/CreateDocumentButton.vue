@@ -28,9 +28,7 @@ const toastGroup = ref(`document-creation-${props.kind}-${props.id}`);
 
 const documentLink = ref(getDocumentListPath());
 const hasCreatedDocument = ref(false);
-const isSingleDocumentKind = computed(
-  () => props.kind === DocumentKind.invoice || props.kind === DocumentKind.overdueNotice,
-);
+const isSingleDocumentKind = computed(() => props.kind !== DocumentKind.offer);
 const isCreateDisabled = computed(
   () => isSingleDocumentKind.value && (props.hasExistingDocument || hasCreatedDocument.value),
 );

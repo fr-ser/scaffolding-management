@@ -127,8 +127,9 @@ export default function useSubOrderForm<
     });
   }
 
+  /** Loads the order again, which shows the number of the document and the status that the server set. */
   function onIssued() {
-    if (status) options.onSaved(savedSubOrder.value!.id);
+    options.onSaved(savedSubOrder.value!.id);
   }
 
   async function remove() {
