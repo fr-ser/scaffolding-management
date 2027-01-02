@@ -193,6 +193,7 @@ export default {
     tabs: {
       offer: "Angebot {date}",
       invoice: "Rechnung {date}",
+      issuedInvoice: "Rechnung Nr. {number}",
       creditNote: "Gutschrift {date}",
       overdueNotice: "Mahnung {date}",
       newOffer: "Neues Angebot",

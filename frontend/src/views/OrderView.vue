@@ -343,6 +343,14 @@ function getTabs<SubOrder extends Offer | Invoice | CreditNote | OverdueNotice>(
   return newKey ? [...tabs, { label: newLabel, key: newKey, kind }] : tabs;
 }
 
+/** An invoice gets its number when it is issued: until then only the date tells it apart. */
+function getInvoiceLabel({ documents, invoice_date }: Invoice) {
+  const number = documents?.[0]?.id;
+  return number
+    ? t("orders.tabs.issuedInvoice", { number })
+    : t("orders.tabs.invoice", { date: formatIsoDateString(invoice_date) });
+}
+
 const tabDataByKind = computed<Record<DocumentKind, SubOrderTabData[]>>(() => {
   const order = orderInfo.value as Order;
   return {
@@ -355,7 +363,7 @@ const tabDataByKind = computed<Record<DocumentKind, SubOrderTabData[]>>(() => {
     [DocumentKind.invoice]: getTabs(
       DocumentKind.invoice,
       order.invoices,
-      (invoice) => t("orders.tabs.invoice", { date: formatIsoDateString(invoice.invoice_date) }),
+      getInvoiceLabel,
       t("orders.tabs.newInvoice"),
     ),
     [DocumentKind.creditNote]: getTabs(

@@ -19,6 +19,7 @@ test("create, issue document for, and delete an invoice", async ({ page }) => {
 
   await createInvoice(page);
   await issueDocument(page);
+  await expect(page.getByRole("tab", { name: /^Rechnung Nr\. \d/ })).toBeVisible();
 
   // Navigate to the document and verify it is accessible
   await page.getByRole("button", { name: "Link zum Dokument" }).click();
