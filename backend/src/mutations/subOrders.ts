@@ -1,5 +1,6 @@
 import {
   DeepPartial,
+  DeleteResult,
   EntityManager,
   EntityTarget,
   FindOptionsWhere,
@@ -13,7 +14,27 @@ import { ErrorCode } from "@/global/types/backendTypes";
 import { ApiError } from "@/helpers/apiErrors";
 import { markOrderAsChanged } from "@/mutations/orders";
 
-// What saving an offer, an invoice and a credit note has in common.
+// What saving an offer, an invoice and a credit note and deleting any sub-order has in common.
+
+/** Deletes an offer, invoice, credit note or overdue notice with its items, unless it has been issued. */
+export async function deleteSubOrder(
+  tables: {
+    entity: EntityTarget<ObjectLiteral>;
+    documentEntity: EntityTarget<ObjectLiteral>;
+    /** The column of the document with the ID of the sub-order */
+    documentForeignKey: string;
+  },
+  id: number,
+): Promise<DeleteResult> {
+  const { manager } = getAppDataSource();
+  if (await manager.existsBy(tables.documentEntity, { [tables.documentForeignKey]: id })) {
+    throw new ApiError(ErrorCode.FK_CONSTRAINT_DOCUMENT);
+  }
+
+  const result = await manager.delete(tables.entity, { id });
+  if (!result.affected) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+  return result;
+}
 
 interface SubOrderTables<SubOrder extends ObjectLiteral> {
   entity: EntityTarget<SubOrder>;

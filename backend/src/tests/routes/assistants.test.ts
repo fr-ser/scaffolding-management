@@ -15,7 +15,7 @@ import {
   UnauthorizedError,
 } from "@modelcontextprotocol/client";
 import { In } from "typeorm";
-import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { signToken } from "@/assistants/signedToken";
 import {
@@ -34,6 +34,7 @@ import { Order } from "@/db/entities/order";
 import { InvoiceItem } from "@/db/entities/order_items";
 import { ArticleKind, DocumentKind, PaymentStatus } from "@/global/types/appTypes";
 import { getBusinessDate } from "@/helpers/dates";
+import { deleteFile, getFilesInFolder } from "@/services/dropbox";
 import { TestApp, getBaseUrl, useTestApp } from "@/tests/api-utils";
 import {
   getClient,
@@ -43,6 +44,8 @@ import {
   getOverdueNoticeDocument,
   saveEInvoiceDocument,
 } from "@/tests/factories";
+
+vi.mock("@/services/dropbox", () => ({ deleteFile: vi.fn(), getFilesInFolder: vi.fn() }));
 
 const BASE_URL = MCP_CONFIG!.publicUrl; // of .env.development
 const MCP_URL = `${BASE_URL}/api/mcp`;
@@ -809,6 +812,7 @@ describe("tools of AI assistants that change data", () => {
   ]);
   const ALL_TOOLS = [
     ...SUB_ORDER_TOOLS,
+    "delete_created_record",
     "create_article",
     "create_client",
     "create_order",
@@ -823,7 +827,10 @@ describe("tools of AI assistants that change data", () => {
     [USER_PARTNER_NAME, ALL_TOOLS],
     [SYSADMIN_USER!.name, ALL_TOOLS],
     // may neither create orders nor edit clients and articles
-    [USER_INVOICING_NAME, [...SUB_ORDER_TOOLS, "issue_document", "update_order"]],
+    [
+      USER_INVOICING_NAME,
+      [...SUB_ORDER_TOOLS, "delete_created_record", "issue_document", "update_order"],
+    ],
   ])("exist only as far as %s may change the data", async (userName, expectedTools) => {
     const { client } = await connectWriter(userName);
     const { tools } = await client.listTools();
@@ -1320,6 +1327,188 @@ describe("tools of AI assistants that change data", () => {
     expect(await call("update_client", { id, last_name: null })).toContain("needs a first name");
     expect(await call("get_client", { id })).toMatchObject({ last_name: "Keeper" });
     await client.close();
+  });
+
+  describe("delete what the assistant created", () => {
+    interface Created {
+      id: string | number;
+      deletion_key: string;
+    }
+    type Call = Awaited<ReturnType<typeof connectWriter>>["call"];
+    const remove = (call: Call, record: string, { id, deletion_key }: Created) =>
+      call("delete_created_record", { record, id, deletion_key });
+
+    beforeEach(() => {
+      vi.mocked(getFilesInFolder).mockReset().mockResolvedValue([]);
+      vi.mocked(deleteFile).mockReset();
+    });
+
+    /** One record of each kind that assistants can create. */
+    async function createAll(call: Call): Promise<Record<string, Created>> {
+      const client = await call("create_client", {
+        company_name: `Mistake ${randomBytes(4).toString("hex")}`,
+        street_and_number: "Main Street 1",
+        postal_code: "12345",
+        city: "Berlin",
+      });
+      const article = await call("create_article", heading);
+      const order = await call("create_order", { client_id: client.id, title: "Mistake" });
+      const order_id = order.id;
+      const issue = (kind: DocumentKind, { id }: Created) => call("issue_document", { kind, id });
+
+      const offer = await call("create_offer", { order_id, items: [item] });
+      const offer_document = await issue(DocumentKind.offer, offer);
+      const invoice = await call("create_invoice", {
+        order_id,
+        service_dates: ["2032-01-01"],
+        items: [item],
+      });
+      const invoice_document = await issue(DocumentKind.invoice, invoice);
+      const credit_note = await call("create_credit_note", {
+        order_id,
+        referenced_invoice_document_ids: [invoice_document.id],
+        items: [item],
+      });
+      const credit_note_document = await issue(DocumentKind.creditNote, credit_note);
+      const overdue_notice = await call("create_overdue_notice", {
+        order_id,
+        invoice_documents: [invoice_document.id],
+      });
+      const overdue_notice_document = await issue(DocumentKind.overdueNotice, overdue_notice);
+      return {
+        // in the order in which they can be deleted
+        overdue_notice_document,
+        overdue_notice,
+        credit_note_document,
+        credit_note,
+        invoice_document,
+        invoice,
+        offer_document,
+        offer,
+        order,
+        client,
+        article,
+      };
+    }
+
+    test("of every kind, but nothing that others use", async () => {
+      const { client, call } = await connectWriter();
+      const records = await createAll(call);
+
+      for (const [record, reason] of [
+        ["overdue_notice", "FK_CONSTRAINT_DOCUMENT"],
+        ["credit_note", "FK_CONSTRAINT_DOCUMENT"],
+        ["invoice_document", "FK_CONSTRAINT"],
+        ["invoice", "FK_CONSTRAINT_DOCUMENT"],
+        ["offer", "FK_CONSTRAINT_DOCUMENT"],
+        ["order", "has offers, invoices"],
+        ["client", "FK_CONSTRAINT_ORDER"],
+      ]) {
+        expect(await remove(call, record, records[record]), record).toContain(reason);
+      }
+
+      for (const [record, created] of Object.entries(records)) {
+        expect(await remove(call, record, created), record).toEqual({
+          id: created.id,
+          deleted: record,
+        });
+        expect(await remove(call, record, created), record).toBe("Record not found");
+      }
+      await client.close();
+    });
+
+    test("but no order with something that the user added in the app", async () => {
+      const { client_id } = await getOrder({}, app.dataSource);
+      const { client, call } = await connectWriter();
+      const order = await call("create_order", { client_id, title: "With a photo" });
+
+      vi.mocked(getFilesInFolder).mockResolvedValue(["photo.jpg"]);
+      expect(await remove(call, "order", order)).toContain("has attachments");
+      vi.mocked(getFilesInFolder).mockResolvedValue([]);
+      await getInvoice({ order_id: order.id }, app.dataSource);
+      expect(await remove(call, "order", order)).toContain("has offers, invoices");
+
+      expect(await call("get_order", { id: order.id })).toMatchObject({ invoices: [{}] });
+      expect(deleteFile).not.toHaveBeenCalled();
+      await client.close();
+    });
+
+    test("only with the key of this record", async () => {
+      const { client, call } = await connectWriter();
+      const owner = await call("create_client", { last_name: "Keyless" });
+      const article = await call("create_article", heading);
+      const { deletion_key } = article;
+      const wrongKey = "not the one of this record";
+
+      expect(await remove(call, "client", { ...owner, deletion_key })).toContain(wrongKey);
+      expect(await remove(call, "client", { ...owner, deletion_key: "" })).toContain(wrongKey);
+      expect(await remove(call, "article", owner)).toBe("Record not found");
+
+      // other tools, which every chat can use, do not return the key
+      for (const answer of [
+        await call("get_client", { id: owner.id }),
+        await call("update_client", { id: owner.id, city: "Ulm" }),
+      ]) {
+        expect(answer).toHaveProperty("id", owner.id);
+        expect(answer).not.toHaveProperty("deletion_key");
+      }
+
+      // the next article gets the id of the deleted one
+      expect(await remove(call, "article", article)).toHaveProperty("deleted");
+      const next = await call("create_article", heading);
+      expect(next.id).toBe(article.id);
+      expect(await remove(call, "article", article)).toContain(wrongKey);
+
+      expect(await app.dataSource.manager.existsBy(Client, { id: owner.id })).toBe(true);
+      expect(await app.dataSource.manager.existsBy(Article, { id: next.id })).toBe(true);
+      await client.close();
+    });
+
+    test("not with the key of another assistant", async () => {
+      const first = await connectWriter();
+      const second = await connectWriter();
+      const owner = await first.call("create_client", { last_name: "First" });
+
+      expect(await remove(second.call, "client", owner)).toContain("not the one of this record");
+      expect(await app.dataSource.manager.existsBy(Client, { id: owner.id })).toBe(true);
+      await Promise.all([first.client.close(), second.client.close()]);
+    });
+
+    test("only for an hour", async () => {
+      const { client, call } = await connectWriter();
+      const owner = await call("create_client", { last_name: "Yesterday" });
+      setClock(Date.now() + 61 * MINUTE);
+
+      expect(await remove(call, "client", owner)).toContain("more than an hour ago");
+      expect(await app.dataSource.manager.existsBy(Client, { id: owner.id })).toBe(true);
+      await client.close();
+    });
+
+    test("only what the user may delete", async () => {
+      const { client } = await connectWriter(USER_INVOICING_NAME);
+      const { tools } = await client.listTools();
+      const tool = tools.find(({ name }) => name === "delete_created_record")!;
+      const kinds = ["offer", "invoice", "credit_note", "overdue_notice"];
+      expect(tool.inputSchema.properties!.record).toMatchObject({
+        enum: [...kinds, ...kinds.map((kind) => `${kind}_document`)],
+      });
+      await client.close();
+    });
+
+    test("and log it without the key", async () => {
+      const { client, call } = await connectWriter();
+      const owner = await call("create_client", { last_name: "Logged" });
+      const lines: string[] = [];
+      vi.spyOn(console, "log").mockImplementation((line) => lines.push(String(line)));
+
+      await remove(call, "client", owner);
+
+      expect(lines.join("\n")).toMatch(
+        new RegExp(`Tool delete_created_record for .* deleted client ${owner.id}$`, "m"),
+      );
+      expect(lines.join("\n")).not.toContain(owner.deletion_key);
+      await client.close();
+    });
   });
 
   test("are logged with the record they saved", async () => {

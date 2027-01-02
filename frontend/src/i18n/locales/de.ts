@@ -456,7 +456,8 @@ export default {
     cannotChange: "Darf nichts ändern, löschen oder versenden",
     canIssue:
       "Darf daraus die Dokumente für die Kunden erstellen, z.B. eine Rechnung mit Rechnungsnummer",
-    cannotDelete: "Darf nichts löschen oder versenden",
+    cannotDelete:
+      "Darf nichts versenden und nichts löschen, außer eine Stunde lang das, was er im selben Chat selbst angelegt oder erstellt hat",
     recipient:
       "Die gelesenen Daten, auch die der Kunden, gehen an {host}. Erlauben Sie das nur, wenn Sie den Assistenten gerade selbst verbinden.",
     recipientLocal:

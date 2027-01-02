@@ -102,7 +102,8 @@ AI assistants of the users connect over MCP (`backend/src/assistants/`), with to
 A tool that changes data must be registered through `addWriteTools`: it then exists only for assistants whose user allowed changes when connecting them.
 Every tool must check the same permission as the API endpoint with the same data.
 SQL queries and logs are only for the system administrator, on the debug page and as tools (`query_database`, `read_logs`); coding agents investigate problems in production with these tools too (ADR-013).
-No tool may delete records or send emails, so these stay with the user; issuing documents is allowed, but a repeated call must not issue a second one.
+No tool may send emails, and none may delete records except those that the assistant created in the same chat (ADR-014), so these stay with the user; issuing documents is allowed, but a repeated call must not issue a second one.
+A tool that creates a new kind of record needs an entry in `deletion.ts`; never return its `deletion_key` from any other tool and never log it.
 Queries that the API and the tools share are in `backend/src/queries/`, changes in `backend/src/mutations/`.
 A default or rule of a form in the web interface must hold for the tool that creates the same record too.
 An assistant knows the business only from the instructions and the tool descriptions, never from the READMEs.

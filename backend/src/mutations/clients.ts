@@ -1,7 +1,10 @@
+import { DeleteResult } from "typeorm";
+
 import { getAppDataSource } from "@/db";
 import { Client } from "@/db/entities/client";
+import { Order } from "@/db/entities/order";
 import { ErrorCode } from "@/global/types/backendTypes";
-import { ApiError } from "@/helpers/apiErrors";
+import { ApiError, isSQLiteConstraintError } from "@/helpers/apiErrors";
 import { ClientPayload } from "@/schemas/clients";
 
 // Shared by the API and the tools of the AI assistants.
@@ -41,4 +44,21 @@ export async function updateClient(id: string, payload: ClientPayload): Promise<
   });
 
   return client;
+}
+
+export async function deleteClient(id: string): Promise<DeleteResult> {
+  const dataSource = getAppDataSource();
+  try {
+    const result = await dataSource.manager.delete(Client, { id });
+    if (!result.affected) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+    return result;
+  } catch (error) {
+    if (!isSQLiteConstraintError(error)) throw error;
+
+    const ordersCount = await dataSource.manager.countBy(Order, {
+      client_id: id,
+    });
+    if (ordersCount > 0) throw new ApiError(ErrorCode.FK_CONSTRAINT_ORDER);
+    throw error;
+  }
 }

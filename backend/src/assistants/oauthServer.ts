@@ -234,6 +234,18 @@ export class OAuthServer {
     return { connection, kind: link.kind, id: link.id };
   }
 
+  /**
+   * Signs a record that this connection created, so that only whoever got the key can delete it (see deletion.ts).
+   * Short, as the assistant has to copy it.
+   */
+  signDeletion(connection: AssistantConnection, record: unknown[]): string {
+    return createHmac("sha256", this.getKey("deletion"))
+      .update(JSON.stringify([connection.id, ...record]))
+      .digest()
+      .subarray(0, 16)
+      .toString("base64url");
+  }
+
   /** The assistants that still have access, of all users, the last used first. */
   async listConnections(): Promise<AssistantConnections> {
     const connections = await getConnections().find({ order: { last_use: "DESC" } });
@@ -432,7 +444,7 @@ export class OAuthServer {
   }
 
   /** A key per purpose, so that no token works in place of another one. */
-  private getKey(purpose: "client" | "access" | "credentials" | "pdf"): string {
+  private getKey(purpose: "client" | "access" | "credentials" | "pdf" | "deletion"): string {
     return createHmac("sha256", this.config.secret).update(purpose).digest("hex");
   }
 }

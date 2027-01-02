@@ -1,4 +1,4 @@
-import { EntityManager } from "typeorm";
+import { DeleteResult, EntityManager } from "typeorm";
 
 import { getAppDataSource } from "@/db";
 import { InvoiceDocument } from "@/db/entities/documents";
@@ -6,7 +6,10 @@ import { OverdueNotice } from "@/db/entities/overdue_notice";
 import { DocumentKind } from "@/global/types/appTypes";
 import { ErrorCode } from "@/global/types/backendTypes";
 import { ApiError, isSQLiteConstraintError } from "@/helpers/apiErrors";
-import { createDocumentRouter } from "@/routes/documents/documentRouter";
+import { documentTables } from "@/helpers/documents";
+
+// Shared by the API and the tools of the AI assistants.
+// The callers check the permission of the user.
 
 /**
  * Credit note documents reference invoice documents via a JSON column,
@@ -28,7 +31,7 @@ async function isReferencedByCreditNoteDocument(
   return creditNoteDocumentReferences.length > 0;
 }
 
-async function deleteInvoiceDocument(id: string) {
+async function deleteInvoiceDocument(id: string): Promise<DeleteResult> {
   const { manager } = getAppDataSource();
 
   const document = await manager.findOneBy(InvoiceDocument, { id });
@@ -48,7 +51,12 @@ async function deleteInvoiceDocument(id: string) {
   }
 }
 
-export const invoiceDocumentsRouter = createDocumentRouter(
-  DocumentKind.invoice,
-  deleteInvoiceDocument,
-);
+/** Deletes an issued document, but not the offer, invoice, credit note or overdue notice it was issued from. */
+export async function deleteDocument(kind: DocumentKind, id: string): Promise<DeleteResult> {
+  const result =
+    kind === DocumentKind.invoice
+      ? await deleteInvoiceDocument(id)
+      : await getAppDataSource().manager.delete(documentTables[kind].entity, { id });
+  if (!result.affected) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+  return result;
+}

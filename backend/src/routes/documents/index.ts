@@ -24,7 +24,6 @@ import { renderSinglePDF } from "@/pdf/documentPDF";
 import { renderMultiplePDF } from "@/pdf/renderPDF";
 import { searchDocuments } from "@/queries/documents";
 import { createDocumentRouter } from "@/routes/documents/documentRouter";
-import { invoiceDocumentsRouter } from "@/routes/documents/invoice_documents";
 import {
   DocumentListQuery,
   PdfDownloadPayload,
@@ -176,5 +175,5 @@ async function sendDocumentEmail(rawPayload: unknown, additionalAttachments: for
 
 documentsRouter.use("/offers", createDocumentRouter(DocumentKind.offer));
 documentsRouter.use("/overdue_notices", createDocumentRouter(DocumentKind.overdueNotice));
-documentsRouter.use("/invoices", invoiceDocumentsRouter);
+documentsRouter.use("/invoices", createDocumentRouter(DocumentKind.invoice));
 documentsRouter.use("/credit_notes", createDocumentRouter(DocumentKind.creditNote));

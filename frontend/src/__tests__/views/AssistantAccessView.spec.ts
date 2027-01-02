@@ -75,7 +75,7 @@ describe("AssistantAccessView", () => {
     expect(wrapper.text()).toContain("anlegen und ändern, soweit Sie das dürfen");
     expect(wrapper.text()).not.toContain("Darf nichts ändern");
     expect(wrapper.text()).toContain("Dokumente für die Kunden erstellen");
-    expect(wrapper.text()).toContain("Darf nichts löschen oder versenden");
+    expect(wrapper.text()).toContain("Darf nichts versenden und nichts löschen, außer");
     await clickButton(wrapper, "Erlauben");
     expect(allowAssistantAccess).toHaveBeenCalledExactlyOnceWith(query, true);
   });

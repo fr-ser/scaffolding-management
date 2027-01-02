@@ -444,7 +444,8 @@ const en: MessageSchema = {
       "May create and change clients, articles, orders, offers, invoices, credit notes and overdue notices as far as you may do so",
     cannotChange: "May not change, delete or send anything",
     canIssue: "May issue the documents for the clients from them, e.g. an invoice with its number",
-    cannotDelete: "May not delete or send anything",
+    cannotDelete:
+      "May not send anything, nor delete anything except, for an hour, what it created or issued itself in the same chat",
     recipient:
       "The data it reads, including that of the clients, goes to {host}. Only allow this if you are connecting the assistant yourself right now.",
     recipientLocal:

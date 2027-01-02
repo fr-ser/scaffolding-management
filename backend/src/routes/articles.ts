@@ -1,12 +1,9 @@
 import express from "express";
 
 import { checkPermissionMiddleware } from "@/authorization";
-import { getAppDataSource } from "@/db";
-import { Article } from "@/db/entities/article";
-import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
-import { ApiError } from "@/helpers/apiErrors";
+import { UserPermissions } from "@/global/types/backendTypes";
 import { validateRequest } from "@/helpers/validateRequest";
-import { createArticle, updateArticle } from "@/mutations/articles";
+import { createArticle, deleteArticle, updateArticle } from "@/mutations/articles";
 import { findArticles } from "@/queries/articles";
 import {
   ArticleCreatePayload,
@@ -54,9 +51,6 @@ articlesRouter.delete(
   [checkPermissionMiddleware(UserPermissions.ARTICLES_EDIT)],
   async (req: express.Request, res: express.Response) => {
     const { id } = req.params as Record<string, string>;
-    const dataSource = getAppDataSource();
-    const result = await dataSource.manager.delete(Article, { id });
-    if (!result.affected) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
-    res.json(result);
+    res.json(await deleteArticle(id));
   },
 );
