@@ -11,8 +11,8 @@ export interface ToolConfig<Input extends z.ZodRawShape> {
   title: string;
   description: string;
   input: Input;
-  /** The user needs this permission, like for the same data in the API; without it, every user may read the data. */
-  permission?: UserPermissions;
+  /** The user needs this permission, like for the same data in the API. */
+  permission: UserPermissions;
 }
 
 /** Never blank, like in the schemas of the API. */

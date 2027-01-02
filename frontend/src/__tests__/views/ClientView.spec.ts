@@ -8,7 +8,8 @@ import { useRoute } from "vue-router";
 
 import { buttonStub, clickButton, getClientMock, getOrderMock } from "@/__tests__/helpers/mocks";
 import { createClient, getClient, getOrders, isAppErrorCode, updateClient } from "@/backendClient";
-import { ErrorCode } from "@/global/types/backendTypes";
+import { ErrorCode, UserPermissions } from "@/global/types/backendTypes";
+import { useUserStore } from "@/store";
 import ClientView from "@/views/ClientView.vue";
 
 const showNotification = vi.hoisted(() => vi.fn());
@@ -98,6 +99,15 @@ describe("ClientView", () => {
       );
     },
   );
+
+  it("hides the orders of the client from users who may not see orders", async () => {
+    const wrapper = await mountView();
+    expect(wrapper.find('[data-testid="show-orders-button"]').exists()).toBe(true);
+
+    useUserStore().permissions = [UserPermissions.CLIENTS_VIEW];
+    await flushPromises();
+    expect(wrapper.find('[data-testid="show-orders-button"]').exists()).toBe(false);
+  });
 
   it("removes a cleared birthday", async () => {
     vi.mocked(getClient).mockResolvedValueOnce({ ...getClientMock(), birthday: "1990-05-01" });

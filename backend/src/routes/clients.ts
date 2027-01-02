@@ -16,7 +16,7 @@ export const clientsRouter = express.Router();
 
 clientsRouter.get(
   "/",
-  [validateRequest({ query: listQuery })],
+  [checkPermissionMiddleware(UserPermissions.CLIENTS_VIEW), validateRequest({ query: listQuery })],
   async (req: express.Request<object, unknown, unknown, ListQuery>, res: express.Response) => {
     res.json(await findClients(req.query));
   },
@@ -67,9 +67,13 @@ clientsRouter.patch(
   },
 );
 
-clientsRouter.get("/:id", async (req: express.Request, res: express.Response) => {
-  const { id } = req.params as Record<string, string>;
-  const client = await findClient(id);
-  if (!client) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
-  res.json(client);
-});
+clientsRouter.get(
+  "/:id",
+  [checkPermissionMiddleware(UserPermissions.CLIENTS_VIEW)],
+  async (req: express.Request, res: express.Response) => {
+    const { id } = req.params as Record<string, string>;
+    const client = await findClient(id);
+    if (!client) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+    res.json(client);
+  },
+);

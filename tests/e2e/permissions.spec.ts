@@ -40,6 +40,7 @@ test.describe("employee", () => {
     await expect(page.getByTestId("order-save-button")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Löschen" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Rechnung erstellen" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Anlagen anzeigen" })).toBeVisible();
 
     await page.goto(getClientListPath());
     // Opens a seeded client with a last name: the first card of the list can be a company

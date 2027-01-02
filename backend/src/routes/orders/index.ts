@@ -44,7 +44,10 @@ export const ordersRouter = express.Router();
 
 ordersRouter.get(
   "",
-  [validateRequest({ query: orderListQuery })],
+  [
+    checkPermissionMiddleware(UserPermissions.ORDERS_VIEW),
+    validateRequest({ query: orderListQuery }),
+  ],
   async (req: express.Request<object, unknown, unknown, OrderListQuery>, res: express.Response) => {
     const permissions = getPermissionsForUser(
       (req as unknown as basicAuth.IBasicAuthedRequest).auth.user,
@@ -67,15 +70,19 @@ ordersRouter.post(
   },
 );
 
-ordersRouter.get("/:id", async (req: express.Request, res: express.Response) => {
-  const { id } = req.params as Record<string, string>;
-  const permissions = getPermissionsForUser((req as basicAuth.IBasicAuthedRequest).auth.user);
-  const order = await findOrder(id, {
-    withSubOrders: permissions.includes(UserPermissions.SUB_ORDERS_VIEW),
-  });
-  if (!order) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
-  res.json(order);
-});
+ordersRouter.get(
+  "/:id",
+  [checkPermissionMiddleware(UserPermissions.ORDERS_VIEW)],
+  async (req: express.Request, res: express.Response) => {
+    const { id } = req.params as Record<string, string>;
+    const permissions = getPermissionsForUser((req as basicAuth.IBasicAuthedRequest).auth.user);
+    const order = await findOrder(id, {
+      withSubOrders: permissions.includes(UserPermissions.SUB_ORDERS_VIEW),
+    });
+    if (!order) throw new ApiError(ErrorCode.ENTITY_NOT_FOUND);
+    res.json(order);
+  },
+);
 
 ordersRouter.patch(
   "/:id",

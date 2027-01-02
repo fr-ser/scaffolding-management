@@ -367,18 +367,20 @@ onMounted(async () => {
     </Card>
   </div>
 
-  <div class="font-bold my-2">{{ t("clients.sections.orders") }}</div>
-  <div class="flex flex-row gap-4">
-    <Button
-      @click="getClientOrders"
-      :label="t('clients.showOrders')"
-      severity="secondary"
-      outlined
-      raised
-      size="small"
-      data-testid="show-orders-button"
-    />
-  </div>
+  <template v-if="userStore.permissions.includes(UserPermissions.ORDERS_VIEW)">
+    <div class="font-bold my-2">{{ t("clients.sections.orders") }}</div>
+    <div class="flex flex-row gap-4">
+      <Button
+        @click="getClientOrders"
+        :label="t('clients.showOrders')"
+        severity="secondary"
+        outlined
+        raised
+        size="small"
+        data-testid="show-orders-button"
+      />
+    </div>
+  </template>
   <Dialog
     class="w-full sm:w-4/6"
     v-model:visible="isOrderDialogVisible"

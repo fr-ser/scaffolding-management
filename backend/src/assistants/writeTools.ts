@@ -83,7 +83,7 @@ export type Change = "create" | "update" | "issue";
 type AddWriteTool = <Input extends z.ZodRawShape>(
   change: Change,
   name: string,
-  config: ToolConfig<Input> & { permission: UserPermissions },
+  config: ToolConfig<Input>,
   /** Returns the record as it is stored now; its id is logged. */
   write: (input: z.output<z.ZodObject<Input>>) => Promise<{ id: string | number }>,
 ) => void;

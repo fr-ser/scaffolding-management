@@ -21,7 +21,7 @@ reportRouter.get(
 
 reportRouter.get(
   "/prepared-orders",
-  [validateRequest({ query: listQuery })],
+  [checkPermissionMiddleware(UserPermissions.ORDERS_VIEW), validateRequest({ query: listQuery })],
   async (req: express.Request<object, unknown, unknown, ListQuery>, res: express.Response) => {
     res.json(await findPreparedOrders(req.query));
   },

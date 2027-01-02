@@ -29,20 +29,24 @@ export const attachmentsRouter = express.Router({ mergeParams: true });
 // The order ID (checked in the orders router) and the file name end up in Dropbox paths.
 attachmentsRouter.param("fileName", validateParam(pathSegment));
 
-attachmentsRouter.get("/", async (req: express.Request, res: express.Response) => {
-  const folder = getFolder((req.params as Record<string, string>).orderId);
-  const files = await getFilesInFolder(folder);
+attachmentsRouter.get(
+  "/",
+  [checkPermissionMiddleware(UserPermissions.ATTACHMENTS_VIEW)],
+  async (req: express.Request, res: express.Response) => {
+    const folder = getFolder((req.params as Record<string, string>).orderId);
+    const files = await getFilesInFolder(folder);
 
-  const getLinkPromises = await Promise.all(
-    files.map((fileName) => getFileDownloadLink(`${folder}/${fileName}`)),
-  );
+    const getLinkPromises = await Promise.all(
+      files.map((fileName) => getFileDownloadLink(`${folder}/${fileName}`)),
+    );
 
-  res.send(
-    getLinkPromises.map((link, index) => {
-      return { name: files[index], link };
-    }),
-  );
-});
+    res.send(
+      getLinkPromises.map((link, index) => {
+        return { name: files[index], link };
+      }),
+    );
+  },
+);
 
 attachmentsRouter.post(
   "/",

@@ -636,7 +636,10 @@ const groupedTabData = computed(() =>
           v-if="userStore.permissions.includes(UserPermissions.DOCUMENTS_VIEW)"
           :id="(orderInfo as Order).id"
         />
-        <OrderAttachments :order-id="(orderInfo as Order).id" />
+        <OrderAttachments
+          v-if="userStore.permissions.includes(UserPermissions.ATTACHMENTS_VIEW)"
+          :order-id="(orderInfo as Order).id"
+        />
       </template>
     </Card>
   </div>

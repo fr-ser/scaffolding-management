@@ -20,12 +20,15 @@ const adminPermissions = [
   UserPermissions.ARTICLES_VIEW,
   UserPermissions.ASSISTANTS_CONNECT,
   UserPermissions.ATTACHMENTS_EDIT,
+  UserPermissions.ATTACHMENTS_VIEW,
   UserPermissions.CLIENTS_EDIT,
+  UserPermissions.CLIENTS_VIEW,
   UserPermissions.DOCUMENTS_EDIT,
   UserPermissions.DOCUMENTS_SEND_EMAIL,
   UserPermissions.DOCUMENTS_VIEW,
   UserPermissions.ORDERS_CREATE_DELETE,
   UserPermissions.ORDERS_UPDATE,
+  UserPermissions.ORDERS_VIEW,
   UserPermissions.SUB_ORDERS_EDIT,
   UserPermissions.SUB_ORDERS_VIEW,
 ];
@@ -52,17 +55,24 @@ export const USERS: Record<string, User> = {
     password: USER_INVOICING_PASSWORD,
     permissions: [
       UserPermissions.ASSISTANTS_CONNECT,
+      UserPermissions.ATTACHMENTS_VIEW,
+      UserPermissions.CLIENTS_VIEW,
       UserPermissions.DOCUMENTS_EDIT,
       UserPermissions.DOCUMENTS_SEND_EMAIL,
       UserPermissions.DOCUMENTS_VIEW,
       UserPermissions.ORDERS_UPDATE,
+      UserPermissions.ORDERS_VIEW,
       UserPermissions.SUB_ORDERS_EDIT,
       UserPermissions.SUB_ORDERS_VIEW,
     ],
   },
   [USER_EMPLOYEE_NAME]: {
     password: USER_EMPLOYEE_PASSWORD,
-    permissions: [],
+    permissions: [
+      UserPermissions.ATTACHMENTS_VIEW,
+      UserPermissions.CLIENTS_VIEW,
+      UserPermissions.ORDERS_VIEW,
+    ],
   },
   ...(SYSADMIN_USER && {
     [SYSADMIN_USER.name]: {

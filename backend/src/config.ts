@@ -42,12 +42,11 @@ export const USER_EMPLOYEE_PASSWORD = getRequired("USER_EMPLOYEE_PASSWORD");
 
 /**
  * Parses an optional user from its name and password variables.
- * Both variables must be set, or neither; the name must differ from the other users.
+ * Both variables must be set, or neither.
  */
 export function parseOptionalUser(
   env: Record<string, string | undefined>,
   variables: { name: string; password: string },
-  otherUserNames: string[],
 ): { name: string; password: string } | undefined {
   const name = env[variables.name];
   const password = env[variables.password];
@@ -55,23 +54,35 @@ export function parseOptionalUser(
   if (!name || !password) {
     throw new Error(`${variables.name} and ${variables.password} must be set together`);
   }
-  if (otherUserNames.includes(name)) {
-    throw new Error(`${variables.name} must differ from the other user names`);
-  }
   return { name, password };
 }
-const REQUIRED_USER_NAMES = [
+
+/**
+ * Fails if two users share a name, as the name decides which password and permissions count.
+ * Takes the user names by their variables; an optional user that is not configured has none.
+ */
+export function assertDifferentUserNames(userNames: Record<string, string | undefined>) {
+  const variablesByName = new Map<string, string>();
+  for (const [variable, userName] of Object.entries(userNames)) {
+    if (userName === undefined) continue;
+    const otherVariable = variablesByName.get(userName);
+    if (otherVariable) throw new Error(`${otherVariable} and ${variable} must differ`);
+    variablesByName.set(userName, variable);
+  }
+}
+
+/** The optional system administrator: full access, the only user with the debug page. */
+export const SYSADMIN_USER = parseOptionalUser(process.env, {
+  name: "USER_SYSADMIN_NAME",
+  password: "USER_SYSADMIN_PASSWORD",
+});
+assertDifferentUserNames({
   USER_ADMIN_NAME,
   USER_PARTNER_NAME,
   USER_INVOICING_NAME,
   USER_EMPLOYEE_NAME,
-];
-/** The optional system administrator: full access, the only user with the debug page. */
-export const SYSADMIN_USER = parseOptionalUser(
-  process.env,
-  { name: "USER_SYSADMIN_NAME", password: "USER_SYSADMIN_PASSWORD" },
-  REQUIRED_USER_NAMES,
-);
+  USER_SYSADMIN_NAME: SYSADMIN_USER?.name,
+});
 
 const LOOPBACK_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
 

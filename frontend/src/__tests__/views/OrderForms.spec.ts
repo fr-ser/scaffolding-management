@@ -14,9 +14,12 @@ import {
 } from "@/backendClient";
 import InvoiceEdit from "@/components/orders/InvoiceEdit.vue";
 import OfferEdit from "@/components/orders/OfferEdit.vue";
+import OrderAttachments from "@/components/orders/OrderAttachments.vue";
 import { OfferStatus } from "@/global/types/appTypes";
+import { UserPermissions } from "@/global/types/backendTypes";
 import type { Order } from "@/global/types/entities";
 import { readDraft, writeDraft } from "@/helpers/draftStorage";
+import { useUserStore } from "@/store";
 import OrderView from "@/views/OrderView.vue";
 
 vi.mock("vue-router");
@@ -80,6 +83,18 @@ beforeEach(() => {
   localStorage.clear();
   vi.mocked(getClients).mockResolvedValue({ data: [], totalCount: 0 });
   vi.mocked(getClient).mockResolvedValue(getClientMock());
+});
+
+describe("attachments of an order", () => {
+  it("are hidden from users who may not see them", async () => {
+    vi.mocked(getOrder).mockResolvedValue(getOrderMock());
+    const wrapper = await mountView({ id: "A1" });
+    expect(wrapper.findComponent(OrderAttachments).exists()).toBe(true);
+
+    useUserStore().permissions = [UserPermissions.CLIENTS_VIEW, UserPermissions.ORDERS_VIEW];
+    await flushPromises();
+    expect(wrapper.findComponent(OrderAttachments).exists()).toBe(false);
+  });
 });
 
 describe("sub-orders of an order", () => {

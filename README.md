@@ -41,7 +41,7 @@ Chrome on Android closes the login prompt when the user switches to another app,
 | Admin                | `USER_ADMIN_NAME`, `USER_ADMIN_PASSWORD`         | Everything in the business: clients, orders, articles, documents, emails, attachments and reports                             |
 | Partner              | `USER_PARTNER_NAME`, `USER_PARTNER_PASSWORD`     | The same as Admin                                                                                                             |
 | Invoicing            | `USER_INVOICING_NAME`, `USER_INVOICING_PASSWORD` | Offers, invoices, credit notes and overdue notices with their documents and emails, editing orders                            |
-| Employee             | `USER_EMPLOYEE_NAME`, `USER_EMPLOYEE_PASSWORD`   | Only looking at clients and orders                                                                                            |
+| Employee             | `USER_EMPLOYEE_NAME`, `USER_EMPLOYEE_PASSWORD`   | Only looking at clients and orders, including the attachments                                                                 |
 | System administrator | `USER_SYSADMIN_NAME`, `USER_SYSADMIN_PASSWORD`   | Everything Admin may, plus the logs, SQL queries, the debug page and the connected [AI assistants](#ai-assistants) (optional) |
 
 - Invoicing may neither create nor delete orders, nor edit clients, articles or attachments, and does not see the article list.
