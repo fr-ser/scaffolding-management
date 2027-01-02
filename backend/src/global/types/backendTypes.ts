@@ -14,7 +14,9 @@ export enum UserPermissions {
   /** List and disconnect the AI assistants of all users. */
   ASSISTANTS_MANAGE = "ASSISTANTS_MANAGE",
   ATTACHMENTS_EDIT = "ATTACHMENTS_EDIT",
+  ATTACHMENTS_VIEW = "ATTACHMENTS_VIEW",
   CLIENTS_EDIT = "CLIENTS_EDIT",
+  CLIENTS_VIEW = "CLIENTS_VIEW",
   DATABASE_QUERY = "DATABASE_QUERY",
   /** Only shows the debug page in the frontend; its endpoints check `LOGS_VIEW` and `DATABASE_QUERY`. */
   DEBUG_PAGE_VIEW = "DEBUG_PAGE_VIEW",
@@ -23,6 +25,8 @@ export enum UserPermissions {
   DOCUMENTS_VIEW = "DOCUMENTS_VIEW",
   ORDERS_CREATE_DELETE = "ORDERS_CREATE_DELETE",
   ORDERS_UPDATE = "ORDERS_UPDATE",
+  /** Needs `CLIENTS_VIEW` too, as orders are shown with their client. */
+  ORDERS_VIEW = "ORDERS_VIEW",
   SUB_ORDERS_EDIT = "SUB_ORDERS_EDIT",
   SUB_ORDERS_VIEW = "SUB_ORDERS_VIEW",
   LOGS_VIEW = "LOGS_VIEW",

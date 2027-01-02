@@ -15,18 +15,23 @@ const userStore = useUserStore();
 const VITE_COMPANY_NAME = import.meta.env.VITE_COMPANY_NAME;
 
 const items = computed(() => {
-  const baseRoutes = [
-    {
+  const baseRoutes: { label: string; icon: string; route: string }[] = [];
+
+  if (userStore.permissions.includes(UserPermissions.CLIENTS_VIEW)) {
+    baseRoutes.push({
       label: t("navigation.clients"),
       icon: "pi pi-user",
       route: routes.getClientListPath(),
-    },
-    {
+    });
+  }
+
+  if (userStore.permissions.includes(UserPermissions.ORDERS_VIEW)) {
+    baseRoutes.push({
       label: t("navigation.orders"),
       icon: "pi pi-shop",
       route: routes.getOrderListPath(),
-    },
-  ];
+    });
+  }
 
   if (userStore.permissions.includes(UserPermissions.SUB_ORDERS_VIEW)) {
     baseRoutes.push({

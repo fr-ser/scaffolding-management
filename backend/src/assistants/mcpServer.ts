@@ -171,7 +171,7 @@ function createServer(
     { change }: ToolOptions = {},
   ) {
     if (change && !connection.can_write) return;
-    if (permission !== undefined && !permissions.includes(permission)) return;
+    if (!permissions.includes(permission)) return;
 
     server.registerTool<z.ZodObject, z.ZodObject>(
       name,
@@ -223,6 +223,7 @@ function createServer(
         search: search("the name or company"),
         ...pagination,
       },
+      permission: UserPermissions.CLIENTS_VIEW,
     },
     async (input) =>
       withSimilar(
@@ -237,6 +238,7 @@ function createServer(
       title: "Kunde anzeigen",
       description: "Returns all details of one client. Its orders are found with search_orders.",
       input: { id: clientId },
+      permission: UserPermissions.CLIENTS_VIEW,
     },
     async ({ id }) => assertFound(await findClient(id)),
   );
@@ -250,6 +252,7 @@ function createServer(
         clientId: clientId.optional(),
         ...pagination,
       },
+      permission: UserPermissions.ORDERS_VIEW,
     },
     (input) =>
       withSimilarOrders(
@@ -270,6 +273,7 @@ function createServer(
       description:
         "Returns one order with its client and, as far as the user may see them, its offers, invoices, credit notes and overdue notices with their items and the documents issued from them. Offers, invoices and credit notes have their total amounts as they are now, also before they are issued.",
       input: { id: orderId },
+      permission: UserPermissions.ORDERS_VIEW,
     },
     async ({ id }) => ({
       ...addSubOrderTotals(assertFound(await findOrder(id, { withSubOrders: canViewSubOrders }))),
@@ -283,6 +287,7 @@ function createServer(
       title: "Bericht: Aufgebaute Aufträge",
       description: `Returns the report "Aufgebaute Aufträge" (orders whose scaffolding is set up) of the app: all orders with the status "Vorbereitung" and their client, the newest first, without their offers and invoices. ${SIMILAR_IF_NOTHING_FOUND}`,
       input: { search: orderSearch, ...pagination },
+      permission: UserPermissions.ORDERS_VIEW,
     },
     (input) =>
       withSimilarOrders(

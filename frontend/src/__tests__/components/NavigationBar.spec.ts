@@ -83,6 +83,13 @@ describe("NavigationBar", () => {
     expect(itemLabels(wrapper)).not.toContain("Debug");
   });
 
+  it("shows only the items whose data the user may see", async () => {
+    const { wrapper } = await mountAt("/orders", [UserPermissions.ORDERS_VIEW]);
+    expect(itemLabels(wrapper)).toEqual(["Aufträge"]);
+    const { wrapper: clientsOnly } = await mountAt("/clients", [UserPermissions.CLIENTS_VIEW]);
+    expect(itemLabels(clientsOnly)).toEqual(["Kunden"]);
+  });
+
   it("marks the active item from the route", async () => {
     expect(activeLabels((await mountAt("/documents")).wrapper)).toEqual(["Dokumente"]);
     expect(activeLabels((await mountAt("/clients/5")).wrapper)).toEqual(["Kunden"]);
