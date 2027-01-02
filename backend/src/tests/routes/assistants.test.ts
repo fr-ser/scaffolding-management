@@ -837,6 +837,16 @@ describe("tools of AI assistants that change data", () => {
     await client.close();
   });
 
+  test.each([true, false])(
+    "come with instructions that Claude Code does not cut off (changes allowed: %s)",
+    async (canWrite) => {
+      const MAX_LENGTH = 4096;
+      const { client } = await connectMcpClient(app, USER_ADMIN_NAME, canWrite);
+      expect(client.getInstructions()!.length).toBeLessThanOrEqual(MAX_LENGTH);
+      await client.close();
+    },
+  );
+
   test("do not work for an assistant that may only read", async () => {
     const { client } = await connectMcpClient(app);
     expect(client.getInstructions()).toContain("allowed only to read");
